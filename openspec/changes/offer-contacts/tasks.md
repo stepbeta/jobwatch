@@ -21,8 +21,8 @@
 
 ## 4. Close-out
 
-- [ ] 4.1 Run `go build ./...`, `go vet ./...`, `go test ./...` and `make test`; verify all pass
-- [ ] 4.2 Write the `CHANGELOG.md` Unreleased entry and update the `docs/MILESTONES.md` known-gaps table; verify `openspec validate offer-contacts` passes
+- [x] 4.1 Run `go build ./...`, `go vet ./...`, `go test ./...` and `make test`; verify all pass
+- [x] 4.2 Write the `CHANGELOG.md` Unreleased entry and update the `docs/MILESTONES.md` known-gaps table; verify `openspec validate offer-contacts` passes
 
 ## Workflow follow-up
 
