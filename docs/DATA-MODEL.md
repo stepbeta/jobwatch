@@ -559,6 +559,9 @@ Rules:
 - Links are never fetched, resolved or previewed. The API rejects any
   scheme other than `http`, `https`, `mailto` and `tel`, so a pasted
   `javascript:` or `data:` value can never become a clickable script.
+- The scheme check is an API-layer rule: `internal/db` stores a non-empty
+  link verbatim and does not re-validate it. Any future non-API writer
+  must apply the same scheme list before inserting.
 
 ### Full-text search
 - `job_offers_fts` — FTS5, external content `job_offers` (columns

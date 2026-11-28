@@ -180,6 +180,17 @@ func TestOfferDetail(t *testing.T) {
 func TestPatchOffer(t *testing.T) {
 	ts := newTestServer(t)
 	seedOfferSet(t, ts)
+	contact := ts.createContact(t, 1, map[string]any{"name": "Marie", "role": "Recruiter"})
+	assertContacts := func(t *testing.T) {
+		t.Helper()
+		rec := ts.do(t, "GET", "/api/offers/1", nil)
+		wantCode(t, rec, 200)
+		contacts := decodeBody[offerContactsDetail](t, rec).Contacts
+		if len(contacts) != 1 || contacts[0].ID != contact.ID ||
+			contacts[0].Name != "Marie" || contacts[0].Role == nil || *contacts[0].Role != "Recruiter" {
+			t.Errorf("contacts changed by the offer edit: %+v", contacts)
+		}
+	}
 
 	rec := ts.do(t, "PATCH", "/api/offers/1", map[string]any{
 		"application_state": "interview",
@@ -193,6 +204,15 @@ func TestPatchOffer(t *testing.T) {
 	if got.ApplicationState != "interview" || got.OfferState != "disappeared" || got.Location == nil || *got.Location != "Remote - France" {
 		t.Errorf("patched = %+v", got)
 	}
+	assertContacts(t)
+
+	// A title change can only come from a scan/import; it must not touch
+	// the contact list either.
+	if _, err := ts.db.ExecContext(context.Background(),
+		`UPDATE job_offers SET title = 'Staff SRE', title_normalized = 'staff sre' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	assertContacts(t)
 
 	rec = ts.do(t, "PATCH", "/api/offers/1", map[string]any{"location": nil})
 	wantCode(t, rec, 200)
