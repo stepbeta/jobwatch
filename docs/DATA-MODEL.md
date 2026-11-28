@@ -32,6 +32,7 @@ constraints for their small fixed vocabularies.
 | 0018 | `0018_offer_documents.sql` | OpenSpec change `offer-documents`: adds `attachment_blobs` (content-addressed PDF bytes and extracted metadata) and `offer_attachments` (one kind/filename row per offer and file), with indexes on `offer_id` and `blob_sha256`. Additive: no existing table, column, row or ID changes |
 | 0019 | `0019_offer_contacts.sql` | OpenSpec change `offer-contacts`: creates `offer_contacts` (one person per offer with required name, optional role and link) and an index on `offer_id`. Additive: no existing table, column, row or ID changes |
 | 0020 | `0020_application_timeline.sql` | OpenSpec change `application-timeline`: adds `job_offers.state_changed_at`, creates `state_changes` (append-only state history) and `application_age_rules`, and seeds one rule per application state. Additive: no existing row is rewritten; the Go backfill fills history and `state_changed_at` on the first open after the migration |
+| 0021 | `0021_backfill_source_company.sql` | OpenSpec change `source-company-attribution`: data-only, idempotent backfill of `sources.config_json.company` for sources without a declaration whose usable offers all resolve to exactly one company. The company's display name is copied with `json_set`; malformed config and existing declarations are skipped, and sources with no offers or several companies are unchanged. Every other config key is preserved |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -86,6 +87,17 @@ where the events cannot explain the stored state. Taking
 the single restore point for both the schema and the backfilled rows.
 Rolling back is a code revert; the new objects are inert to the previous
 binary.
+
+Migration 0021 is data-only and changes only `sources.config_json`. It
+sets `company` when the key is absent (`json_extract(...) IS NULL`),
+`config_json` is valid JSON, and exactly one distinct non-null
+`company_id` is attached through provenance to the source's offers. The
+value is that company's current display name; every other config key is
+kept. Sources with no offers, only incomplete offers, several companies,
+an existing declaration or malformed config are untouched. The
+predicates make a second run a no-op. Removing the added key reverts one
+source; the pre-migration backup is the restore point for the whole
+update.
 
 `schema_migrations(version INTEGER PK, name TEXT, applied_at TEXT)`.
 Each migration runs in its own transaction with its bookkeeping row.
@@ -183,7 +195,10 @@ a confirmed global alias.
 | created_at | TEXT | |
 
 `config_json` keys (all optional): `company` (declares the company for a
-single-employer source; required when the adapter supplies no company),
+single-employer source; required when the adapter supplies no company;
+migration 0021 backfills it only when the source's offers already resolve
+to one company, and the form warns when a non-manual source leaves it
+empty),
 `employer` (declarative employer rule for RSS/HTML sources that list
 several employers: `separator`, and optionally `field` for RSS or
 `selector` for HTML),
@@ -386,8 +401,14 @@ duplicate.
 
 A manual import has no source of its own (`source_id` NULL). Its URL is
 matched against every provenance row, so importing a link a scan already
-tracks attaches to that offer; a new URL creates a new offer. Title and
-company are attributes, not identity.
+tracks attaches to that offer; a new URL creates a new offer. The reverse
+also holds: after a normal scan identity miss, an exact URL linked by a
+source-less provenance row is adopted, and the sighting records the
+scanning source on that same row. This also applies when the scan item is
+incomplete: it refreshes the existing offer and provenance instead of
+inserting a second incomplete row. Only the exact URL is adopted, so two
+real sources are still joined only by an explicit merge. Title and company
+are attributes, not identity.
 
 `jobwatch reattribute` is the explicit remediation path for offers whose
 company or title predates an adapter change. It matches stored offers by
@@ -744,13 +765,18 @@ surfaced on `GET /api/sources`.
 ## Offer merge and split
 
 Both operations are explicit user actions on the offer detail page; scans
-never merge or split offers.
+never merge or split offers. The detail read also lists
+`possible_duplicates`: other complete offers with the same `company_id`
+and `title_normalized`, each with its source names. This suggestion is
+read-only and does not change either offer.
 
 - **Merge** (`POST /api/offers/:id/merge` with `into_id`): moves the
   absorbed offer's provenance rows, events, offer notes, snapshots,
   attachments and contacts to the target, keeps the earliest
   `first_seen_at` / latest `last_seen_at`, collapses duplicate provenance
-  URLs (earliest first-seen, latest last-seen), adopts the absorbed
+  URLs (earliest first-seen, latest last-seen; the absorbed duplicate row
+  is deleted before the kept row's source/uid is rewritten so the partial
+  unique index cannot reject a manual/scanned pair), adopts the absorbed
   application state when the target is `none` (and promotes a `saved`
   target to a real application carried by the absorbed offer), keeps
   `saved_at` consistent with the resulting state, moves the absorbed

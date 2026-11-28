@@ -2,6 +2,82 @@
 
 ## Unreleased
 
+### Source company attribution (OpenSpec change `source-company-attribution`)
+
+#### Added
+- Source payloads now carry `resolved_company`: the display name of the
+  one company all the source's usable offers resolve to, or an empty
+  string when it has none or several. The list computes it in one
+  aggregate query over provenance, offers and companies; single-source
+  responses resolve it on demand.
+- The source row shows the declared `config.company`, then
+  `resolved_company`, then a muted "unattributed"; the source name is no
+  longer presented or linked as its company. A company name still links
+  to the matching company page.
+- The add/edit source form suggests the source name in **Company** for
+  single-employer types while the field is pristine, never overwrites a
+  typed value, labels RSS/HTML **Company (optional)** with "leave empty
+  for an aggregator", and warns without blocking when a non-manual source
+  is saved without a company.
+
+#### Changed
+- Migration 0021 backfills `config.company` for existing sources without
+  a declaration whose usable offers all resolve to exactly one company.
+  It copies that company's display name, preserves every other config
+  key and is idempotent; sources with no offers or offers from several
+  companies are unchanged.
+- `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
+  `docs/DATA-MODEL.md` and `docs/MILESTONES.md` document the field, the
+  display rule, the form behavior and the backfill.
+
+#### Fixed
+- A single-employer page with an existing one-company offer history no
+  longer keeps creating `incomplete_missing_company` offers after the
+  upgrade: the backfilled declaration is the last company evidence for
+  new items that report none, while an aggregator with no declaration
+  still stores its company-less items incomplete.
+
+### Offer duplicates (OpenSpec change `offer-duplicates`)
+
+#### Added
+- A scan that misses its normal provenance identity now adopts an exact URL
+  already linked by a source-less manual import, including an item whose
+  company or title is unusable. The offer keeps its company and application
+  state, and the same provenance row records the scanning source and UID
+  instead of a second offer or incomplete row being created.
+- Offer detail returns `possible_duplicates`: other complete offers in the same
+  company with the same normalized title, newest seen first, each with its
+  distinct source names (`Manual import` for a source-less row). The list is
+  advisory and read-only.
+- The offer page shows a possible-duplicate notice and marks those candidates
+  with their sources in the existing merge picker, preselecting the first
+  suggestion. The merge still requires the existing confirmation.
+
+#### Fixed
+- An explicit offer merge no longer fails with `UNIQUE constraint failed:
+  job_offer_provenance.source_id, job_offer_provenance.external_uid` when both
+  offers have the same URL. The absorbed duplicate provenance row is deleted
+  before the kept row is rewritten, in either merge direction; first/last-seen
+  are still combined and the kept row's source/UID wins when both exist.
+
+#### Tests
+- Scan adoption covers manual-then-scan, scan-then-manual, a repaired
+  source-less offer, an incomplete sighting adopting the same URL, and a
+  different URL that still creates an offer. Merge
+  tests cover both live duplicate directions (3361→3365 and 3365→3361) and a
+  failed transaction leaving both offers and every child row unchanged. API and
+  component tests cover the suggestion pair, different title, different company,
+  no candidates, preselect and confirmed merge.
+- The live database was backed up with `jobwatch backup
+  jobwatch.db.20261128T215201Z.bkp` before the duplicate pair was inspected;
+  automated tests use temporary databases. No migration and no new dependency.
+
+#### Archived
+- The change is archived as
+  `openspec/changes/archive/2026-11-28-offer-duplicates`. Its delta is synced
+  into `openspec/specs/offer-lifecycle/spec.md`, and the manual-merge paragraph
+  in `docs/SPEC.md` is now a pointer to that capability.
+
 ### Application timeline (OpenSpec change `application-timeline`)
 
 #### Added

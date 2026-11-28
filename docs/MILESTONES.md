@@ -28,6 +28,11 @@ under `openspec/specs/`. Application-state transitions have an
 append-only history and a stage-entry time, existing history is
 backfilled once, and configurable age rules drive staleness badges and
 the dashboard's closed count.
+The OpenSpec change `source-company-attribution` is implemented through
+task group 4: source registration declares the company explicitly, source
+payloads expose the resolved company, and migration 0021 backfills
+existing single-employer sources. It is not archived yet; archiving is
+the remaining workflow step.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1258,6 +1263,78 @@ Done criteria (all met):
 - [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
   pass; `openspec validate application-timeline` passes.
 
+## Source company attribution — DONE
+
+OpenSpec change `source-company-attribution`, implemented through task
+group 4. The change is not archived yet; its `source-normalization`
+delta is still under `openspec/changes/source-company-attribution/`.
+
+Done criteria (all met):
+- [x] Single-employer source types suggest the source name in the
+  company field while it is pristine, never overwrite a typed value, and
+  RSS/HTML stay optional and empty for an aggregator.
+- [x] A non-manual source saved without a company shows a non-blocking
+  warning that company-less offers will be stored incomplete.
+- [x] Source payloads carry `resolved_company`, filled for the list by
+  one aggregate query and on demand for single-source responses; a name
+  appears only when exactly one company is attached.
+- [x] The source row shows declared → resolved → "unattributed" and never
+  presents the source name as its company.
+- [x] The live database was backed up with
+  `jobwatch backup jobwatch.db.<timestamp>.bkp` before migration 0021
+  and the copy passed its integrity check.
+- [x] Migration 0021 backfills `config.company` only for a source without
+  a declaration whose usable offers resolve to one company; several
+  companies, no offers, an existing declaration and a second run are
+  covered by tests.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
+  pass; `openspec validate source-company-attribution` passes.
+- [x] `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
+  `docs/DATA-MODEL.md`, `CHANGELOG.md` and the known-gaps table are
+  current.
+
+## Offer duplicates — DONE
+
+OpenSpec change `offer-duplicates`, implemented in task groups 1-5 and
+archived as `openspec/changes/archive/2026-11-28-offer-duplicates`. Its
+`offer-lifecycle` delta is synced into
+`openspec/specs/offer-lifecycle/spec.md`, and section 5 of `docs/SPEC.md`
+now points there for manual merge behavior. It has no migration.
+
+Done criteria (all met):
+- [x] A scan miss adopts an exact URL linked by a source-less manual import,
+      keeps the offer's company and application state, and records the scanning
+      source/UID on the same provenance row. The incomplete-item path does the
+      same instead of inserting a second incomplete row. A different URL still
+      creates an offer.
+- [x] An explicit merge deletes the absorbed duplicate provenance row before
+      rewriting the kept row, so both the 3361→3365 and 3365→3361 directions
+      succeed and keep one row with the earliest first-seen and latest
+      last-seen.
+- [x] A failed merge leaves both offers and every event, note, snapshot,
+      attachment, provenance and state-history row unchanged; successful merges
+      still move every child row.
+- [x] Offer detail exposes `possible_duplicates` for the same company and
+      normalized title, with source names; the read changes nothing and the
+      merge endpoint still requires explicit confirmation.
+- [x] The offer page shows the advisory notice, marks merge candidates with
+      their sources and preselects the first suggestion; component tests cover
+      the pair, preselect, no candidates and confirmed merge.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `make test` and
+      `openspec validate offer-duplicates` pass. The live database was backed
+      up before inspection; automated tests use temporary databases.
+- [x] `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DATA-MODEL.md`,
+      `docs/USAGE.md`, `CHANGELOG.md` and this known-gaps table are current.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| Only a source-less URL is adopted on a scan miss | matching every URL would auto-merge two real sources, which stays an explicit user action |
+| Duplicate suggestions use the exact normalized title | a near-miss title is a different role; location differences are common for the same posting |
+| No URL canonicalization | tracking parameters and trailing slashes still create a second offer; the same-company/title suggestion is the fallback and canonicalization would affect provenance identity |
+| No global duplicates dashboard or background dedupe | duplicates are rare and the detail-page suggestion keeps the decision beside the evidence |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1267,6 +1344,7 @@ Done criteria (all met):
 | ~~Title change of a posting creates a new offer~~ — closed by OpenSpec change `offer-identity-from-source-uid`: identity is provenance `(source, uid)` then `(source, url)`, so a title edit updates the existing offer | §5 | the fingerprint is no longer read for matching |
 | ~~RSS/Atom item heuristics~~ — closed by OpenSpec change `offer-identity-from-source-uid`: the declarative `employer` rule splits `Company: Role` or reads a separate field/selector, and it is configured for We Work Remotely | §7 | remaining feed-specific mappings are still configurable per source |
 | Offers with no current sighting keep their adapter-era company | §5 | Open data artifact. `jobwatch reattribute` matches by `(source, uid)`; an offer the source no longer lists has no current sighting, so it stays as history until explicitly merged or deleted |
+| URL matching is exact; near-duplicates still need a manual merge | §5 | By design after OpenSpec change `offer-duplicates`: a trailing slash or tracking parameter creates a second offer. Same-company/same-normalized-title suggestions surface likely pairs, but there is no URL canonicalization, global duplicates dashboard or automatic merge |
 | Workday/SuccessFactors adapters missing | §7 | By design for v1. Disabled seeded rows carry an explanation |
 | HTML descriptions beyond the listing are opt-in | §7 | Partial. The listing is one request per scan; `detail_description_selector` fetches an offer page once for items without stored text or still holding the listing summary (Murena, Wazuh), then reuses it. Later description edits are not detected, and a selector miss silently falls back to the listing text |
 | WTTJ adapter has undocumented dependencies | §7 | Open. Credentials are found by walking the bootstrap page tree for a `properties` object with the `algolia_*` keys; layout-only `jobs-search` blocks and nested `contents[]` are handled, but a CMS rename breaks discovery (permanent scan error). The query is scoped by copying the page's `filters` as `facetFilters`; on a count mismatch every `organization.slug` is canonicalized from the organization record and page 0 is retried once, while a mismatch without a rename returns the received hits. The secured key embeds `website.reference` and is referrer-restricted, and two index shapes are known. See `docs/SOURCE-DECISIONS.md` |
@@ -1285,7 +1363,7 @@ Done criteria (all met):
 | ~~Manual description edits do not refresh classifier scores~~ — closed by OpenSpec change `classification-profiles`: affinity is computed at read time from the current search profile, and the remote policy is re-derived on every location/description edit | §6 | the stored score columns are deprecated and unused; a profile edit applies on the next read |
 | ~~Offer merge does not carry the absorbed offer's bookmark~~ — closed by OpenSpec change `simplify-application-lifecycle`: `saved` is a state, so merge promotes a `saved` target to a real application carried by the absorbed offer and carries the source `saved_at` when the target is `none`; `saved_at` follows the resulting state | §9 | the bookmark is no longer independent |
 | Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, offer documents upload/filter/detach and PDF dates, offer contacts panel (empty list, add, list, inline edit, delete), hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
-| Source names link by override/source name only, not the board-reported company | §9 | Open. The sources payload has no board-reported company and Milestone 11 avoided a display-only endpoint; a source whose offers use a different company stays unlinked unless `config.company` is set |
+| ~~Source names link by override/source name only~~ — closed by OpenSpec change `source-company-attribution`: the source payload carries `resolved_company` and the row shows declared → resolved → "unattributed" | §9 | the source name is never presented as a company; an aggregator without a declaration shows "unattributed" and its company-less items still stay incomplete |
 | Company notes can be pinned through the API but the UI only pins offer notes | §4, §9 | Open. The company page supports add/delete, not edit/pin |
 | robots.txt cache is in memory | §2 | Open. Refetched once per process (24 h TTL within a long-running `serve`) |
 | Some career-page bookmarks remain untrackable | §7 | By design after 5b. 19 boards, 5 RSS feeds and 5 HTML listings are tracked, plus the Fabriq (10a) and Partoo (10a fix-up) WTTJ company pages; 28 URLs are disabled with a `note` (JS-only SPAs, Notion, candidate logins, Workday/SuccessFactors/iCIMS/Pinpoint/Zoho, WTTJ marketplace pages, robots.txt disallows, aggregators). See `docs/SOURCE-DECISIONS.md` |

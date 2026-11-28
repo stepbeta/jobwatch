@@ -56,6 +56,18 @@ func applySighting(ctx context.Context, q db.Querier, in Sighting, now time.Time
 		found = &existing
 	}
 
+	// A normal provenance miss still lets a scan adopt a URL that a manual
+	// import linked with a source-less row. Only the exact URL is adopted;
+	// another source's link is left to an explicit merge.
+	if found == nil && link != "" {
+		manual, manualErr := db.FindOfferByManualURL(ctx, q, link)
+		if manualErr == nil {
+			found = &manual
+		} else if !errors.Is(manualErr, db.ErrNotFound) {
+			return 0, 0, manualErr
+		}
+	}
+
 	var offerID int64
 	var outcome Outcome
 	switch {
@@ -180,6 +192,12 @@ func applyIncompleteSighting(ctx context.Context, q db.Querier, in Sighting,
 	uid := strings.TrimSpace(in.ExternalUID)
 
 	existing, err := db.FindOfferByProvenance(ctx, q, in.SourceID, uid, link)
+	if errors.Is(err, db.ErrNotFound) && link != "" {
+		// An incomplete sighting follows the same manual-URL adoption rule:
+		// refresh the source-less offer and its provenance instead of storing
+		// a second incomplete row.
+		existing, err = db.FindOfferByManualURL(ctx, q, link)
+	}
 	if err == nil {
 		if err := db.TouchOfferLastSeen(ctx, q, existing.ID, now); err != nil {
 			return err

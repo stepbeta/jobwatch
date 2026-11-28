@@ -50,6 +50,10 @@ function hostname(url: string): string {
   }
 }
 
+function sourceSummary(sources: string[]): string {
+  return sources.length > 0 ? sources.join(' · ') : 'No source'
+}
+
 function diffPrefix(op: 'equal' | 'added' | 'removed'): string {
   if (op === 'added') return '+'
   if (op === 'removed') return '−'
@@ -618,7 +622,7 @@ export function OfferPage({
     }
   }
 
-  async function openMerge() {
+  async function openMerge(preferredID?: number) {
     if (!detail || !detail.company) return
     setMergeOpen(true)
     setMergeLoading(true)
@@ -628,8 +632,12 @@ export function OfferPage({
     try {
       const res = await api.listOffers({ company_id: detail.company.id, limit: 200 })
       const candidates = res.offers.filter((o) => o.id !== id)
+      const suggested = new Set(detail.possible_duplicates.map((d) => d.id))
+      const preferred = preferredID !== undefined && candidates.some((o) => o.id === preferredID)
+        ? preferredID
+        : candidates.find((o) => suggested.has(o.id))?.id ?? candidates[0]?.id
       setMergeCandidates(candidates)
-      setMergeTargetID(candidates.length > 0 ? String(candidates[0].id) : '')
+      setMergeTargetID(preferred ? String(preferred) : '')
     } catch (err) {
       setMergeError(errorMessage(err))
     } finally {
@@ -720,6 +728,7 @@ export function OfferPage({
   const currentStageSeconds = lastStateChange
     ? Math.max(0, (Date.now() - Date.parse(lastStateChange.occurred_at)) / 1000)
     : null
+  const duplicateByID = new Map(detail.possible_duplicates.map((d) => [d.id, d]))
 
   return (
     <div className="page">
@@ -814,6 +823,40 @@ export function OfferPage({
                 </button>
               ))}
           </div>
+          {detail.possible_duplicates.length > 0 && (
+            <div className="panel merge-prompt" role="status">
+              <div className="section-head">
+                <h2>Possible duplicate offers</h2>
+                <span className="muted small">Merging is never automatic</span>
+              </div>
+              <p className="muted small">
+                Same company and normalized title, but a different offer. Review the sources and choose a
+                target; the merge still asks for confirmation.
+              </p>
+              {detail.possible_duplicates.map((candidate) => (
+                <div className="merge-row" key={candidate.id}>
+                  <div>
+                    <strong>{candidate.title}</strong>{' '}
+                    <span className="muted small">
+                      {candidate.location ?? 'No location'} · {appLabel(candidate.application_state)} · seen{' '}
+                      {fmtDateTime(candidate.last_seen_at)}
+                    </span>
+                    <div className="muted small">{sourceSummary(candidate.sources)}</div>
+                  </div>
+                  <div className="actions">
+                    <Link to={`/offers/${candidate.id}`}>Open</Link>
+                    <button
+                      type="button"
+                      onClick={() => void openMerge(candidate.id)}
+                      disabled={mergeLoading}
+                    >
+                      Merge…
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="offer-provenance-panel">
@@ -1704,11 +1747,15 @@ export function OfferPage({
                 <label>
                   Merge into
                   <select value={mergeTargetID} onChange={(e) => setMergeTargetID(e.target.value)}>
-                    {mergeCandidates.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.title} — {o.location ?? 'no location'} (#{o.id})
-                      </option>
-                    ))}
+                    {mergeCandidates.map((o) => {
+                      const duplicate = duplicateByID.get(o.id)
+                      return (
+                        <option key={o.id} value={o.id}>
+                          {o.title} — {o.location ?? 'no location'} (#{o.id})
+                          {duplicate ? ` · possible duplicate: ${sourceSummary(duplicate.sources)}` : ''}
+                        </option>
+                      )
+                    })}
                   </select>
                 </label>
                 <div className="modal-actions">

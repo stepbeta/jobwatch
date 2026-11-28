@@ -10,15 +10,16 @@ import (
 )
 
 type sourceJSON struct {
-	ID             int64           `json:"id"`
-	Name           string          `json:"name"`
-	URL            string          `json:"url"`
-	SourceType     string          `json:"source_type"`
-	Config         json.RawMessage `json:"config"`
-	Enabled        bool            `json:"enabled"`
-	LastScanAt     *string         `json:"last_scan_at"`
-	LastScanStatus *string         `json:"last_scan_status"`
-	CreatedAt      *string         `json:"created_at"`
+	ID              int64           `json:"id"`
+	Name            string          `json:"name"`
+	URL             string          `json:"url"`
+	SourceType      string          `json:"source_type"`
+	Config          json.RawMessage `json:"config"`
+	ResolvedCompany string          `json:"resolved_company"`
+	Enabled         bool            `json:"enabled"`
+	LastScanAt      *string         `json:"last_scan_at"`
+	LastScanStatus  *string         `json:"last_scan_status"`
+	CreatedAt       *string         `json:"created_at"`
 }
 
 func sourceToJSON(s model.Source) sourceJSON {
@@ -220,6 +221,34 @@ func provenanceToJSON(p db.ProvenanceItem) provenanceJSON {
 		URL:         p.URL,
 		FirstSeenAt: timeString(p.FirstSeenAt),
 		LastSeenAt:  timeString(p.LastSeenAt),
+	}
+}
+
+type offerDuplicateJSON struct {
+	ID               int64    `json:"id"`
+	Title            string   `json:"title"`
+	Location         *string  `json:"location"`
+	URL              *string  `json:"url"`
+	OfferState       string   `json:"offer_state"`
+	ApplicationState string   `json:"application_state"`
+	LastSeenAt       string   `json:"last_seen_at"`
+	Sources          []string `json:"sources"`
+}
+
+func offerDuplicateToJSON(d db.OfferDuplicate) offerDuplicateJSON {
+	sources := d.Sources
+	if sources == nil {
+		sources = []string{}
+	}
+	return offerDuplicateJSON{
+		ID:               d.ID,
+		Title:            d.Title,
+		Location:         d.Location,
+		URL:              d.URL,
+		OfferState:       string(d.OfferState),
+		ApplicationState: string(d.ApplicationState),
+		LastSeenAt:       model.FormatTime(d.LastSeenAt),
+		Sources:          sources,
 	}
 }
 

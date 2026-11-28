@@ -21,15 +21,16 @@ type offerListResp struct {
 }
 
 type offerDetailResp struct {
-	Offer          offerJSON             `json:"offer"`
-	Company        companyJSON           `json:"company"`
-	Provenance     []provenanceJSON      `json:"provenance"`
-	Events         []eventJSON           `json:"events"`
-	Notes          []noteJSON            `json:"notes"`
-	Snapshots      []snapshotSummaryJSON `json:"snapshots"`
-	LatestSnapshot *snapshotJSON         `json:"latest_snapshot"`
-	SnapshotDiff   *snapshotDiffJSON     `json:"snapshot_diff"`
-	SnapshotCount  int                   `json:"snapshot_count"`
+	Offer              offerJSON             `json:"offer"`
+	Company            companyJSON           `json:"company"`
+	Provenance         []provenanceJSON      `json:"provenance"`
+	PossibleDuplicates []offerDuplicateJSON  `json:"possible_duplicates"`
+	Events             []eventJSON           `json:"events"`
+	Notes              []noteJSON            `json:"notes"`
+	Snapshots          []snapshotSummaryJSON `json:"snapshots"`
+	LatestSnapshot     *snapshotJSON         `json:"latest_snapshot"`
+	SnapshotDiff       *snapshotDiffJSON     `json:"snapshot_diff"`
+	SnapshotCount      int                   `json:"snapshot_count"`
 }
 
 func seedOfferSet(t *testing.T, ts *testServer) (model.JobOffer, model.Company) {
@@ -175,6 +176,83 @@ func TestOfferDetail(t *testing.T) {
 
 	wantErrorCode(t, ts.do(t, "GET", "/api/offers/99", nil), 404, "not_found")
 	wantErrorCode(t, ts.do(t, "GET", "/api/offers/abc", nil), 400, "invalid_id")
+}
+
+func TestOfferDetailPossibleDuplicates(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	acme := ts.seedCompany(t, "Acme")
+	other := ts.seedCompany(t, "Other")
+	base := ts.seedOffer(t, acme, "Site Reliability Engineer (H/F)", "Paris", model.AppApplied, model.RemoteFull)
+	peer := ts.seedOffer(t, acme, "Site Reliability Engineer", "Lyon", model.AppNone, model.RemoteHybrid)
+	differentTitle := ts.seedOffer(t, acme, "Platform Engineer", "Paris", model.AppNone, model.RemoteFull)
+	otherCompany := ts.seedOffer(t, other, "Site Reliability Engineer", "Paris", model.AppNone, model.RemoteFull)
+
+	src, err := db.InsertSource(ctx, ts.db, model.Source{
+		Name: "Acme board", URL: "https://ex.com/board", Type: model.SourceGreenhouse, Enabled: true,
+	}, ts.clock.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.UpsertProvenance(ctx, ts.db, base.ID, nil, nil, "https://ex.com/base", ts.clock.now()); err != nil {
+		t.Fatal(err)
+	}
+	uid := "peer-uid"
+	if _, err := db.UpsertProvenance(ctx, ts.db, peer.ID, &src.ID, &uid, "https://ex.com/peer", ts.clock.now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.UpsertProvenance(ctx, ts.db, peer.ID, nil, nil, "https://ex.com/peer-manual", ts.clock.now()); err != nil {
+		t.Fatal(err)
+	}
+
+	detail := func(id int64) offerDetailResp {
+		t.Helper()
+		rec := ts.do(t, "GET", "/api/offers/"+strconv.FormatInt(id, 10), nil)
+		wantCode(t, rec, 200)
+		return decodeBody[offerDetailResp](t, rec)
+	}
+
+	got := detail(base.ID)
+	if len(got.PossibleDuplicates) != 1 || got.PossibleDuplicates[0].ID != peer.ID {
+		t.Fatalf("base possible_duplicates = %+v, want peer %d", got.PossibleDuplicates, peer.ID)
+	}
+	candidate := got.PossibleDuplicates[0]
+	if candidate.Title != peer.Title || candidate.Location == nil || *candidate.Location != "Lyon" ||
+		candidate.OfferState != "active" || candidate.ApplicationState != "none" ||
+		candidate.LastSeenAt == "" {
+		t.Errorf("candidate summary = %+v", candidate)
+	}
+	if len(candidate.Sources) != 2 || candidate.Sources[0] != "Acme board" ||
+		candidate.Sources[1] != "Manual import" {
+		t.Errorf("candidate sources = %v, want the source and manual import", candidate.Sources)
+	}
+
+	reverse := detail(peer.ID)
+	if len(reverse.PossibleDuplicates) != 1 || reverse.PossibleDuplicates[0].ID != base.ID {
+		t.Fatalf("peer possible_duplicates = %+v, want base %d", reverse.PossibleDuplicates, base.ID)
+	}
+	if sources := reverse.PossibleDuplicates[0].Sources; len(sources) != 1 || sources[0] != "Manual import" {
+		t.Errorf("base sources = %v, want manual import", sources)
+	}
+
+	for _, o := range []model.JobOffer{differentTitle, otherCompany} {
+		if got := detail(o.ID); len(got.PossibleDuplicates) != 0 {
+			t.Errorf("offer %d (%q) suggested %+v, want none", o.ID, o.Title, got.PossibleDuplicates)
+		}
+	}
+
+	// Reading suggestions never changes either offer or its provenance.
+	unchanged, err := db.GetOffer(ctx, ts.db, base.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unchanged.ApplicationState != model.AppApplied {
+		t.Errorf("application_state after suggestions = %q, want applied", unchanged.ApplicationState)
+	}
+	prov, err := db.ListProvenance(ctx, ts.db, peer.ID)
+	if err != nil || len(prov) != 2 {
+		t.Errorf("peer provenance after suggestions = %+v, err %v", prov, err)
+	}
 }
 
 func TestPatchOffer(t *testing.T) {

@@ -177,6 +177,56 @@ func ListSources(ctx context.Context, q Querier, enabledOnly bool) ([]model.Sour
 	return out, rows.Err()
 }
 
+// ResolvedCompanyNames returns the display name of the single company
+// attached to each source's offers. A source is present only when it has at
+// least one usable offer and every such offer resolves to the same company.
+// Sources with no offers, only incomplete offers or several companies are
+// absent, which the caller reads as unattributed.
+func ResolvedCompanyNames(ctx context.Context, q Querier) (map[int64]string, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT p.source_id, MIN(c.name)
+		FROM job_offer_provenance p
+		JOIN job_offers o ON o.id = p.offer_id
+		JOIN companies c ON c.id = o.company_id
+		WHERE p.source_id IS NOT NULL
+		GROUP BY p.source_id
+		HAVING COUNT(DISTINCT o.company_id) = 1`)
+	if err != nil {
+		return nil, fmt.Errorf("list source companies: %w", err)
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, fmt.Errorf("list source companies: %w", err)
+		}
+		out[id] = name
+	}
+	return out, rows.Err()
+}
+
+// ResolvedCompanyName is ResolvedCompanyNames for one source.
+func ResolvedCompanyName(ctx context.Context, q Querier, sourceID int64) (string, error) {
+	var name string
+	err := q.QueryRowContext(ctx, `
+		SELECT MIN(c.name)
+		FROM job_offer_provenance p
+		JOIN job_offers o ON o.id = p.offer_id
+		JOIN companies c ON c.id = o.company_id
+		WHERE p.source_id = ?
+		GROUP BY p.source_id
+		HAVING COUNT(DISTINCT o.company_id) = 1`, sourceID).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("resolve company for source %d: %w", sourceID, err)
+	}
+	return name, nil
+}
+
 // UpdateSourceScan records the time and outcome of a scan.
 func UpdateSourceScan(ctx context.Context, q Querier, id int64, at time.Time, status model.ScanStatus) error {
 	if _, err := q.ExecContext(ctx,
@@ -320,6 +370,28 @@ func FindOfferByProvenance(ctx context.Context, q Querier, sourceID *int64, exte
 	}
 	if err != nil {
 		return model.JobOffer{}, fmt.Errorf("find offer by provenance: %w", err)
+	}
+	return o, nil
+}
+
+// FindOfferByManualURL returns the offer linked to url by a source-less
+// provenance row. It is the scan-side adoption path: a URL first added by
+// a manual import keeps one offer when a later scan reports the same URL.
+func FindOfferByManualURL(ctx context.Context, q Querier, url string) (model.JobOffer, error) {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return model.JobOffer{}, ErrNotFound
+	}
+	o, err := scanOffer(q.QueryRowContext(ctx,
+		`SELECT `+offerColumns("o.")+` FROM job_offers o
+		 JOIN job_offer_provenance p ON p.offer_id = o.id
+		 WHERE p.source_id IS NULL AND p.url = ?
+		 ORDER BY p.last_seen_at DESC, p.id DESC LIMIT 1`, url))
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.JobOffer{}, ErrNotFound
+	}
+	if err != nil {
+		return model.JobOffer{}, fmt.Errorf("find offer by manual url: %w", err)
 	}
 	return o, nil
 }

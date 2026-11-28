@@ -175,15 +175,19 @@ func mergeProvenance(ctx context.Context, q Querier, fromID, intoID int64) (int,
 		case err != nil:
 			return 0, fmt.Errorf("look up target provenance: %w", err)
 		default:
+			// Remove the absorbed row first: rewriting the kept row to the
+			// absorbed source/uid while the duplicate still exists would trip
+			// the (source_id, external_uid) unique index. The transaction
+			// makes the order invisible on failure.
+			if _, err := q.ExecContext(ctx, `DELETE FROM job_offer_provenance WHERE id = ?`, p.id); err != nil {
+				return 0, fmt.Errorf("delete duplicate provenance %d: %w", p.id, err)
+			}
 			if _, err := q.ExecContext(ctx,
 				`UPDATE job_offer_provenance SET source_id = ?, external_uid = ?, first_seen_at = ?, last_seen_at = ?
 				 WHERE id = ?`,
 				firstValidInt(sourceID, p.sourceID), firstValidStr(uid, p.uid),
 				earlierTimestamp(first, p.firstSeen), laterTimestamp(last, p.lastSeen), targetID); err != nil {
 				return 0, fmt.Errorf("merge provenance %d: %w", targetID, err)
-			}
-			if _, err := q.ExecContext(ctx, `DELETE FROM job_offer_provenance WHERE id = ?`, p.id); err != nil {
-				return 0, fmt.Errorf("delete duplicate provenance %d: %w", p.id, err)
 			}
 		}
 		moved++

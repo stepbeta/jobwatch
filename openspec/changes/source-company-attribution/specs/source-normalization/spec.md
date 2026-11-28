@@ -29,9 +29,11 @@ mean an aggregator.
 
 ### Requirement: Missing declarations are warned about
 
-The source form and the source list SHALL warn when a source that can publish
-for one employer has no company declaration, because its company-less items will
-be stored incomplete. The warning MUST NOT block registration.
+The source form SHALL warn when a non-manual source is saved without a company
+declaration, because its company-less items will be stored incomplete. The
+source list SHALL make the attribution visible by showing the declared company,
+then the single company the source's offers resolve to, and "unattributed" when
+it has neither. Neither warning MUST block registration.
 
 #### Scenario: Form warns before saving
 
@@ -40,8 +42,13 @@ be stored incomplete. The warning MUST NOT block registration.
 
 #### Scenario: Source row shows the state
 
-- **WHEN** a source has no company declaration
+- **WHEN** a source has no company declaration and no resolved company
 - **THEN** its row shows "unattributed" instead of the source name as the company
+
+#### Scenario: Resolved company is shown
+
+- **WHEN** a source has no company declaration but its offers resolve to exactly one company
+- **THEN** its row shows that resolved company
 
 #### Scenario: Declared company is shown
 

@@ -915,6 +915,248 @@ func TestScanIdentityIncludesSource(t *testing.T) {
 	}
 }
 
+// TestScanAdoptsManualImportURL covers the manual-URL adoption path: a
+// scan miss falls back to a source-less provenance URL, keeps the offer's
+// company and application state, and records the scanning source on the
+// same provenance row. A different URL still creates a separate offer.
+func TestScanAdoptsManualImportURL(t *testing.T) {
+	t.Run("manual import then scan", func(t *testing.T) {
+		sqlDB, sc, ff, clk := setup(t)
+		ctx := context.Background()
+		src := addSource(t, sqlDB, "Acme", `{"company":"Scanned Company"}`)
+		const link = "https://x/manual"
+		res, err := Import(ctx, sqlDB, ImportInput{
+			Company: "Manual Company", Title: "Manual SRE", Location: "Paris", URL: link,
+		}, clk.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		setAppState(t, sqlDB, res.OfferID, model.AppApplied, clk.now())
+
+		clk.advance()
+		ff.offers[src.ID] = []sources.RawOffer{{
+			ExternalUID: "scan-1", Title: "Scanned SRE", Location: "Lyon", URL: link,
+			Description: "scan description",
+		}}
+		got := sc.ScanSource(ctx, src)
+		if got.Status != model.ScanOK || got.New != 0 || got.Seen != 1 {
+			t.Fatalf("scan = %+v, want one seen offer", got)
+		}
+		if n := count(t, sqlDB, `SELECT COUNT(*) FROM job_offers`); n != 1 {
+			t.Fatalf("offers = %d, want 1", n)
+		}
+		o, err := db.GetOffer(ctx, sqlDB, res.OfferID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		company, err := db.GetCompany(ctx, sqlDB, *o.CompanyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if company.Name != "Manual Company" {
+			t.Errorf("company = %q, want the manually imported company", company.Name)
+		}
+		if o.ApplicationState != model.AppApplied {
+			t.Errorf("application_state = %q, want applied", o.ApplicationState)
+		}
+		if o.Title != "Scanned SRE" || o.Location == nil || *o.Location != "Lyon" {
+			t.Errorf("sighting title/location = %q/%v, want the scan values", o.Title, o.Location)
+		}
+		prov, err := db.ListProvenance(ctx, sqlDB, o.ID)
+		if err != nil || len(prov) != 1 {
+			t.Fatalf("provenance = %+v, err %v", prov, err)
+		}
+		if prov[0].SourceID == nil || *prov[0].SourceID != src.ID ||
+			prov[0].ExternalUID == nil || *prov[0].ExternalUID != "scan-1" ||
+			prov[0].URL != link {
+			t.Errorf("adopted provenance = %+v, want source %d/uid scan-1", prov[0], src.ID)
+		}
+	})
+
+	t.Run("incomplete scan adopts manual import URL", func(t *testing.T) {
+		sqlDB, sc, ff, clk := setup(t)
+		ctx := context.Background()
+		src := addSource(t, sqlDB, "Acme", "")
+		const link = "https://x/manual-incomplete"
+		manual, err := Import(ctx, sqlDB, ImportInput{
+			Company: "Manual Company", Title: "Manual SRE", Location: "Paris", URL: link,
+		}, clk.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		setAppState(t, sqlDB, manual.OfferID, model.AppApplied, clk.now())
+
+		clk.advance()
+		ff.offers[src.ID] = []sources.RawOffer{{
+			ExternalUID: "scan-incomplete", Title: "Scanned SRE", URL: link,
+		}}
+		got := sc.ScanSource(ctx, src)
+		if got.Status != model.ScanOK || got.New != 0 || got.Seen != 1 || got.Incomplete != 0 {
+			t.Fatalf("incomplete scan = %+v, want one seen offer and no new incomplete row", got)
+		}
+		if n := count(t, sqlDB, `SELECT COUNT(*) FROM job_offers`); n != 1 {
+			t.Errorf("offers = %d, want 1", n)
+		}
+		if n := count(t, sqlDB, `SELECT COUNT(*) FROM job_offers WHERE incomplete_reason IS NOT NULL`); n != 0 {
+			t.Errorf("incomplete offers = %d, want 0", n)
+		}
+		o, err := db.GetOffer(ctx, sqlDB, manual.OfferID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		company, err := db.GetCompany(ctx, sqlDB, *o.CompanyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if company.Name != "Manual Company" || o.ApplicationState != model.AppApplied || o.Title != "Manual SRE" {
+			t.Errorf("adopted offer = company %q title %q state %q, want the manual values",
+				company.Name, o.Title, o.ApplicationState)
+		}
+		prov, err := db.ListProvenance(ctx, sqlDB, o.ID)
+		if err != nil || len(prov) != 1 {
+			t.Fatalf("provenance = %+v, err %v", prov, err)
+		}
+		if prov[0].SourceID == nil || *prov[0].SourceID != src.ID ||
+			prov[0].ExternalUID == nil || *prov[0].ExternalUID != "scan-incomplete" {
+			t.Errorf("adopted provenance = %+v, want the scanning source", prov[0])
+		}
+	})
+
+	t.Run("scan then manual import", func(t *testing.T) {
+		sqlDB, sc, ff, clk := setup(t)
+		ctx := context.Background()
+		src := addSource(t, sqlDB, "Acme", `{"company":"Scanned Company"}`)
+		const link = "https://x/scanned"
+		ff.offers[src.ID] = []sources.RawOffer{{
+			ExternalUID: "scan-2", Title: "Scanned SRE", Location: "Lyon", URL: link,
+		}}
+		clk.advance()
+		if got := sc.ScanSource(ctx, src); got.New != 1 {
+			t.Fatalf("scan = %+v, want 1 new", got)
+		}
+		scanned := offerByURL(t, sqlDB, src.ID, link)
+		setAppState(t, sqlDB, scanned.ID, model.AppInterview, clk.now())
+
+		clk.advance()
+		manual, err := Import(ctx, sqlDB, ImportInput{
+			Company: "Manual Company", Title: "Manual SRE", URL: link,
+		}, clk.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if manual.Created || manual.OfferID != scanned.ID {
+			t.Errorf("manual import = %+v, want existing offer %d", manual, scanned.ID)
+		}
+		o, err := db.GetOffer(ctx, sqlDB, scanned.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		company, err := db.GetCompany(ctx, sqlDB, *o.CompanyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if company.Name != "Scanned Company" || o.ApplicationState != model.AppInterview {
+			t.Errorf("offer after import = company %q state %q, want scanned company/interview",
+				company.Name, o.ApplicationState)
+		}
+		if n := count(t, sqlDB, `SELECT COUNT(*) FROM job_offers`); n != 1 {
+			t.Errorf("offers = %d, want 1", n)
+		}
+		prov, err := db.ListProvenance(ctx, sqlDB, o.ID)
+		if err != nil || len(prov) != 1 {
+			t.Fatalf("provenance = %+v, err %v", prov, err)
+		}
+		if prov[0].SourceID == nil || *prov[0].SourceID != src.ID {
+			t.Errorf("manual import removed the source from provenance: %+v", prov[0])
+		}
+	})
+
+	t.Run("repaired source-less offer", func(t *testing.T) {
+		sqlDB, sc, ff, clk := setup(t)
+		ctx := context.Background()
+		src := addSource(t, sqlDB, "Acme", `{"company":"Scanned Company"}`)
+		const link = "https://x/repaired"
+		url := link
+		incomplete, err := db.InsertIncompleteOffer(ctx, sqlDB, model.JobOffer{
+			Title: "", TitleNormalized: "", URL: &url, RemotePolicy: model.RemoteUnknown,
+		}, model.IncompleteMissingTitle, `{"company":"Manual Co","url":"https://x/repaired"}`, clk.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.UpsertProvenance(ctx, sqlDB, incomplete.ID, nil, nil, link, clk.now()); err != nil {
+			t.Fatal(err)
+		}
+		company, err := db.CreateCompany(ctx, sqlDB, "Manual Co", nil, clk.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		location := "Paris"
+		if _, err := db.RepairOffer(ctx, sqlDB, incomplete.ID, company.ID, "Manual SRE", &location, clk.now()); err != nil {
+			t.Fatal(err)
+		}
+		setAppState(t, sqlDB, incomplete.ID, model.AppApplied, clk.now())
+
+		clk.advance()
+		ff.offers[src.ID] = []sources.RawOffer{{
+			ExternalUID: "scan-3", Title: "Scanned SRE", Location: "Lyon", URL: link,
+		}}
+		got := sc.ScanSource(ctx, src)
+		if got.Status != model.ScanOK || got.New != 0 || got.Seen != 1 {
+			t.Fatalf("scan = %+v, want one seen offer", got)
+		}
+		o, err := db.GetOffer(ctx, sqlDB, incomplete.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if o.Title != "Manual SRE" || o.Location == nil || *o.Location != location {
+			t.Errorf("repaired title/location = %q/%v, want Manual SRE/Paris", o.Title, o.Location)
+		}
+		if o.ApplicationState != model.AppApplied {
+			t.Errorf("application_state = %q, want applied", o.ApplicationState)
+		}
+		prov, err := db.ListProvenance(ctx, sqlDB, o.ID)
+		if err != nil || len(prov) != 1 {
+			t.Fatalf("provenance = %+v, err %v", prov, err)
+		}
+		if prov[0].SourceID == nil || *prov[0].SourceID != src.ID ||
+			prov[0].ExternalUID == nil || *prov[0].ExternalUID != "scan-3" {
+			t.Errorf("repaired provenance = %+v, want the scanning source", prov[0])
+		}
+	})
+
+	t.Run("different URL still creates an offer", func(t *testing.T) {
+		sqlDB, sc, ff, clk := setup(t)
+		ctx := context.Background()
+		src := addSource(t, sqlDB, "Acme", `{"company":"Scanned Company"}`)
+		manual, err := Import(ctx, sqlDB, ImportInput{
+			Company: "Manual Company", Title: "Manual SRE", URL: "https://x/one",
+		}, clk.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		setAppState(t, sqlDB, manual.OfferID, model.AppApplied, clk.now())
+
+		clk.advance()
+		ff.offers[src.ID] = []sources.RawOffer{{
+			ExternalUID: "scan-4", Title: "Manual SRE", URL: "https://x/two",
+		}}
+		got := sc.ScanSource(ctx, src)
+		if got.Status != model.ScanOK || got.New != 1 || got.Seen != 0 {
+			t.Fatalf("scan = %+v, want a new offer", got)
+		}
+		if n := count(t, sqlDB, `SELECT COUNT(*) FROM job_offers`); n != 2 {
+			t.Errorf("offers = %d, want 2", n)
+		}
+		o, err := db.GetOffer(ctx, sqlDB, manual.OfferID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if o.ApplicationState != model.AppApplied {
+			t.Errorf("manual offer state changed to %q", o.ApplicationState)
+		}
+	})
+}
+
 // TestScanDoesNotInventCompanyFromSourceName covers task 3.2: the source
 // name is no longer a company fallback. An item with no company evidence
 // and no config.company is stored incomplete; a declared company is used.

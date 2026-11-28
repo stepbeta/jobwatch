@@ -769,6 +769,9 @@ func TestWTTJDescriptionFallback(t *testing.T) {
 					w.Write([]byte("User-agent: *\nAllow: /\n"))
 				case r.URL.Path == "/api/v1/pages":
 					w.Write(page)
+				case strings.HasPrefix(r.URL.Path, "/api/v1/organizations/"):
+					w.Header().Set("Content-Type", "application/json")
+					w.Write([]byte(`{"organization":{"slug":"fabriq"}}`))
 				case r.URL.Path == "/1/indexes/*/queries":
 					w.Write([]byte(`{"results":[{"hits":[` + tt.hit + `],"nbHits":1,"nbPages":1}]}`))
 				case strings.Contains(r.URL.Path, "/jobs/"):
@@ -788,10 +791,11 @@ func TestWTTJDescriptionFallback(t *testing.T) {
 
 			c, _ := testClient()
 			wttj := &WTTJ{
-				Client:         c,
-				PagesURL:       srv.URL + "/api/v1/pages",
-				AlgoliaBaseURL: srv.URL,
-				SiteURL:        srv.URL,
+				Client:           c,
+				PagesURL:         srv.URL + "/api/v1/pages",
+				OrganizationsURL: srv.URL + "/api/v1/organizations",
+				AlgoliaBaseURL:   srv.URL,
+				SiteURL:          srv.URL,
 			}
 			offers, err := wttj.Fetch(WithKnownDescriptions(context.Background(), tt.known), model.Source{
 				ID: 1, Type: model.SourceWTTJ,

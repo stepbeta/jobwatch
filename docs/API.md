@@ -100,11 +100,18 @@ never overwrite edits.
 ```json
 { "sources": [ {
   "id": 1, "name": "Acme", "url": "https://boards.greenhouse.io/acme",
-  "source_type": "greenhouse", "config": {}, "enabled": true,
-  "last_scan_at": "2026-11-16T09:00:00Z", "last_scan_status": "ok",
-  "created_at": "2026-11-15T10:00:00Z"
+  "source_type": "greenhouse", "config": {}, "resolved_company": "Acme SAS",
+  "enabled": true, "last_scan_at": "2026-11-16T09:00:00Z",
+  "last_scan_status": "ok", "created_at": "2026-11-15T10:00:00Z"
 } ] }
 ```
+
+`resolved_company` is the display name of the single company attached to
+the source's offers, or `""` when the source has no usable offers or its
+offers resolve to more than one company. It is derived from provenance and
+offers in one aggregate query and is never the source name. The same field
+appears on every source object, including the create, get, patch and scan
+responses.
 
 ### POST /api/sources
 
@@ -316,9 +323,9 @@ Two input modes:
 ### GET /api/offers/:id
 
 Full detail: offer, company, every provenance link (with source name),
-the timeline, the application-state history, the offer's notes, the
-description version history, the latest snapshot and the snapshot count.
-Optional query parameter
+advisory possible-duplicate offers, the timeline, the application-state
+history, the offer's notes, the description version history, the latest
+snapshot and the snapshot count. Optional query parameter
 `snapshot_id=N` adds the full `raw_text` of that one version (the other
 history entries stay metadata-only). Optional `profile_id=N` computes the
 offer's affinity with that profile instead of the default; an unknown id
@@ -333,6 +340,12 @@ returns `404 not_found`.
     "id": 1, "source_id": 1, "source_name": "Acme",
     "external_uid": "gh-123", "url": "https://...",
     "first_seen_at": "...", "last_seen_at": "..."
+  } ],
+  "possible_duplicates": [ {
+    "id": 9, "title": "Site Reliability Engineer", "location": "Lyon",
+    "url": "https://...", "offer_state": "active",
+    "application_state": "none", "last_seen_at": "...",
+    "sources": ["Acme board", "Manual import"]
   } ],
   "events": [ { "id": 4, "offer_id": 7, "type": "cv_sent",
                 "description": "sent", "occurred_at": "...", "created_at": "..." } ],
@@ -379,8 +392,14 @@ returns `404 not_found`.
 }
 ```
 
-`source_id`/`source_name` are `null` for manual imports. Events are
-ordered chronologically. `state_changes` is the append-only application
+`source_id`/`source_name` are `null` for manual imports.
+`possible_duplicates` lists other complete offers in the same company
+with the same normalized title, newest seen first. Each candidate carries
+its distinct `sources` (`Manual import` for a source-less row). The list
+is advisory and read-only: it never merges, moves or rewrites anything,
+and `POST /api/offers/:id/merge` still needs the user's explicit
+confirmation. An empty array means no candidate. Events are ordered
+chronologically. `state_changes` is the append-only application
 history ordered by effective time (`occurred_at`, then `id`); `source` is
 `manual`, `event`, `scan`, `merge` or `migration`, `event_id` is `null`
 for manual, merge and migration rows, and `duration_seconds` is the time
@@ -493,8 +512,10 @@ Explicitly merges offer `:id` **into** `into_id` after user confirmation.
 In one transaction: every provenance row, event, offer note, snapshot,
 attachment and contact of `:id` moves to `into_id`; earliest
 `first_seen_at`/latest `last_seen_at` are kept; duplicate provenance URLs
-are collapsed; a file both offers referenced stays once on the kept
-offer; contacts are moved without de-duplication; the
+are collapsed (the absorbed duplicate row is removed before the kept
+row's source/uid is rewritten, so either merge direction works); a file
+both offers referenced stays once on the kept offer; contacts are moved
+without de-duplication; the
 target adopts the source application state when it is still `none`, and
 a `saved` target yields to a real application carried by the absorbed
 offer; `saved_at` follows the resulting state. The absorbed offer's
