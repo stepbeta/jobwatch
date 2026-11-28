@@ -236,6 +236,20 @@ export interface Event {
   created_at: string | null
 }
 
+export type StateChangeSource = 'manual' | 'event' | 'scan' | 'merge' | 'migration'
+
+export interface StateChange {
+  id: number
+  offer_id: number
+  from_state: ApplicationState
+  to_state: ApplicationState
+  occurred_at: string
+  recorded_at: string
+  source: StateChangeSource
+  event_id: number | null
+  duration_seconds: number | null
+}
+
 export interface Note {
   id: number
   entity_type: EntityType
@@ -297,6 +311,7 @@ export interface OfferDetail {
   company: Company | null
   provenance: Provenance[]
   events: Event[]
+  state_changes: StateChange[]
   notes: Note[]
   attachments: Attachment[]
   contacts: Contact[]

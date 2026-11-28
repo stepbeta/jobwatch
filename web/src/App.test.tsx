@@ -49,6 +49,7 @@ const detail: OfferDetail = {
   },
   provenance: [],
   events: [],
+  state_changes: [],
   notes: [],
   attachments: [],
   contacts: [],

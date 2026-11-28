@@ -14,8 +14,8 @@
 
 ## 3. State timeline UI
 
-- [ ] 3.1 Add the state-history type and render a second timeline on the offer page with from → to, source, effective date and stage duration; verify component tests cover a multi-entry history, a backdated entry and an empty history
-- [ ] 3.2 Confirm the events timeline, notes and snapshots are unchanged and verify the existing offer page tests still pass
+- [x] 3.1 Add the state-history type and render a second timeline on the offer page with from → to, source, effective date and stage duration; verify component tests cover a multi-entry history, a backdated entry and an empty history
+- [x] 3.2 Confirm the events timeline, notes and snapshots are unchanged and verify the existing offer page tests still pass
 
 ## 4. Age rules, settings and badges
 

@@ -60,6 +60,7 @@ function makeDetail(offer: Offer, sourceIDs: (number | null)[]): OfferDetail {
       last_seen_at: null,
     })),
     events: [],
+    state_changes: [],
     notes: [],
     attachments: [],
     contacts: [],

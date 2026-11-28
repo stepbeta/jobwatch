@@ -4,6 +4,7 @@ import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
 import { EditViewEditor } from '../components/EditViewEditor'
 import { Link } from '../components/Link'
 import { RemoteBadge, ScoreBadge } from '../components/ScoreBadge'
+import { StatePill } from '../components/StatePill'
 import { ActionIcon, EventIcon } from '../components/icons'
 import { useOfferFavicon } from '../favicon'
 import { offerDocumentTitle, useDocumentTitle } from '../title'
@@ -19,9 +20,11 @@ import {
   fmtBytes,
   fmtDate,
   fmtDateTime,
+  fmtDuration,
   fmtPDFDate,
   remoteLabel,
   splitLocalInput,
+  stateChangeSourceLabel,
   toLocalInput,
 } from '../format'
 import type { NoticeKind } from '../App'
@@ -712,6 +715,10 @@ export function OfferPage({
   const selectedDiff = diffKey ? snapshotDiffs[diffKey] : undefined
   const textLoading = activeSnapshot !== undefined && loadingSnapshotTextID === activeSnapshot.id
   const diffLoading = diffKey !== '' && loadingSnapshotDiffKey === diffKey
+  const lastStateChange = detail.state_changes[detail.state_changes.length - 1]
+  const currentStageSeconds = lastStateChange
+    ? Math.max(0, (Date.now() - Date.parse(lastStateChange.occurred_at)) / 1000)
+    : null
 
   return (
     <div className="page">
@@ -1468,6 +1475,67 @@ export function OfferPage({
           </form>
         </section>
       </div>
+
+      <section className="panel state-history">
+        <div className="section-head">
+          <div>
+            <h2>State history</h2>
+            <span className="muted">
+              Application-stage transitions, separate from timeline events
+            </span>
+          </div>
+          <span className="muted">{detail.state_changes.length} change(s)</span>
+        </div>
+        {detail.state_changes.length === 0 ? (
+          <p className="empty">No application-state changes recorded yet.</p>
+        ) : (
+          <>
+            <ol className="timeline state-timeline">
+              {detail.state_changes.map((change) => (
+                <li key={change.id}>
+                  <span className="timeline-dot" />
+                  <div className="timeline-body">
+                    <div className="timeline-head">
+                      <div className="timeline-title state-change-title">
+                        <StatePill kind={`app-${change.from_state}`}>
+                          {appLabel(change.from_state)}
+                        </StatePill>
+                        <span className="state-arrow" aria-hidden="true">
+                          →
+                        </span>
+                        <StatePill kind={`app-${change.to_state}`}>
+                          {appLabel(change.to_state)}
+                        </StatePill>
+                        <span className="muted small">
+                          {stateChangeSourceLabel(change.source)}
+                        </span>
+                      </div>
+                      <span className="muted small">{fmtDateTime(change.occurred_at)}</span>
+                    </div>
+                    {change.recorded_at !== change.occurred_at && (
+                      <div className="muted small">
+                        Recorded {fmtDateTime(change.recorded_at)}
+                      </div>
+                    )}
+                    {change.duration_seconds !== null && (
+                      <div className="muted small">
+                        After {fmtDuration(change.duration_seconds)} in{' '}
+                        {appLabel(change.from_state)}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {lastStateChange && (
+              <p className="muted small state-history-current">
+                Current stage: {appLabel(lastStateChange.to_state)} for{' '}
+                {fmtDuration(currentStageSeconds)}
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       <details className="panel snapshot">
         <summary>

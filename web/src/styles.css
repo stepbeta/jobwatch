@@ -1425,6 +1425,26 @@ details.panel > summary {
   flex: none;
 }
 
+/* second, compact timeline for application-state changes */
+.state-history {
+  margin-top: 16px;
+}
+
+.state-change-title {
+  flex-wrap: wrap;
+}
+
+.state-arrow {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.state-history-current {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
 .timeline-actions {
   display: flex;
   align-items: center;

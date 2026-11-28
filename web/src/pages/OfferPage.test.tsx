@@ -124,6 +124,7 @@ function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
         created_at: null,
       },
     ],
+    state_changes: [],
     notes: [makeNote()],
     attachments: [],
     contacts: [],
@@ -131,6 +132,21 @@ function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
     latest_snapshot: null,
     snapshot_diff: null,
     snapshot_count: 0,
+    ...overrides,
+  }
+}
+
+function makeStateChange(overrides: Partial<OfferDetail['state_changes'][number]> = {}) {
+  return {
+    id: 1,
+    offer_id: 7,
+    from_state: 'none' as const,
+    to_state: 'applied' as const,
+    occurred_at: '2026-11-01T09:00:00Z',
+    recorded_at: '2026-11-01T09:00:00Z',
+    source: 'manual' as const,
+    event_id: null,
+    duration_seconds: null,
     ...overrides,
   }
 }
@@ -786,5 +802,88 @@ describe('OfferPage contacts', () => {
     await waitFor(() => expect(api.deleteContact).toHaveBeenCalledWith(7, 4))
     await waitFor(() => expect(api.getOffer).toHaveBeenCalledTimes(2))
     expect(onNotice).toHaveBeenCalledWith('success', 'Contact deleted.')
+  })
+})
+
+describe('OfferPage state history', () => {
+  it('shows the state timeline in order with stage durations', async () => {
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        state_changes: [
+          makeStateChange({
+            id: 1,
+            from_state: 'none',
+            to_state: 'saved',
+            occurred_at: '2026-11-02T09:00:00Z',
+            duration_seconds: null,
+          }),
+          makeStateChange({
+            id: 2,
+            from_state: 'saved',
+            to_state: 'applied',
+            occurred_at: '2026-11-04T09:00:00Z',
+            duration_seconds: 2 * 86400,
+          }),
+          makeStateChange({
+            id: 3,
+            from_state: 'applied',
+            to_state: 'interview',
+            occurred_at: '2026-11-18T09:00:00Z',
+            duration_seconds: 14 * 86400,
+            source: 'event',
+            event_id: 4,
+          }),
+        ],
+      }),
+    )
+    renderPage()
+
+    const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
+      'section',
+    ) as HTMLElement
+    const items = within(section).getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0].textContent).toContain('None')
+    expect(items[0].textContent).toContain('Saved')
+    expect(items[1].textContent).toContain('Applied')
+    expect(items[2].textContent).toContain('Interview')
+    expect(within(section).getByText('After 14 days in Applied')).toBeTruthy()
+    expect(within(section).getByText('After 2 days in Saved')).toBeTruthy()
+    expect(within(section).getByText('Event')).toBeTruthy()
+    expect(within(section).getAllByText('Manual').length).toBeGreaterThan(0)
+  })
+
+  it('shows both effective and recorded time for a backdated change', async () => {
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        state_changes: [
+          makeStateChange({
+            id: 1,
+            from_state: 'none',
+            to_state: 'applied',
+            occurred_at: '2026-11-01T09:00:00Z',
+            recorded_at: '2026-11-25T18:00:00Z',
+            source: 'event',
+            event_id: 9,
+          }),
+        ],
+      }),
+    )
+    renderPage()
+
+    const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
+      'section',
+    ) as HTMLElement
+    expect(within(section).getByText(/Recorded/)).toBeTruthy()
+    expect(section.textContent).toContain('Recorded')
+  })
+
+  it('shows an empty state when no transition was recorded', async () => {
+    renderPage()
+
+    const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
+      'section',
+    ) as HTMLElement
+    expect(within(section).getByText('No application-state changes recorded yet.')).toBeTruthy()
   })
 })
