@@ -147,7 +147,9 @@ never stops on a failing one:
      `(source, external_uid)` first and `(source, url)` second. After a
      normal identity miss, an exact URL linked by a source-less manual
      import is adopted instead of creating a second offer; the sighting
-     then records the scanning source on that same provenance row. An item
+     then records the scanning source on that same provenance row. The
+     incomplete-item path applies the same rule, so it refreshes the
+     existing offer instead of inserting a second incomplete row. An item
      without a URL has no provenance identity and is skipped. The
      pipeline recomputes usability from the fields rather than trusting
      the adapter hint: a missing company or title (or both) stores an

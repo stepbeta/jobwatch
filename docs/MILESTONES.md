@@ -1301,8 +1301,9 @@ migration and is not archived yet.
 Done criteria (all met):
 - [x] A scan miss adopts an exact URL linked by a source-less manual import,
       keeps the offer's company and application state, and records the scanning
-      source/UID on the same provenance row. A different URL still creates an
-      offer.
+      source/UID on the same provenance row. The incomplete-item path does the
+      same instead of inserting a second incomplete row. A different URL still
+      creates an offer.
 - [x] An explicit merge deletes the absorbed duplicate provenance row before
       rewriting the kept row, so both the 3361→3365 and 3365→3361 directions
       succeed and keep one row with the earliest first-seen and latest

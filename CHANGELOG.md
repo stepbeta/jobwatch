@@ -41,9 +41,10 @@
 
 #### Added
 - A scan that misses its normal provenance identity now adopts an exact URL
-  already linked by a source-less manual import. The offer keeps its company
-  and application state, and the same provenance row records the scanning
-  source and UID instead of a second offer being created.
+  already linked by a source-less manual import, including an item whose
+  company or title is unusable. The offer keeps its company and application
+  state, and the same provenance row records the scanning source and UID
+  instead of a second offer or incomplete row being created.
 - Offer detail returns `possible_duplicates`: other complete offers in the same
   company with the same normalized title, newest seen first, each with its
   distinct source names (`Manual import` for a source-less row). The list is
@@ -61,7 +62,8 @@
 
 #### Tests
 - Scan adoption covers manual-then-scan, scan-then-manual, a repaired
-  source-less offer and a different URL that still creates an offer. Merge
+  source-less offer, an incomplete sighting adopting the same URL, and a
+  different URL that still creates an offer. Merge
   tests cover both live duplicate directions (3361→3365 and 3365→3361) and a
   failed transaction leaving both offers and every child row unchanged. API and
   component tests cover the suggestion pair, different title, different company,

@@ -192,6 +192,12 @@ func applyIncompleteSighting(ctx context.Context, q db.Querier, in Sighting,
 	uid := strings.TrimSpace(in.ExternalUID)
 
 	existing, err := db.FindOfferByProvenance(ctx, q, in.SourceID, uid, link)
+	if errors.Is(err, db.ErrNotFound) && link != "" {
+		// An incomplete sighting follows the same manual-URL adoption rule:
+		// refresh the source-less offer and its provenance instead of storing
+		// a second incomplete row.
+		existing, err = db.FindOfferByManualURL(ctx, q, link)
+	}
 	if err == nil {
 		if err := db.TouchOfferLastSeen(ctx, q, existing.ID, now); err != nil {
 			return err

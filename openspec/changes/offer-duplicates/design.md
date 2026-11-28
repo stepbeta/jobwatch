@@ -34,12 +34,12 @@ See `proposal.md` - Why. Three mechanisms shape the fix:
 
 ### A scan adopts a source-less URL, not every URL match
 
-On a scan miss, `applySighting` asks a new
-`FindOfferByManualURL(ctx, q, link)` for provenance rows with `source_id IS
-NULL AND url = ?`. A hit becomes the found offer; `UpsertProvenance` then
-attaches the scan to it and records the source on the same row. Matching every
-URL globally would auto-merge two real sources, which the project deliberately
-leaves to explicit confirmation.
+On a scan miss, both `applySighting` and the incomplete-item path
+`applyIncompleteSighting` ask a new `FindOfferByManualURL(ctx, q, link)` for
+provenance rows with `source_id IS NULL AND url = ?`. A hit becomes the found
+offer; `UpsertProvenance` then attaches the scan to it and records the source
+on the same row. Matching every URL globally would auto-merge two real sources,
+which the project deliberately leaves to explicit confirmation.
 
 Alternatives considered: treating URL as the first identity key for all sources
 (auto-merges ATS + aggregator duplicates, contradicts the manual-merge rule);

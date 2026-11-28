@@ -973,6 +973,55 @@ func TestScanAdoptsManualImportURL(t *testing.T) {
 		}
 	})
 
+	t.Run("incomplete scan adopts manual import URL", func(t *testing.T) {
+		sqlDB, sc, ff, clk := setup(t)
+		ctx := context.Background()
+		src := addSource(t, sqlDB, "Acme", "")
+		const link = "https://x/manual-incomplete"
+		manual, err := Import(ctx, sqlDB, ImportInput{
+			Company: "Manual Company", Title: "Manual SRE", Location: "Paris", URL: link,
+		}, clk.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		setAppState(t, sqlDB, manual.OfferID, model.AppApplied, clk.now())
+
+		clk.advance()
+		ff.offers[src.ID] = []sources.RawOffer{{
+			ExternalUID: "scan-incomplete", Title: "Scanned SRE", URL: link,
+		}}
+		got := sc.ScanSource(ctx, src)
+		if got.Status != model.ScanOK || got.New != 0 || got.Seen != 1 || got.Incomplete != 0 {
+			t.Fatalf("incomplete scan = %+v, want one seen offer and no new incomplete row", got)
+		}
+		if n := count(t, sqlDB, `SELECT COUNT(*) FROM job_offers`); n != 1 {
+			t.Errorf("offers = %d, want 1", n)
+		}
+		if n := count(t, sqlDB, `SELECT COUNT(*) FROM job_offers WHERE incomplete_reason IS NOT NULL`); n != 0 {
+			t.Errorf("incomplete offers = %d, want 0", n)
+		}
+		o, err := db.GetOffer(ctx, sqlDB, manual.OfferID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		company, err := db.GetCompany(ctx, sqlDB, *o.CompanyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if company.Name != "Manual Company" || o.ApplicationState != model.AppApplied || o.Title != "Manual SRE" {
+			t.Errorf("adopted offer = company %q title %q state %q, want the manual values",
+				company.Name, o.Title, o.ApplicationState)
+		}
+		prov, err := db.ListProvenance(ctx, sqlDB, o.ID)
+		if err != nil || len(prov) != 1 {
+			t.Fatalf("provenance = %+v, err %v", prov, err)
+		}
+		if prov[0].SourceID == nil || *prov[0].SourceID != src.ID ||
+			prov[0].ExternalUID == nil || *prov[0].ExternalUID != "scan-incomplete" {
+			t.Errorf("adopted provenance = %+v, want the scanning source", prov[0])
+		}
+	})
+
 	t.Run("scan then manual import", func(t *testing.T) {
 		sqlDB, sc, ff, clk := setup(t)
 		ctx := context.Background()

@@ -4,6 +4,7 @@
 
 - [x] 1.1 Add `FindOfferByManualURL` (source-less provenance by exact URL) and call it from `applySighting` only after a normal identity miss; verify tests cover a manual-then-scan pair, scan-then-manual, a repaired manual offer, and a different URL that still creates an offer
 - [x] 1.2 Verify the adopted offer keeps its company and application state and that the provenance row now names the scanning source; verify the sighting and provenance tests assert both
+- [x] 1.3 Apply the same source-less URL adoption to `applyIncompleteSighting`, so an incomplete scan refreshes the existing offer/provenance instead of inserting a second incomplete row; verify with a test
 
 ## 2. Merge provenance fix
 
