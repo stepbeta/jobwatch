@@ -141,6 +141,16 @@ export interface DocumentItem {
   offers: DocumentReference[]
 }
 
+export interface Contact {
+  id: number
+  offer_id: number
+  name: string
+  role: string | null
+  link: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
 export type TermAffinity = 'title' | 'location' | 'description'
 
 export type TermBucket =
@@ -289,6 +299,7 @@ export interface OfferDetail {
   events: Event[]
   notes: Note[]
   attachments: Attachment[]
+  contacts: Contact[]
   snapshots: SnapshotSummary[]
   latest_snapshot: Snapshot | null
   snapshot_diff: SnapshotDiff | null

@@ -15,9 +15,9 @@
 
 ## 3. Web UI
 
-- [ ] 3.1 Add the contact type, `api` client calls and detail typing, and verify `tsc`/`npm test` pass with the new payload field
-- [ ] 3.2 Add a Contacts panel to the offer page with add, inline edit and delete, showing name, role and a safe link; verify component tests cover add, edit, delete and an empty list
-- [ ] 3.3 Confirm the panel is reachable from the offer page without changing existing notes/events/documents behavior and verify the existing offer page tests still pass
+- [x] 3.1 Add the contact type, `api` client calls and detail typing, and verify `tsc`/`npm test` pass with the new payload field
+- [x] 3.2 Add a Contacts panel to the offer page with add, inline edit and delete, showing name, role and a safe link; verify component tests cover add, edit, delete and an empty list
+- [x] 3.3 Confirm the panel is reachable from the offer page without changing existing notes/events/documents behavior and verify the existing offer page tests still pass
 
 ## 4. Close-out
 
