@@ -2,8 +2,8 @@
 
 ## 1. Scan-side URL adoption
 
-- [ ] 1.1 Add `FindOfferByManualURL` (source-less provenance by exact URL) and call it from `applySighting` only after a normal identity miss; verify tests cover a manual-then-scan pair, scan-then-manual, a repaired manual offer, and a different URL that still creates an offer
-- [ ] 1.2 Verify the adopted offer keeps its company and application state and that the provenance row now names the scanning source; verify the sighting and provenance tests assert both
+- [x] 1.1 Add `FindOfferByManualURL` (source-less provenance by exact URL) and call it from `applySighting` only after a normal identity miss; verify tests cover a manual-then-scan pair, scan-then-manual, a repaired manual offer, and a different URL that still creates an offer
+- [x] 1.2 Verify the adopted offer keeps its company and application state and that the provenance row now names the scanning source; verify the sighting and provenance tests assert both
 
 ## 2. Merge provenance fix
 

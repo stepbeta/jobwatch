@@ -374,6 +374,28 @@ func FindOfferByProvenance(ctx context.Context, q Querier, sourceID *int64, exte
 	return o, nil
 }
 
+// FindOfferByManualURL returns the offer linked to url by a source-less
+// provenance row. It is the scan-side adoption path: a URL first added by
+// a manual import keeps one offer when a later scan reports the same URL.
+func FindOfferByManualURL(ctx context.Context, q Querier, url string) (model.JobOffer, error) {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return model.JobOffer{}, ErrNotFound
+	}
+	o, err := scanOffer(q.QueryRowContext(ctx,
+		`SELECT `+offerColumns("o.")+` FROM job_offers o
+		 JOIN job_offer_provenance p ON p.offer_id = o.id
+		 WHERE p.source_id IS NULL AND p.url = ?
+		 ORDER BY p.last_seen_at DESC, p.id DESC LIMIT 1`, url))
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.JobOffer{}, ErrNotFound
+	}
+	if err != nil {
+		return model.JobOffer{}, fmt.Errorf("find offer by manual url: %w", err)
+	}
+	return o, nil
+}
+
 // GetOffer returns the offer with the given ID.
 func GetOffer(ctx context.Context, q Querier, id int64) (model.JobOffer, error) {
 	o, err := scanOffer(q.QueryRowContext(ctx, `SELECT `+offerColumns("")+` FROM job_offers WHERE id = ?`, id))

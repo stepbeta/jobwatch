@@ -144,7 +144,10 @@ never stops on a failing one:
    known offers (first scan) is never rejected by the ratio rule.
 4. One transaction:
    - for each `RawOffer`: resolve the offer through provenance,
-     `(source, external_uid)` first and `(source, url)` second. An item
+     `(source, external_uid)` first and `(source, url)` second. After a
+     normal identity miss, an exact URL linked by a source-less manual
+     import is adopted instead of creating a second offer; the sighting
+     then records the scanning source on that same provenance row. An item
      without a URL has no provenance identity and is skipped. The
      pipeline recomputes usability from the fields rather than trusting
      the adapter hint: a missing company or title (or both) stores an

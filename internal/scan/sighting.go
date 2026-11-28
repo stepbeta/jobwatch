@@ -56,6 +56,18 @@ func applySighting(ctx context.Context, q db.Querier, in Sighting, now time.Time
 		found = &existing
 	}
 
+	// A normal provenance miss still lets a scan adopt a URL that a manual
+	// import linked with a source-less row. Only the exact URL is adopted;
+	// another source's link is left to an explicit merge.
+	if found == nil && link != "" {
+		manual, manualErr := db.FindOfferByManualURL(ctx, q, link)
+		if manualErr == nil {
+			found = &manual
+		} else if !errors.Is(manualErr, db.ErrNotFound) {
+			return 0, 0, manualErr
+		}
+	}
+
 	var offerID int64
 	var outcome Outcome
 	switch {

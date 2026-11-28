@@ -401,8 +401,12 @@ duplicate.
 
 A manual import has no source of its own (`source_id` NULL). Its URL is
 matched against every provenance row, so importing a link a scan already
-tracks attaches to that offer; a new URL creates a new offer. Title and
-company are attributes, not identity.
+tracks attaches to that offer; a new URL creates a new offer. The reverse
+also holds: after a normal scan identity miss, an exact URL linked by a
+source-less provenance row is adopted, and the sighting records the
+scanning source on that same row. Only the exact URL is adopted, so two
+real sources are still joined only by an explicit merge. Title and company
+are attributes, not identity.
 
 `jobwatch reattribute` is the explicit remediation path for offers whose
 company or title predates an adapter change. It matches stored offers by
