@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -67,13 +68,25 @@ func TestMergeOffersMovesEverything(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	targetMarie, err := CreateOfferContact(ctx, sqlDB, target.ID, ContactInput{Name: "Marie"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sourceContacts []int64
+	for _, name := range []string{"Jean", "Zoé"} {
+		c, err := CreateOfferContact(ctx, sqlDB, source.ID, ContactInput{Name: name}, now.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sourceContacts = append(sourceContacts, c.ID)
+	}
 
 	res, err := MergeOffers(ctx, sqlDB, source.ID, target.ID, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.MergedOfferID != source.ID || res.MovedProvenance != 1 || res.MovedEvents != 1 ||
-		res.MovedNotes != 1 || res.MovedSnapshots != 1 {
+		res.MovedNotes != 1 || res.MovedSnapshots != 1 || res.MovedContacts != 2 {
 		t.Errorf("merge result = %+v", res)
 	}
 	if _, err := GetOffer(ctx, sqlDB, source.ID); !errors.Is(err, ErrNotFound) {
@@ -106,6 +119,17 @@ func TestMergeOffersMovesEverything(t *testing.T) {
 	}
 	if n, err := CountSnapshots(ctx, sqlDB, target.ID); err != nil || n != 2 {
 		t.Errorf("snapshots = %d, err %v", n, err)
+	}
+	contacts, err := ListOfferContacts(ctx, sqlDB, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(contacts) != 3 || contacts[0].ID != targetMarie.ID ||
+		contacts[1].ID != sourceContacts[0] || contacts[2].ID != sourceContacts[1] {
+		t.Errorf("contacts after merge = %+v, want target first then source contacts", contacts)
+	}
+	if n := countRows(t, sqlDB, `SELECT COUNT(*) FROM offer_contacts WHERE offer_id = ?`, source.ID); n != 0 {
+		t.Errorf("contacts still attached to the absorbed offer = %d, want 0", n)
 	}
 	if merged.RemotePolicy != model.RemoteUnknown {
 		t.Errorf("merged remote_policy = %q, want unknown", merged.RemotePolicy)
@@ -151,6 +175,59 @@ func TestMergeOffersCollapsesDuplicateURLs(t *testing.T) {
 	}
 }
 
+// TestMergeOffersRollbackKeepsContacts forces the final offer delete to
+// fail and proves the contact move is part of the same transaction.
+func TestMergeOffersRollbackKeepsContacts(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	target := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+	source := seedMergeOffer(t, sqlDB, company, "SRE - Platform", "Lyon")
+	if _, err := UpsertProvenance(ctx, sqlDB, target.ID, nil, nil, "https://ex.com/a", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UpsertProvenance(ctx, sqlDB, source.ID, nil, nil, "https://ex.com/b", now); err != nil {
+		t.Fatal(err)
+	}
+	targetContact, err := CreateOfferContact(ctx, sqlDB, target.ID, ContactInput{Name: "Marie"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceContact, err := CreateOfferContact(ctx, sqlDB, source.ID, ContactInput{Name: "Jean"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := sqlDB.ExecContext(ctx, `CREATE TRIGGER abort_merge BEFORE DELETE ON job_offers
+		WHEN OLD.id = `+strconv.FormatInt(source.ID, 10)+`
+		BEGIN SELECT RAISE(ABORT, 'test abort'); END`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := MergeOffers(ctx, sqlDB, source.ID, target.ID, now); err == nil {
+		t.Fatal("merge succeeded despite the abort trigger")
+	}
+
+	if _, err := GetOffer(ctx, sqlDB, source.ID); err != nil {
+		t.Errorf("absorbed offer vanished after a failed merge: %v", err)
+	}
+	targetContacts, err := ListOfferContacts(ctx, sqlDB, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(targetContacts) != 1 || targetContacts[0].ID != targetContact.ID {
+		t.Errorf("target contacts after a failed merge = %+v, want only %d", targetContacts, targetContact.ID)
+	}
+	sourceContacts, err := ListOfferContacts(ctx, sqlDB, source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sourceContacts) != 1 || sourceContacts[0].ID != sourceContact.ID {
+		t.Errorf("source contacts after a failed merge = %+v, want only %d", sourceContacts, sourceContact.ID)
+	}
+}
+
 func TestMergeOffersValidation(t *testing.T) {
 	sqlDB := openTest(t)
 	ctx := context.Background()
@@ -180,6 +257,10 @@ func TestSplitOfferMovesProvenance(t *testing.T) {
 	if len(prov) != 2 {
 		t.Fatal(prov)
 	}
+	contact, err := CreateOfferContact(ctx, sqlDB, original.ID, ContactInput{Name: "Marie"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	lyon := "Lyon, France"
 	res, err := SplitOffer(ctx, sqlDB, original.ID, OfferSplitInput{
 		ProvenanceIDs: []int64{prov[1].ID},
@@ -203,6 +284,20 @@ func TestSplitOfferMovesProvenance(t *testing.T) {
 	remaining, _ := ListProvenance(ctx, sqlDB, original.ID)
 	if len(remaining) != 1 || remaining[0].URL != "https://ex.com/a" {
 		t.Errorf("remaining provenance = %+v", remaining)
+	}
+	originalContacts, err := ListOfferContacts(ctx, sqlDB, original.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(originalContacts) != 1 || originalContacts[0].ID != contact.ID {
+		t.Errorf("original contacts after split = %+v, want %d", originalContacts, contact.ID)
+	}
+	newContacts, err := ListOfferContacts(ctx, sqlDB, res.Offer.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(newContacts) != 0 {
+		t.Errorf("split offer copied contacts: %+v", newContacts)
 	}
 	if n, _ := ListProvenance(ctx, sqlDB, res.Offer.ID); len(n) != 1 {
 		t.Errorf("new provenance = %+v", n)
