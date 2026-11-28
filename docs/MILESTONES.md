@@ -1293,10 +1293,13 @@ Done criteria (all met):
   `docs/DATA-MODEL.md`, `CHANGELOG.md` and the known-gaps table are
   current.
 
-## Offer duplicates — DONE (change pending archive)
+## Offer duplicates — DONE
 
-OpenSpec change `offer-duplicates`, implemented in task groups 1-5. It has no
-migration and is not archived yet.
+OpenSpec change `offer-duplicates`, implemented in task groups 1-5 and
+archived as `openspec/changes/archive/2026-11-28-offer-duplicates`. Its
+`offer-lifecycle` delta is synced into
+`openspec/specs/offer-lifecycle/spec.md`, and section 5 of `docs/SPEC.md`
+now points there for manual merge behavior. It has no migration.
 
 Done criteria (all met):
 - [x] A scan miss adopts an exact URL linked by a source-less manual import,

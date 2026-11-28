@@ -180,9 +180,10 @@ Offer identity and listing transitions are specified by the
 only, every distinct description kept as a snapshot, and empty or
 suspiciously small scan observations leaving listing states unchanged.
 
-Not yet captured as a capability: the UI must let the user manually
-merge two offers and manually split a wrongly merged one, and that merge
-or split moves provenance, snapshots, events and notes.
+Manual offer merge, duplicate provenance collapse and possible-duplicate
+suggestions are specified by the `offer-lifecycle` capability
+([openspec/specs/offer-lifecycle/spec.md](../openspec/specs/offer-lifecycle/spec.md)).
+Manual split remains not yet captured as a capability.
 
 ## 6. Classification engine (deterministic, read-time)
 

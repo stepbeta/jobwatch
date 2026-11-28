@@ -72,6 +72,12 @@
   jobwatch.db.20261128T215201Z.bkp` before the duplicate pair was inspected;
   automated tests use temporary databases. No migration and no new dependency.
 
+#### Archived
+- The change is archived as
+  `openspec/changes/archive/2026-11-28-offer-duplicates`. Its delta is synced
+  into `openspec/specs/offer-lifecycle/spec.md`, and the manual-merge paragraph
+  in `docs/SPEC.md` is now a pointer to that capability.
+
 ### Application timeline (OpenSpec change `application-timeline`)
 
 #### Added

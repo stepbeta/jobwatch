@@ -29,5 +29,5 @@
 
 ## Workflow follow-up
 
-- Archive the change after review and sync `offer-lifecycle` into `openspec/specs/`.
-- Replace any matching `docs/SPEC.md` section with a pointer if one exists.
+- [x] Archive the change after review and sync `offer-lifecycle` into `openspec/specs/`.
+- [x] Replace any matching `docs/SPEC.md` section with a pointer if one exists.
