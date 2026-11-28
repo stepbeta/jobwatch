@@ -504,9 +504,18 @@ absorbed `state_changed_at` when the state is adopted, and keeps
 the offer active if either side was active; only two disappeared
 offers stay disappeared. No synthetic merge history row is added: the
 moved rows explain how the adopted state was reached. Duplicate provenance URLs are
-collapsed into one row with the earliest first-seen and latest last-seen.
-The absorbed offer row is then deleted after all children have moved;
-nothing is lost. Only the UI's explicit merge action calls this.
+collapsed into one row with the earliest first-seen and latest last-seen;
+the absorbed duplicate row is deleted before the kept row's source/uid is
+rewritten, so a manual-import/scanned pair cannot trip the partial unique
+index. The absorbed offer row is then deleted after all children have
+moved; nothing is lost. Only the UI's explicit merge action calls this.
+
+Offer detail also returns `possible_duplicates`: other complete offers in
+the same company with the same normalized title, each with its source
+names. This is a read-only identity exception (same company and title,
+different provenance), not an automatic merge. The offer page shows the
+candidates and marks them in the existing merge picker; the merge
+endpoint is unchanged and still requires confirmation.
 
 A split (`POST /api/offers/{id}/split`) takes the selected provenance
 rows and creates a second offer in the same company, with an optional

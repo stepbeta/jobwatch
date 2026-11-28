@@ -13,8 +13,8 @@
 
 ## 3. Duplicate suggestions
 
-- [ ] 3.1 Add the same-company/same-normalized-title query returning candidate summaries with their source names, and include `possible_duplicates` in the offer detail; verify handler tests cover a pair, a different title, a different company and no candidates
-- [ ] 3.2 Document the suggestion rule and payload in `docs/API.md`, the identity exception in `docs/ARCHITECTURE.md`, and the provenance row change in `docs/DATA-MODEL.md`; verify the documented shape matches the handler
+- [x] 3.1 Add the same-company/same-normalized-title query returning candidate summaries with their source names, and include `possible_duplicates` in the offer detail; verify handler tests cover a pair, a different title, a different company and no candidates
+- [x] 3.2 Document the suggestion rule and payload in `docs/API.md`, the identity exception in `docs/ARCHITECTURE.md`, and the provenance row change in `docs/DATA-MODEL.md`; verify the documented shape matches the handler
 
 ## 4. Web UI
 

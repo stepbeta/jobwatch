@@ -343,6 +343,11 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
+	duplicates, err := db.ListPossibleDuplicates(ctx, s.DB, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	events, err := db.ListEvents(ctx, s.DB, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -417,6 +422,10 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 	for _, p := range prov {
 		provOut = append(provOut, provenanceToJSON(p))
 	}
+	duplicatesOut := make([]offerDuplicateJSON, 0, len(duplicates))
+	for _, d := range duplicates {
+		duplicatesOut = append(duplicatesOut, offerDuplicateToJSON(d))
+	}
 	eventsOut := make([]eventJSON, 0, len(events))
 	for _, e := range events {
 		eventsOut = append(eventsOut, eventToJSON(e))
@@ -444,18 +453,19 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"offer":           offerOut,
-		"company":         companyOut,
-		"provenance":      provOut,
-		"events":          eventsOut,
-		"state_changes":   stateChangesToJSON(stateChanges),
-		"notes":           notesOut,
-		"attachments":     attachmentsOut,
-		"contacts":        contactsOut,
-		"snapshots":       snapshotsOut,
-		"latest_snapshot": snapshot,
-		"snapshot_diff":   snapshotDiff,
-		"snapshot_count":  snapCount,
+		"offer":               offerOut,
+		"company":             companyOut,
+		"provenance":          provOut,
+		"possible_duplicates": duplicatesOut,
+		"events":              eventsOut,
+		"state_changes":       stateChangesToJSON(stateChanges),
+		"notes":               notesOut,
+		"attachments":         attachmentsOut,
+		"contacts":            contactsOut,
+		"snapshots":           snapshotsOut,
+		"latest_snapshot":     snapshot,
+		"snapshot_diff":       snapshotDiff,
+		"snapshot_count":      snapCount,
 	})
 }
 

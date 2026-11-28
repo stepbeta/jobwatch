@@ -763,13 +763,18 @@ surfaced on `GET /api/sources`.
 ## Offer merge and split
 
 Both operations are explicit user actions on the offer detail page; scans
-never merge or split offers.
+never merge or split offers. The detail read also lists
+`possible_duplicates`: other complete offers with the same `company_id`
+and `title_normalized`, each with its source names. This suggestion is
+read-only and does not change either offer.
 
 - **Merge** (`POST /api/offers/:id/merge` with `into_id`): moves the
   absorbed offer's provenance rows, events, offer notes, snapshots,
   attachments and contacts to the target, keeps the earliest
   `first_seen_at` / latest `last_seen_at`, collapses duplicate provenance
-  URLs (earliest first-seen, latest last-seen), adopts the absorbed
+  URLs (earliest first-seen, latest last-seen; the absorbed duplicate row
+  is deleted before the kept row's source/uid is rewritten so the partial
+  unique index cannot reject a manual/scanned pair), adopts the absorbed
   application state when the target is `none` (and promotes a `saved`
   target to a real application carried by the absorbed offer), keeps
   `saved_at` consistent with the resulting state, moves the absorbed

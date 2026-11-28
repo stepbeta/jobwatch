@@ -224,6 +224,34 @@ func provenanceToJSON(p db.ProvenanceItem) provenanceJSON {
 	}
 }
 
+type offerDuplicateJSON struct {
+	ID               int64    `json:"id"`
+	Title            string   `json:"title"`
+	Location         *string  `json:"location"`
+	URL              *string  `json:"url"`
+	OfferState       string   `json:"offer_state"`
+	ApplicationState string   `json:"application_state"`
+	LastSeenAt       string   `json:"last_seen_at"`
+	Sources          []string `json:"sources"`
+}
+
+func offerDuplicateToJSON(d db.OfferDuplicate) offerDuplicateJSON {
+	sources := d.Sources
+	if sources == nil {
+		sources = []string{}
+	}
+	return offerDuplicateJSON{
+		ID:               d.ID,
+		Title:            d.Title,
+		Location:         d.Location,
+		URL:              d.URL,
+		OfferState:       string(d.OfferState),
+		ApplicationState: string(d.ApplicationState),
+		LastSeenAt:       model.FormatTime(d.LastSeenAt),
+		Sources:          sources,
+	}
+}
+
 type eventJSON struct {
 	ID          int64   `json:"id"`
 	OfferID     int64   `json:"offer_id"`
