@@ -357,7 +357,7 @@ Before routing, `requestPolicy` enforces the local-request rules:
 |---|---|
 | health | `GET /api/health` |
 | sources | `GET/POST /api/sources`, `GET/PATCH/DELETE /api/sources/{id}`, `POST /api/sources/{id}/scan` |
-| offers | `GET /api/offers`, `POST /api/offers/import`, `GET/PATCH /api/offers/{id}`, `POST /api/offers/{id}/attachments`, `DELETE /api/offers/{id}/attachments/{attachmentID}`, `GET /api/offers/{id}/attachments/{attachmentID}/file`, `GET /api/offers/{id}/snapshot-diff`, `POST /api/offers/{id}/merge`, `POST /api/offers/{id}/split` |
+| offers | `GET /api/offers`, `POST /api/offers/import`, `GET/PATCH /api/offers/{id}`, `POST /api/offers/{id}/attachments`, `DELETE /api/offers/{id}/attachments/{attachmentID}`, `GET /api/offers/{id}/attachments/{attachmentID}/file`, `GET/POST /api/offers/{id}/contacts`, `PATCH/DELETE /api/offers/{id}/contacts/{contactID}`, `GET /api/offers/{id}/snapshot-diff`, `POST /api/offers/{id}/merge`, `POST /api/offers/{id}/split` |
 | documents | `GET /api/documents`, `GET /api/documents/{sha256}/file` |
 | events | `GET/POST /api/offers/{id}/events`, `PATCH/DELETE /api/offers/{id}/events/{eventID}` |
 | notes | `GET/POST /api/notes`, `GET/PATCH/DELETE /api/notes/{id}` |
@@ -429,11 +429,34 @@ Offer merge moves attachment rows to the kept offer, collapses a file both
 offers already referenced, and leaves every blob that still has a
 reference in place.
 
+### Offer contacts (`internal/api`, `internal/db`)
+
+`GET /api/offers/{id}` embeds `db.ListOfferContacts`, so the offer page
+needs no extra round trip. Writes use the nested
+`POST/PATCH/DELETE /api/offers/{id}/contacts[/{contactID}]` routes,
+mirroring attachments. Every write re-reads the stored row and returns it;
+an edit keeps `created_at`, so the list order (`created_at, id`) is stable.
+
+`normalizeContactLink` parses the value with `net/url`, requires an
+absolute URI and accepts only the `http`, `https`, `mailto` and `tel`
+schemes; anything else (including `javascript:`, `data:`, relative and
+malformed values) is `400 validation_failed`. A stored link is only ever
+rendered, never fetched or previewed. The name is required and trimmed;
+optional role and link are stored as NULL when blank.
+
+Offer merge moves `offer_contacts` rows to the kept offer in the merge
+transaction, without de-duplicating: two rows for the same name are
+allowed, because guessing identity from a name is unreliable. A split
+creates no contacts on the new offer and leaves the original's list
+untouched. Deleting the absorbed offer row cascades to any contact still
+pointing at it, which is a safety net after the rows have moved.
+
 ## Offer merge and split (`internal/db`)
 
 An explicit offer merge (`POST /api/offers/{id}/merge`) moves every
-provenance row, event, offer note and snapshot of the absorbed offer to
-the target, keeps the earliest `first_seen_at` and latest `last_seen_at`,
+provenance row, event, offer note, snapshot, attachment and contact of
+the absorbed offer to the target, keeps the earliest `first_seen_at` and
+latest `last_seen_at`,
 adopts the source application state when the target is still `none`,
 promotes a `saved` target to a real application carried by the absorbed
 offer, keeps `saved_at` consistent with the resulting state, and keeps
@@ -445,9 +468,9 @@ nothing is lost. Only the UI's explicit merge action calls this.
 
 A split (`POST /api/offers/{id}/split`) takes the selected provenance
 rows and creates a second offer in the same company, with an optional
-title/location override. Events, notes and snapshots stay on the original
-because they belong to the tracked application. At least one link must
-remain on the original. The new offer gets a base fingerprint; a
+title/location override. Events, notes, snapshots and contacts stay on the
+original because they belong to the tracked application. At least one link
+must remain on the original. The new offer gets a base fingerprint; a
 company+title+location match with another offer is allowed because
 identity is provenance, not the fingerprint.
 

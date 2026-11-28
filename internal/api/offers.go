@@ -348,6 +348,11 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
+	contacts, err := db.ListOfferContacts(ctx, s.DB, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	snapCount, err := db.CountSnapshots(ctx, s.DB, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -409,6 +414,10 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 	for _, a := range attachments {
 		attachmentsOut = append(attachmentsOut, attachmentToJSON(a))
 	}
+	contactsOut := make([]contactJSON, 0, len(contacts))
+	for _, c := range contacts {
+		contactsOut = append(contactsOut, contactToJSON(c))
+	}
 	offerOut := offerModelToJSON(o, companyName, profile)
 	offerOut.RawText = o.RawText
 	if len(events) > 0 {
@@ -422,6 +431,7 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 		"events":          eventsOut,
 		"notes":           notesOut,
 		"attachments":     attachmentsOut,
+		"contacts":        contactsOut,
 		"snapshots":       snapshotsOut,
 		"latest_snapshot": snapshot,
 		"snapshot_diff":   snapshotDiff,
@@ -713,6 +723,7 @@ func (s *Server) mergeOffer(w http.ResponseWriter, r *http.Request) {
 		"moved_notes":       res.MovedNotes,
 		"moved_snapshots":   res.MovedSnapshots,
 		"moved_attachments": res.MovedAttachments,
+		"moved_contacts":    res.MovedContacts,
 	})
 }
 
