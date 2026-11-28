@@ -95,5 +95,6 @@ No ranking change: results keep the selected sort.
 ## Migration Plan
 
 `0022_offer_visibility.sql` adds the nullable column; existing offers are
-visible. `BackupBeforeMigrate` writes a validated copy first. Rollback is a code
-revert; the column is inert.
+visible. Take a `jobwatch backup jobwatch.db.<timestamp>.bkp` of the live
+database before applying it; `BackupBeforeMigrate` then writes a validated
+pre-migration copy. Rollback is a code revert; the column is inert.

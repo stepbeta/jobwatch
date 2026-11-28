@@ -173,7 +173,10 @@ state was reached. A split creates a `none` offer with no history.
 
 `0020_application_timeline.sql` adds `job_offers.state_changed_at`, creates
 `state_changes` and `application_age_rules`, seeds the rules, and adds the
-history index. `BackupBeforeMigrate` writes a validated copy before it runs. The
-Go backfill runs in the first `Open` after the migration and commits in one
-transaction. Rollback is a code revert; the new tables and column are additive
-and inert, and `state_changed_at` can be ignored by the previous binary.
+history index. Take a `jobwatch backup jobwatch.db.<timestamp>.bkp` of the live
+database before the first open that applies it; `BackupBeforeMigrate` then
+writes a validated pre-migration copy. The Go backfill runs in that same first
+`Open` and commits in one transaction, so the backup is the restore point for
+both the schema and the historical rows. Rollback is a code revert; the new
+tables and column are additive and inert, and `state_changed_at` can be ignored
+by the previous binary.

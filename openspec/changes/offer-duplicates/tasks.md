@@ -9,6 +9,7 @@
 
 - [ ] 2.1 Delete the absorbed duplicate provenance row before rewriting the kept row, combining first/last-seen and preferring the kept row's source/uid; verify the 3361→3365 and 3365→3361 directions both succeed in tests
 - [ ] 2.2 Verify a failed merge leaves both offers and every child row unchanged, and that events, notes, snapshots and attachments still move
+- [ ] 2.3 Before exercising the repaired merge or URL adoption against the live database, take a `jobwatch backup jobwatch.db.<timestamp>.bkp`; keep automated tests on temporary databases
 
 ## 3. Duplicate suggestions
 

@@ -2,9 +2,10 @@
 
 ## 1. Hidden flag
 
-- [ ] 1.1 Add `migrations/0022_offer_visibility.sql` with nullable `hidden_at` and verify the migration test asserts the column and that existing rows are visible
-- [ ] 1.2 Accept `hidden` in the offer PATCH, write `hidden_at` in `UpdateOfferFields` and return it in offer JSON; verify handler and db tests cover hide, unhide, a no-op request and the "nothing to update" error
-- [ ] 1.3 Add the list filter (`default`, `include_hidden`, `hidden_only`) and verify query tests assert the default total excludes hidden offers and each mode returns the right rows
+- [ ] 1.1 Back up the live database with `jobwatch backup jobwatch.db.<timestamp>.bkp` before applying migration 0022, and verify the copy passes its integrity check
+- [ ] 1.2 Add `migrations/0022_offer_visibility.sql` with nullable `hidden_at` and verify the migration test asserts the column and that existing rows are visible
+- [ ] 1.3 Accept `hidden` in the offer PATCH, write `hidden_at` in `UpdateOfferFields` and return it in offer JSON; verify handler and db tests cover hide, unhide, a no-op request and the "nothing to update" error
+- [ ] 1.4 Add the list filter (`default`, `include_hidden`, `hidden_only`) and verify query tests assert the default total excludes hidden offers and each mode returns the right rows
 
 ## 2. Merge and split
 

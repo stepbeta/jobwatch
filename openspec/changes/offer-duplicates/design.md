@@ -91,5 +91,8 @@ would affect provenance identity; it stays out of this change.
 ## Migration Plan
 
 No schema change. Deploy the binary; existing duplicate pairs can be merged with
-the fixed endpoint, and the suggestion appears on the detail page. Rollback is
-the previous binary; the manual-URL adoption only affects future sightings.
+the fixed endpoint, and the suggestion appears on the detail page. Take a
+`jobwatch backup jobwatch.db.<timestamp>.bkp` before using the repaired merge or
+the new URL adoption on the live database; automated tests use temporary
+databases. Rollback is the previous binary; the manual-URL adoption only affects
+future sightings.

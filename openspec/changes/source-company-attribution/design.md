@@ -99,7 +99,8 @@ offers to the same company. No new resolution rule is introduced.
 ## Migration Plan
 
 `0021_backfill_source_company.sql` updates `sources.config_json` in place for
-qualifying rows; `BackupBeforeMigrate` writes a validated copy first. The update
-is idempotent and only touches `config_json`, so rollback is a code revert plus,
-if desired, removing the added `company` key. No offer, provenance or company
-row changes.
+qualifying rows. Take a `jobwatch backup jobwatch.db.<timestamp>.bkp` of the
+live database before applying it; `BackupBeforeMigrate` then writes a validated
+pre-migration copy. The update is idempotent and only touches `config_json`, so
+rollback is a code revert plus, if desired, removing the added `company` key. No
+offer, provenance or company row changes.

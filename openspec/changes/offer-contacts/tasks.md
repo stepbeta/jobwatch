@@ -2,9 +2,10 @@
 
 ## 1. Schema and queries
 
-- [ ] 1.1 Add `migrations/0019_offer_contacts.sql` with the `offer_contacts` table (`offer_id` FK `ON DELETE CASCADE`, index on `offer_id`) and verify the migration test asserts the table, index and cascade on a fresh database
-- [ ] 1.2 Add `internal/db` contact list/create/update/delete functions ordered by `created_at, id` and verify table-driven tests cover empty role/link, unknown contact and cascade delete
-- [ ] 1.3 Move contacts during `MergeOffers` in the same transaction and verify the merge tests assert contacts from both offers survive and an aborted merge moves none
+- [ ] 1.1 Back up the live database with `jobwatch backup jobwatch.db.<timestamp>.bkp` before applying migration 0019, and verify the copy passes its integrity check
+- [ ] 1.2 Add `migrations/0019_offer_contacts.sql` with the `offer_contacts` table (`offer_id` FK `ON DELETE CASCADE`, index on `offer_id`) and verify the migration test asserts the table, index and cascade on a fresh database
+- [ ] 1.3 Add `internal/db` contact list/create/update/delete functions ordered by `created_at, id` and verify table-driven tests cover empty role/link, unknown contact and cascade delete
+- [ ] 1.4 Move contacts during `MergeOffers` in the same transaction and verify the merge tests assert contacts from both offers survive and an aborted merge moves none
 
 ## 2. API
 

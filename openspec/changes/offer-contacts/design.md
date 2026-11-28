@@ -88,6 +88,7 @@ in this change; the list is short and the order is stable across reloads.
 ## Migration Plan
 
 Additive migration `0019_offer_contacts.sql` creates the table and an index on
-`offer_id`. Existing offers get an empty list. The CLI's
-`BackupBeforeMigrate` writes a validated pre-migration copy. Rollback is a
-code revert; the extra table is inert and may be dropped manually.
+`offer_id`. Existing offers get an empty list. Before applying it, take a
+`jobwatch backup jobwatch.db.<timestamp>.bkp` of the live database; the CLI's
+`BackupBeforeMigrate` additionally writes a validated pre-migration copy.
+Rollback is a code revert; the extra table is inert and may be dropped manually.
