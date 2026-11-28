@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/stepbeta/jobwatch/internal/db"
@@ -33,15 +35,46 @@ func applicationAgeRulesToJSON(rules []model.ApplicationAgeRule) []applicationAg
 	return out
 }
 
+// Thresholds decode as json.Number so a fractional value reaches our
+// validation as a 400 validation_failed instead of a generic JSON error.
+// An omitted threshold keeps the historical zero (disabled) meaning.
 type applicationAgeRuleInput struct {
-	State          string `json:"state"`
-	Clock          string `json:"clock"`
-	WarnAfterDays  int    `json:"warn_after_days"`
-	StaleAfterDays int    `json:"stale_after_days"`
+	State          string      `json:"state"`
+	Clock          string      `json:"clock"`
+	WarnAfterDays  json.Number `json:"warn_after_days"`
+	StaleAfterDays json.Number `json:"stale_after_days"`
 }
 
 type applicationAgeRulesInput struct {
 	Rules []applicationAgeRuleInput `json:"rules"`
+}
+
+func parseThresholdDays(n json.Number) (int, error) {
+	if n.String() == "" {
+		return 0, nil
+	}
+	v, err := strconv.Atoi(n.String())
+	if err != nil {
+		return 0, fmt.Errorf("age thresholds must be whole numbers of days, got %s", n.String())
+	}
+	return v, nil
+}
+
+func (in applicationAgeRuleInput) rule() (model.ApplicationAgeRule, error) {
+	warn, err := parseThresholdDays(in.WarnAfterDays)
+	if err != nil {
+		return model.ApplicationAgeRule{}, err
+	}
+	stale, err := parseThresholdDays(in.StaleAfterDays)
+	if err != nil {
+		return model.ApplicationAgeRule{}, err
+	}
+	return model.ApplicationAgeRule{
+		State:          model.ApplicationState(in.State),
+		Clock:          model.AgeClock(in.Clock),
+		WarnAfterDays:  warn,
+		StaleAfterDays: stale,
+	}, nil
 }
 
 func (s *Server) getApplicationAgeRules(w http.ResponseWriter, r *http.Request) {
@@ -60,12 +93,12 @@ func (s *Server) putApplicationAgeRules(w http.ResponseWriter, r *http.Request) 
 	}
 	rules := make([]model.ApplicationAgeRule, 0, len(in.Rules))
 	for _, item := range in.Rules {
-		rules = append(rules, model.ApplicationAgeRule{
-			State:          model.ApplicationState(item.State),
-			Clock:          model.AgeClock(item.Clock),
-			WarnAfterDays:  item.WarnAfterDays,
-			StaleAfterDays: item.StaleAfterDays,
-		})
+		rule, err := item.rule()
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "validation_failed", err.Error())
+			return
+		}
+		rules = append(rules, rule)
 	}
 	updated, err := db.UpdateApplicationAgeRules(r.Context(), s.DB, rules, s.now())
 	switch {

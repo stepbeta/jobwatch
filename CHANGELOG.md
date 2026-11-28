@@ -9,8 +9,9 @@
   `state_changes` history with its previous/new state, effective and
   recorded time, source (`manual`, `event`, `scan`, `merge`, `migration`)
   and the causing event when there is one. A write that sets the same
-  state records nothing, and editing or deleting an event never rewrites
-  history. The offer row gains `state_changed_at`, the effective entry
+  state records nothing, and editing or deleting an event never changes
+  the recorded transition (deleting it clears only the optional event
+  link). The offer row gains `state_changed_at`, the effective entry
   time of its current stage, written in the same transaction.
 - The offer page has a second **State history** timeline showing each
   from → to transition, its source, effective date, the time spent in the
@@ -44,6 +45,9 @@
   kept offer and adopts its entry time when it adopts its state, without
   adding a synthetic merge row. A split starts the new offer with no
   history.
+- Non-integer age thresholds are rejected as `400 validation_failed`, like
+  negative values and warning greater than stale, instead of surfacing as a
+  generic JSON decoding error.
 - `docs/DATA-MODEL.md`, `docs/API.md`, `docs/ARCHITECTURE.md`,
   `docs/USAGE.md`, `README.md` and the `application-lifecycle` pointer in
   `docs/SPEC.md` describe the history, rules, badges and counts.

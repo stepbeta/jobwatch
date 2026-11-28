@@ -97,6 +97,10 @@ func TestApplicationAgeRulesUpdateAndValidation(t *testing.T) {
 		{"state": "applied", "clock": "calendar"},
 	}})
 	wantErrorCode(t, rec, 400, "validation_failed")
+	rec = ts.do(t, "PUT", "/api/settings/application-age", map[string]any{"rules": []map[string]any{
+		{"state": "applied", "clock": "state", "warn_after_days": 1.5, "stale_after_days": 20},
+	}})
+	wantErrorCode(t, rec, 400, "validation_failed")
 
 	// A zero stale threshold is a valid disabled level that still warns.
 	rec = ts.do(t, "PUT", "/api/settings/application-age", applied(7, 0))

@@ -134,6 +134,11 @@ func TestMergeMovesHistoryAndAdoptsEntryTime(t *testing.T) {
 	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
 	target := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
 	source := seedMergeOffer(t, sqlDB, company, "SRE - Platform", "Lyon")
+	savedAt := now.Add(-20 * 24 * time.Hour)
+	saved := model.AppSaved
+	if err := UpdateOfferFields(ctx, sqlDB, target.ID, OfferUpdate{ApplicationState: &saved}, savedAt); err != nil {
+		t.Fatal(err)
+	}
 	appliedAt := now.Add(-10 * 24 * time.Hour)
 	applied := model.AppApplied
 	if err := UpdateOfferFields(ctx, sqlDB, source.ID, OfferUpdate{ApplicationState: &applied}, appliedAt); err != nil {
@@ -148,11 +153,22 @@ func TestMergeMovesHistoryAndAdoptsEntryTime(t *testing.T) {
 		t.Errorf("moved state changes = %d, want 1", res.MovedStateChanges)
 	}
 	changes, _ := ListStateChanges(ctx, sqlDB, target.ID)
-	if len(changes) != 1 || changes[0].OfferID != target.ID {
-		t.Fatalf("kept history = %+v, want the moved applied row", changes)
+	if len(changes) != 2 {
+		t.Fatalf("kept history = %+v, want both offers' entries", changes)
 	}
-	if changes[0].Source == model.StateSourceMerge {
-		t.Errorf("merge added a synthetic row: %+v", changes[0])
+	seen := map[string]bool{}
+	for _, c := range changes {
+		if c.OfferID != target.ID {
+			t.Errorf("history row still points at offer %d: %+v", c.OfferID, c)
+		}
+		if c.Source == model.StateSourceMerge {
+			t.Errorf("merge added a synthetic row: %+v", c)
+		}
+		seen[string(c.From)+"->"+string(c.To)] = true
+	}
+	if !seen[string(model.AppNone)+"->"+string(model.AppSaved)] ||
+		!seen[string(model.AppNone)+"->"+string(model.AppApplied)] {
+		t.Errorf("kept history = %+v, want the target's saved and the absorbed applied entries", changes)
 	}
 	merged, _ := GetOffer(ctx, sqlDB, target.ID)
 	if merged.ApplicationState != model.AppApplied {
