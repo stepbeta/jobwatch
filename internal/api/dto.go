@@ -10,15 +10,16 @@ import (
 )
 
 type sourceJSON struct {
-	ID             int64           `json:"id"`
-	Name           string          `json:"name"`
-	URL            string          `json:"url"`
-	SourceType     string          `json:"source_type"`
-	Config         json.RawMessage `json:"config"`
-	Enabled        bool            `json:"enabled"`
-	LastScanAt     *string         `json:"last_scan_at"`
-	LastScanStatus *string         `json:"last_scan_status"`
-	CreatedAt      *string         `json:"created_at"`
+	ID              int64           `json:"id"`
+	Name            string          `json:"name"`
+	URL             string          `json:"url"`
+	SourceType      string          `json:"source_type"`
+	Config          json.RawMessage `json:"config"`
+	ResolvedCompany string          `json:"resolved_company"`
+	Enabled         bool            `json:"enabled"`
+	LastScanAt      *string         `json:"last_scan_at"`
+	LastScanStatus  *string         `json:"last_scan_status"`
+	CreatedAt       *string         `json:"created_at"`
 }
 
 func sourceToJSON(s model.Source) sourceJSON {

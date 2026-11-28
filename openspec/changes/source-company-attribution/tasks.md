@@ -8,8 +8,8 @@
 
 ## 2. Resolved company in the payload
 
-- [ ] 2.1 Add `resolved_company` to the source payload through one aggregate query over provenance and offers, returning a name only when exactly one company is attached; verify API tests cover zero, one and several companies
-- [ ] 2.2 Document the field in `docs/API.md` and the display rule in `docs/ARCHITECTURE.md`; verify the documented shape matches the handler
+- [x] 2.1 Add `resolved_company` to the source payload through one aggregate query over provenance and offers, returning a name only when exactly one company is attached; verify API tests cover zero, one and several companies
+- [x] 2.2 Document the field in `docs/API.md` and the display rule in `docs/ARCHITECTURE.md`; verify the documented shape matches the handler
 
 ## 3. Backfill
 

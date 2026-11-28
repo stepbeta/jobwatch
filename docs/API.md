@@ -100,11 +100,18 @@ never overwrite edits.
 ```json
 { "sources": [ {
   "id": 1, "name": "Acme", "url": "https://boards.greenhouse.io/acme",
-  "source_type": "greenhouse", "config": {}, "enabled": true,
-  "last_scan_at": "2026-11-16T09:00:00Z", "last_scan_status": "ok",
-  "created_at": "2026-11-15T10:00:00Z"
+  "source_type": "greenhouse", "config": {}, "resolved_company": "Acme SAS",
+  "enabled": true, "last_scan_at": "2026-11-16T09:00:00Z",
+  "last_scan_status": "ok", "created_at": "2026-11-15T10:00:00Z"
 } ] }
 ```
+
+`resolved_company` is the display name of the single company attached to
+the source's offers, or `""` when the source has no usable offers or its
+offers resolve to more than one company. It is derived from provenance and
+offers in one aggregate query and is never the source name. The same field
+appears on every source object, including the create, get, patch and scan
+responses.
 
 ### POST /api/sources
 
