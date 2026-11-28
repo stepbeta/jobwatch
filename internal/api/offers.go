@@ -338,6 +338,11 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
+	stateChanges, err := db.ListStateChanges(ctx, s.DB, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	notes, err := db.ListNotes(ctx, s.DB, model.EntityOffer, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -429,6 +434,7 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 		"company":         companyOut,
 		"provenance":      provOut,
 		"events":          eventsOut,
+		"state_changes":   stateChangesToJSON(stateChanges),
 		"notes":           notesOut,
 		"attachments":     attachmentsOut,
 		"contacts":        contactsOut,
@@ -716,14 +722,15 @@ func (s *Server) mergeOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"offer":             offerModelToJSON(res.Offer, companyName, profile),
-		"merged_offer_id":   res.MergedOfferID,
-		"moved_provenance":  res.MovedProvenance,
-		"moved_events":      res.MovedEvents,
-		"moved_notes":       res.MovedNotes,
-		"moved_snapshots":   res.MovedSnapshots,
-		"moved_attachments": res.MovedAttachments,
-		"moved_contacts":    res.MovedContacts,
+		"offer":               offerModelToJSON(res.Offer, companyName, profile),
+		"merged_offer_id":     res.MergedOfferID,
+		"moved_provenance":    res.MovedProvenance,
+		"moved_events":        res.MovedEvents,
+		"moved_notes":         res.MovedNotes,
+		"moved_snapshots":     res.MovedSnapshots,
+		"moved_attachments":   res.MovedAttachments,
+		"moved_contacts":      res.MovedContacts,
+		"moved_state_changes": res.MovedStateChanges,
 	})
 }
 

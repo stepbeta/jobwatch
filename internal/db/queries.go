@@ -512,19 +512,30 @@ func MarkDisappeared(ctx context.Context, q Querier, sourceID int64, scanAt time
 // offers are ghosted; callers decide that from
 // DisappearedOffer.ApplicationState.
 func GhostDisappearedOffer(ctx context.Context, q Querier, offerID int64, seenAt, now time.Time) error {
+	var current string
+	if err := q.QueryRowContext(ctx,
+		`SELECT application_state FROM job_offers WHERE id = ?`, offerID).Scan(&current); err != nil {
+		return fmt.Errorf("read application state of offer %d for ghosting: %w", offerID, err)
+	}
 	desc := "Posting disappeared; marked ghosted automatically."
-	if _, err := InsertEvent(ctx, q, model.Event{
+	event, err := InsertEvent(ctx, q, model.Event{
 		OfferID:     offerID,
 		Type:        model.EventGhosted,
 		Description: &desc,
 		OccurredAt:  seenAt,
-	}, now); err != nil {
+	}, now)
+	if err != nil {
 		return err
 	}
 	if _, err := q.ExecContext(ctx,
 		`UPDATE job_offers SET application_state = 'negative', saved_at = NULL, updated_at = ? WHERE id = ?`,
 		model.FormatTime(now), offerID); err != nil {
 		return fmt.Errorf("ghost offer %d: %w", offerID, err)
+	}
+	eventID := event.ID
+	if err := recordStateChange(ctx, q, offerID, model.ApplicationState(current), model.AppNegative,
+		seenAt, now, model.StateSourceScan, &eventID); err != nil {
+		return err
 	}
 	return nil
 }

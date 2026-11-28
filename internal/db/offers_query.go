@@ -288,6 +288,19 @@ func UpdateOfferFields(ctx context.Context, sqlDB *sql.DB, id int64, u OfferUpda
 	}
 	defer tx.Rollback()
 
+	var currentState model.ApplicationState
+	if u.ApplicationState != nil {
+		var cur string
+		if err := tx.QueryRowContext(ctx,
+			`SELECT application_state FROM job_offers WHERE id = ?`, id).Scan(&cur); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("read application state of offer %d: %w", id, err)
+		}
+		currentState = model.ApplicationState(cur)
+	}
+
 	// A location or description edit changes the text the remote detector
 	// reads, so the policy is derived from the resulting values inside the
 	// same transaction.
@@ -323,6 +336,12 @@ func UpdateOfferFields(ctx context.Context, sqlDB *sql.DB, id int64, u OfferUpda
 	}
 	if u.Description != nil {
 		if err := InsertSnapshotOrigin(ctx, tx, id, strings.TrimSpace(*u.Description), model.SnapshotOriginManual, now); err != nil {
+			return err
+		}
+	}
+	if u.ApplicationState != nil {
+		if err := recordStateChange(ctx, tx, id, currentState, *u.ApplicationState, now, now,
+			model.StateSourceManual, nil); err != nil {
 			return err
 		}
 	}

@@ -1,0 +1,191 @@
+package db
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stepbeta/jobwatch/internal/model"
+)
+
+func TestManualStateChangeRecordsHistory(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	o := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+
+	applied := model.AppApplied
+	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{ApplicationState: &applied}, now); err != nil {
+		t.Fatal(err)
+	}
+	changes, _ := ListStateChanges(ctx, sqlDB, o.ID)
+	if len(changes) != 1 {
+		t.Fatalf("manual changes = %+v, want one row", changes)
+	}
+	c := changes[0]
+	if c.From != model.AppNone || c.To != model.AppApplied || c.Source != model.StateSourceManual ||
+		c.EventID != nil || !c.OccurredAt.Equal(now) || !c.RecordedAt.Equal(now) {
+		t.Errorf("manual change = %+v, want none -> applied manual at %v", c, now)
+	}
+	got, _ := GetOffer(ctx, sqlDB, o.ID)
+	if got.StateChangedAt == nil || !got.StateChangedAt.Equal(now) {
+		t.Errorf("state_changed_at = %v, want %v", got.StateChangedAt, now)
+	}
+
+	// Writing the same state again is not a transition.
+	later := now.Add(time.Hour)
+	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{ApplicationState: &applied}, later); err != nil {
+		t.Fatal(err)
+	}
+	if changes, _ := ListStateChanges(ctx, sqlDB, o.ID); len(changes) != 1 {
+		t.Errorf("no-op state write added history: %+v", changes)
+	}
+	got, _ = GetOffer(ctx, sqlDB, o.ID)
+	if got.StateChangedAt == nil || !got.StateChangedAt.Equal(now) {
+		t.Errorf("no-op moved state_changed_at to %v, want %v", got.StateChangedAt, now)
+	}
+}
+
+func TestEventTransitionRecordsLinkedHistory(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	o := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+	occurred := now.Add(-96 * time.Hour)
+
+	ev, state, changed, err := InsertEventWithTransition(ctx, sqlDB, model.Event{
+		OfferID: o.ID, Type: model.EventCVSent, OccurredAt: occurred,
+	}, now)
+	if err != nil || !changed || state != model.AppApplied {
+		t.Fatalf("event transition = %q changed=%v err=%v", state, changed, err)
+	}
+	changes, _ := ListStateChanges(ctx, sqlDB, o.ID)
+	if len(changes) != 1 {
+		t.Fatalf("event changes = %+v, want one row", changes)
+	}
+	c := changes[0]
+	if c.From != model.AppNone || c.To != model.AppApplied || c.Source != model.StateSourceEvent ||
+		c.EventID == nil || *c.EventID != ev.ID || !c.OccurredAt.Equal(occurred) || !c.RecordedAt.Equal(now) {
+		t.Errorf("event change = %+v, want linked none -> applied effective %v recorded %v", c, occurred, now)
+	}
+	got, _ := GetOffer(ctx, sqlDB, o.ID)
+	if got.StateChangedAt == nil || !got.StateChangedAt.Equal(occurred) {
+		t.Errorf("state_changed_at = %v, want event time %v", got.StateChangedAt, occurred)
+	}
+
+	// Deleting the event keeps the history row and clears only its link.
+	if err := DeleteEvent(ctx, sqlDB, ev.ID); err != nil {
+		t.Fatal(err)
+	}
+	changes, _ = ListStateChanges(ctx, sqlDB, o.ID)
+	if len(changes) != 1 || changes[0].EventID != nil {
+		t.Errorf("history after event delete = %+v, want the row with event_id nil", changes)
+	}
+
+	// A non-transition event records no history.
+	if _, _, changed, err := InsertEventWithTransition(ctx, sqlDB, model.Event{
+		OfferID: o.ID, Type: model.EventInterview, OccurredAt: now,
+	}, now); err != nil || changed {
+		t.Fatalf("interview event changed=%v err=%v", changed, err)
+	}
+	if changes, _ := ListStateChanges(ctx, sqlDB, o.ID); len(changes) != 1 {
+		t.Errorf("non-transition event added history: %+v", changes)
+	}
+}
+
+func TestGhostRecordsScanHistoryAtLastSeen(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	o := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+	applied := model.AppApplied
+	appliedAt := now.Add(-72 * time.Hour)
+	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{ApplicationState: &applied}, appliedAt); err != nil {
+		t.Fatal(err)
+	}
+	seenAt := now.Add(-48 * time.Hour)
+	scanAt := now.Add(time.Hour)
+
+	if err := GhostDisappearedOffer(ctx, sqlDB, o.ID, seenAt, scanAt); err != nil {
+		t.Fatal(err)
+	}
+	changes, _ := ListStateChanges(ctx, sqlDB, o.ID)
+	if len(changes) != 2 {
+		t.Fatalf("ghost history = %+v, want manual + scan rows", changes)
+	}
+	c := changes[1]
+	if c.From != model.AppApplied || c.To != model.AppNegative || c.Source != model.StateSourceScan ||
+		c.EventID == nil || !c.OccurredAt.Equal(seenAt) || !c.RecordedAt.Equal(scanAt) {
+		t.Errorf("ghost change = %+v, want applied -> negative scan effective %v", c, seenAt)
+	}
+	got, _ := GetOffer(ctx, sqlDB, o.ID)
+	if got.StateChangedAt == nil || !got.StateChangedAt.Equal(seenAt) {
+		t.Errorf("state_changed_at = %v, want last seen %v", got.StateChangedAt, seenAt)
+	}
+}
+
+func TestMergeMovesHistoryAndAdoptsEntryTime(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	target := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+	source := seedMergeOffer(t, sqlDB, company, "SRE - Platform", "Lyon")
+	appliedAt := now.Add(-10 * 24 * time.Hour)
+	applied := model.AppApplied
+	if err := UpdateOfferFields(ctx, sqlDB, source.ID, OfferUpdate{ApplicationState: &applied}, appliedAt); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := MergeOffers(ctx, sqlDB, source.ID, target.ID, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.MovedStateChanges != 1 {
+		t.Errorf("moved state changes = %d, want 1", res.MovedStateChanges)
+	}
+	changes, _ := ListStateChanges(ctx, sqlDB, target.ID)
+	if len(changes) != 1 || changes[0].OfferID != target.ID {
+		t.Fatalf("kept history = %+v, want the moved applied row", changes)
+	}
+	if changes[0].Source == model.StateSourceMerge {
+		t.Errorf("merge added a synthetic row: %+v", changes[0])
+	}
+	merged, _ := GetOffer(ctx, sqlDB, target.ID)
+	if merged.ApplicationState != model.AppApplied {
+		t.Fatalf("merged state = %q, want applied", merged.ApplicationState)
+	}
+	if merged.StateChangedAt == nil || !merged.StateChangedAt.Equal(appliedAt) {
+		t.Errorf("merged state_changed_at = %v, want adopted %v", merged.StateChangedAt, appliedAt)
+	}
+}
+
+func TestRecordStateChangeRollsBackWithTransaction(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	o := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+
+	tx, err := sqlDB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recordStateChange(ctx, tx, o.ID, model.AppNone, model.AppApplied, now, now,
+		model.StateSourceManual, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if changes, _ := ListStateChanges(ctx, sqlDB, o.ID); len(changes) != 0 {
+		t.Errorf("aborted transaction left history: %+v", changes)
+	}
+	got, _ := GetOffer(ctx, sqlDB, o.ID)
+	if got.StateChangedAt != nil {
+		t.Errorf("aborted transaction left state_changed_at = %v", got.StateChangedAt)
+	}
+}

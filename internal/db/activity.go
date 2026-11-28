@@ -89,6 +89,11 @@ func InsertEventWithTransition(ctx context.Context, sqlDB *sql.DB, e model.Event
 			string(next), nullStr(savedAt), model.FormatTime(now), e.OfferID); err != nil {
 			return model.Event{}, "", false, fmt.Errorf("apply event transition to offer %d: %w", e.OfferID, err)
 		}
+		eventID := inserted.ID
+		if err := recordStateChange(ctx, tx, e.OfferID, from, next, e.OccurredAt, now,
+			model.StateSourceEvent, &eventID); err != nil {
+			return model.Event{}, "", false, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return model.Event{}, "", false, fmt.Errorf("commit event %q for offer %d: %w", e.Type, e.OfferID, err)

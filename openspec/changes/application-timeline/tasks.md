@@ -8,9 +8,9 @@
 
 ## 2. Write paths and history API
 
-- [ ] 2.1 Add one `recordStateChange` helper and call it from `UpdateOfferFields`, `InsertEventWithTransition`, `GhostDisappearedOffer` and `MergeOffers`; verify tests assert manual, event, scan, merge, no-op and aborted-transaction behavior, including the ghost time and the adopted merge timestamp
-- [ ] 2.2 Include `state_changes` in the offer detail and add a read endpoint, ordered by effective time; verify handler tests cover order, durations, a backdated row and an unknown offer
-- [ ] 2.3 Document the table and timestamps in `docs/DATA-MODEL.md`, the endpoint and payload in `docs/API.md`, and the write/backfill paths in `docs/ARCHITECTURE.md`; verify the documented paths match the router and schema
+- [x] 2.1 Add one `recordStateChange` helper and call it from `UpdateOfferFields`, `InsertEventWithTransition`, `GhostDisappearedOffer` and `MergeOffers`; verify tests assert manual, event, scan, merge, no-op and aborted-transaction behavior, including the ghost time and the adopted merge timestamp
+- [x] 2.2 Include `state_changes` in the offer detail and add a read endpoint, ordered by effective time; verify handler tests cover order, durations, a backdated row and an unknown offer
+- [x] 2.3 Document the table and timestamps in `docs/DATA-MODEL.md`, the endpoint and payload in `docs/API.md`, and the write/backfill paths in `docs/ARCHITECTURE.md`; verify the documented paths match the router and schema
 
 ## 3. State timeline UI
 

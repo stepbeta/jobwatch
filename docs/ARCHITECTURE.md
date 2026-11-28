@@ -175,8 +175,9 @@ never stops on a failing one:
    - `MarkDisappeared(source, now)` returns the offers it transitioned
      with their application state and `last_seen_at`. For each `applied`
      or `interview` offer, insert one `ghosted` event dated at the offer's
-     last-seen time (not the scan time) and set `negative` in the same
-     transaction; other states are left untouched. The
+     last-seen time (not the scan time), set `negative`, and record a
+     `state_changes` row with `source = scan` and that same effective time
+     in the same transaction; other states are left untouched. The
      `offer_state != 'disappeared'` predicate makes this idempotent, and
      no backfill runs for offers that disappeared before this behavior
      existed.
@@ -382,14 +383,18 @@ front so a syntax error is a 400), enum lists, score minima,
 `title_affinity`, `location_affinity`), `limit`/`offset`.
 `recent_event` sorts by `MAX(events.occurred_at)` with `updated_at` as
 fallback. Detail responses join provenance with source names, events,
-offer notes, the snapshot version history (metadata only), the latest
-snapshot, the snapshot count and a line diff between the two latest
-snapshots (`snapshot_diff`) when two exist. `?snapshot_id=N` adds the full
-text of that version; `GET /api/offers/{id}/snapshot-diff?from=N&to=M`
-reuses `internal/diff` for any two versions (ordered older → newer).
+application-state history, offer notes, the snapshot version history
+(metadata only), the latest snapshot, the snapshot count and a line diff
+between the two latest snapshots (`snapshot_diff`) when two exist.
+`GET /api/offers/{id}/state-changes` returns the same history alone.
+`?snapshot_id=N` adds the full text of that version;
+`GET /api/offers/{id}/snapshot-diff?from=N&to=M` reuses `internal/diff`
+for any two versions (ordered older → newer).
 `PATCH /api/offers/{id}` applies application/offer state, location and
 description changes in one transaction; setting `application_state =
-saved` records `saved_at` and any other state clears it. A description
+saved` records `saved_at` and any other state clears it. A changed
+application state also writes a `state_changes` row and moves
+`state_changed_at`; an unchanged state writes no history. A description
 edit recomputes `text_hash`
 and appends a snapshot with `origin = manual`. Scan and manual-import snapshots use
 `origin = scan`. Event types are validated in Go; `message_received`
@@ -397,9 +402,10 @@ replaced `reply_received` (migration 0006) and `message_sent` was added.
 
 Creating an event applies its application-state transition atomically with
 the insert (`cv_sent`, `rejected`, `ghosted`; see
-`DATA-MODEL.md#application_state`) and returns `application_state` and
-`state_changed`; event edits and deletions never recompute the state (see
-`API.md`). The scan summary includes a `ghosted` count: a scan that
+`DATA-MODEL.md#application_state`), writes a linked `state_changes` row
+whose effective time is the event occurrence and recorded time is now,
+and returns `application_state` and `state_changed`; event edits and
+deletions never recompute the state or rewrite history (see `API.md`). The scan summary includes a `ghosted` count: a scan that
 transitions an `applied` or `interview` offer to `disappeared` inserts one
 `ghosted` event and sets `negative` in the same transaction, and the count
 is always a subset of `disappeared`.
@@ -451,17 +457,50 @@ creates no contacts on the new offer and leaves the original's list
 untouched. Deleting the absorbed offer row cascades to any contact still
 pointing at it, which is a safety net after the rows have moved.
 
+## Application state history and age rules (`internal/db`, `internal/model`)
+
+One unexported `recordStateChange` helper writes both a `state_changes`
+row and `job_offers.state_changed_at` inside the caller's transaction.
+Manual PATCHes, event transitions, scan ghosting and an adopted merge
+state use it (or the same column update), and a `from == to` write records
+nothing. This is the only writer of the stage-entry time, so history and
+the denormalized column cannot drift. The history is append-only and
+independent of events: deleting the causing event clears `event_id` but
+keeps the row.
+
+On the first open after migration 0020, `BackfillStateHistory` runs in one
+transaction when `state_changes` is empty. It replays `cv_sent`,
+`rejected` and `ghosted` per offer with `model.NextApplicationState`,
+starting from `saved` for a saved offer with `saved_at` and otherwise from
+`none`. Event rows use the event time. A stored state the events do not
+explain gets one `migration` row at the offer's last update time, never a
+fabricated transition time. `state_changed_at` follows the last derived
+row, `saved_at` for an untouched saved offer, or stays NULL. A second open
+sees history and adds nothing.
+
+`application_age_rules` stores one rule per state with a `state` or
+`activity` clock and warn/stale day thresholds (zero disables a level).
+`model.ComputeStaleness` applies the rule at read time with 24-hour day
+arithmetic: the state clock anchors on `state_changed_at`, the activity
+clock on the later of that and the last event; terminal states and
+disabled rules report `ok`. The offers list loads the rules once per
+request and computes each row; the detail and single-offer responses use
+the same helper.
+
 ## Offer merge and split (`internal/db`)
 
 An explicit offer merge (`POST /api/offers/{id}/merge`) moves every
-provenance row, event, offer note, snapshot, attachment and contact of
+provenance row, event, offer note, snapshot, attachment, contact and
+state-history row of
 the absorbed offer to the target, keeps the earliest `first_seen_at` and
 latest `last_seen_at`,
 adopts the source application state when the target is still `none`,
 promotes a `saved` target to a real application carried by the absorbed
-offer, keeps `saved_at` consistent with the resulting state, and keeps
+offer, keeps `saved_at` consistent with the resulting state, adopts the
+absorbed `state_changed_at` when the state is adopted, and keeps
 the offer active if either side was active; only two disappeared
-offers stay disappeared. Duplicate provenance URLs are
+offers stay disappeared. No synthetic merge history row is added: the
+moved rows explain how the adopted state was reached. Duplicate provenance URLs are
 collapsed into one row with the earliest first-seen and latest last-seen.
 The absorbed offer row is then deleted after all children have moved;
 nothing is lost. Only the UI's explicit merge action calls this.

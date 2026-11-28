@@ -231,6 +231,44 @@ func eventToJSON(e model.Event) eventJSON {
 	}
 }
 
+type stateChangeJSON struct {
+	ID              int64  `json:"id"`
+	OfferID         int64  `json:"offer_id"`
+	FromState       string `json:"from_state"`
+	ToState         string `json:"to_state"`
+	OccurredAt      string `json:"occurred_at"`
+	RecordedAt      string `json:"recorded_at"`
+	Source          string `json:"source"`
+	EventID         *int64 `json:"event_id"`
+	DurationSeconds *int64 `json:"duration_seconds"`
+}
+
+// stateChangesToJSON serializes history in effective-time order and adds the
+// duration since the previous entry. The first entry has no predecessor.
+func stateChangesToJSON(changes []model.StateChange) []stateChangeJSON {
+	out := make([]stateChangeJSON, 0, len(changes))
+	var previous time.Time
+	for i, c := range changes {
+		item := stateChangeJSON{
+			ID:         c.ID,
+			OfferID:    c.OfferID,
+			FromState:  string(c.From),
+			ToState:    string(c.To),
+			OccurredAt: model.FormatTime(c.OccurredAt),
+			RecordedAt: model.FormatTime(c.RecordedAt),
+			Source:     string(c.Source),
+			EventID:    c.EventID,
+		}
+		if i > 0 {
+			seconds := int64(c.OccurredAt.Sub(previous) / time.Second)
+			item.DurationSeconds = &seconds
+		}
+		out = append(out, item)
+		previous = c.OccurredAt
+	}
+	return out
+}
+
 type noteJSON struct {
 	ID            int64   `json:"id"`
 	EntityType    string  `json:"entity_type"`

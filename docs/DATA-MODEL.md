@@ -3,9 +3,10 @@
 SQLite, single file, WAL mode, `foreign_keys=ON`. Schema is created by
 numbered migrations in `migrations/` (embedded in the binary) and
 tracked in `schema_migrations`. All timestamps are RFC3339 TEXT in UTC,
-second precision. Enum-like TEXT columns are validated in Go
-(`internal/model`), not with CHECK constraints, so new values do not
-require a table rebuild.
+second precision. Enum-like TEXT columns on the core tables are validated
+in Go (`internal/model`), not with CHECK constraints, so new values do not
+require a table rebuild. The timeline and age-rule tables below use CHECK
+constraints for their small fixed vocabularies.
 
 ## Migrations
 
@@ -30,6 +31,7 @@ require a table rebuild.
 | 0017 | `0017_application_lifecycle.sql` | OpenSpec change `simplify-application-lifecycle`: rebuilds `job_offers` with `application_state DEFAULT 'none'`; maps `todo`/`maybe` → `none`, `responded` → `applied`, `positive` → `accepted`; turns bookmarked `todo`/`maybe` rows into `saved` and clears `saved_at` on other bookmarked rows; recreates indexes and FTS triggers and rebuilds the FTS index. Every offer ID and every child row is preserved |
 | 0018 | `0018_offer_documents.sql` | OpenSpec change `offer-documents`: adds `attachment_blobs` (content-addressed PDF bytes and extracted metadata) and `offer_attachments` (one kind/filename row per offer and file), with indexes on `offer_id` and `blob_sha256`. Additive: no existing table, column, row or ID changes |
 | 0019 | `0019_offer_contacts.sql` | OpenSpec change `offer-contacts`: creates `offer_contacts` (one person per offer with required name, optional role and link) and an index on `offer_id`. Additive: no existing table, column, row or ID changes |
+| 0020 | `0020_application_timeline.sql` | OpenSpec change `application-timeline`: adds `job_offers.state_changed_at`, creates `state_changes` (append-only state history) and `application_age_rules`, and seeds one rule per application state. Additive: no existing row is rewritten; the Go backfill fills history and `state_changed_at` on the first open after the migration |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -74,6 +76,16 @@ Migration 0018 is additive: it creates `attachment_blobs` and
 existing child table are untouched, so there is no rebuild, no FTS
 rebuild and no ID churn. Rolling back drops the two tables (or restores
 the pre-migration backup); no pre-existing row depends on them.
+
+Migration 0020 is additive: it adds one nullable column, two tables and
+one index, and seeds eight age rules. The one-time Go backfill runs after
+the migration in the same first `db.Open`, in one transaction: it derives
+history from existing events and writes a labelled reconciliation row
+where the events cannot explain the stored state. Taking
+`jobwatch backup jobwatch.db.<timestamp>.bkp` before that first open is
+the single restore point for both the schema and the backfilled rows.
+Rolling back is a code revert; the new objects are inert to the previous
+binary.
 
 `schema_migrations(version INTEGER PK, name TEXT, applied_at TEXT)`.
 Each migration runs in its own transaction with its bookkeeping row.
@@ -239,6 +251,7 @@ them or keeping a user-edited source is safe.
 | location_confidence | INTEGER | **Deprecated since 0015, unused.** Legacy stored location score. Same status as `title_confidence` |
 | match_reasons_json | TEXT | **Deprecated since 0015, unused.** Legacy stored reason strings; reasons are computed from the current profile at read time |
 | saved_at | TEXT | NULL unless `application_state = 'saved'`; otherwise the UTC RFC3339 time the offer entered the saved state. Set when the state becomes `saved`, cleared when it leaves `saved` |
+| state_changed_at | TEXT | ADDED in 0020. Effective time the current application state was entered, written in the same transaction as the matching `state_changes` row. NULL when no transition is known (an offer that never left `none`); backfilled from the last known event, `saved_at` for an untouched saved offer, or the last update time for a reconciliation row |
 | incomplete_reason | TEXT | NULL for a usable offer; otherwise `missing_company`, `missing_title` or `missing_company_title` (validated in Go) |
 | incomplete_raw | TEXT | JSON object with the values the source reported for an incomplete item. Kept after a repair as the durable marker that protects the user's title and location from later scans |
 | created_at, updated_at | TEXT | |
@@ -400,6 +413,54 @@ is user-editable and may be backdated. The type is validated in Go only
 (no CHECK constraint), so migration 0006 renamed existing
 `reply_received` rows to `message_received` in place and the new
 `message_sent` value needed no data change.
+
+### state_changes
+Append-only history of application-state transitions, added in 0020.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | autoincrement; insertion order breaks equal effective times |
+| offer_id | INTEGER NOT NULL → job_offers ON DELETE CASCADE | |
+| from_state, to_state | TEXT NOT NULL | application-state vocabulary; a row always changes the state |
+| occurred_at | TEXT NOT NULL | effective time: event occurrence for event rows, last-seen time for scan ghosting, now for manual edits, last-known time for migration rows |
+| recorded_at | TEXT NOT NULL | when the application wrote the row; differs from `occurred_at` for backdated events and migration records |
+| source | TEXT NOT NULL CHECK | `manual` (PATCH), `event` (event creation), `scan` (automatic ghosting), `merge` (reserved for an adopted transition with no known entry time), `migration` (backfill/reconciliation) |
+| event_id | INTEGER → events ON DELETE SET NULL | set for event and ghost rows; deleting the event keeps the history row and clears this link |
+
+Index: (offer_id, occurred_at, id). Read order is `occurred_at, id`, so a
+backdated event can appear before an older history row; the UI shows both
+the effective and recorded time when they differ. A write whose
+`from_state` equals `to_state` records nothing. Editing or deleting an
+event never rewrites history. Only an explicit offer merge moves rows
+(from the absorbed offer to the kept one), and only the user-confirmed
+offer merge deletes the absorbed offer afterwards.
+
+The one-time backfill replays `cv_sent`, `rejected` and `ghosted` with
+`model.NextApplicationState`, starting from `saved` for a saved offer
+with `saved_at` and otherwise from `none`. Event rows use the event time.
+If the derived final state differs from the stored state, one
+`migration` row is written at the offer's last update time (falling back
+to `saved_at`, then `last_seen_at`); it never pretends to know the real
+manual transition time. The backfill runs only when the table is empty,
+so a second open adds nothing.
+
+### application_age_rules
+One age rule per application state, added in 0020 and edited in
+Settings → Tracking.
+
+| Column | Type | Notes |
+|---|---|---|
+| state | TEXT PK | one of the eight application states |
+| clock | TEXT NOT NULL CHECK | `state` (time in the current state) or `activity` (time since the later of entering the state and the last event) |
+| warn_after_days | INTEGER NOT NULL DEFAULT 0 CHECK ≥ 0 | whole 24-hour days; 0 disables warning |
+| stale_after_days | INTEGER NOT NULL DEFAULT 0 CHECK ≥ 0 | whole 24-hour days; 0 disables stale. When both are non-zero, warn ≤ stale |
+| updated_at | TEXT NOT NULL | last edit time |
+
+Seeded defaults: `applied` 14/30 in state, `interview` 7/14 since last
+activity, `offer` 5/10 in state; `none`, `saved`, `accepted`,
+`turned_down` and `negative` are disabled (0/0). Terminal states are
+never reported stale even if a row is enabled. `staleness` in offer JSON
+is computed at read time, not stored.
 
 ### notes
 | Column | Type | Notes |
@@ -646,6 +707,14 @@ listing disappears: it inserts one `ghosted` event and sets `negative` in
 the scan transaction. `saved` maintains `saved_at` as described above;
 `none` and `saved` are not applications.
 
+Every real transition also writes one `state_changes` row and updates
+`state_changed_at` in the same transaction (manual PATCH, event creation,
+scan ghosting, and the adopted state of an explicit merge). A write that
+sets the state to its current value records nothing and does not move
+`state_changed_at`. This history is independent of the events timeline:
+manual changes have no event, and editing or deleting an event leaves the
+history untouched.
+
 ### last_scan_status
 `ok` after a committed scan; `blocked` when robots.txt disallows the URL
 or the server answers 401/403/429; `error` for any other failure.
@@ -684,12 +753,15 @@ never merge or split offers.
   URLs (earliest first-seen, latest last-seen), adopts the absorbed
   application state when the target is `none` (and promotes a `saved`
   target to a real application carried by the absorbed offer), keeps
-  `saved_at` consistent with the resulting state, and keeps the offer
-  active if either side was active; only two disappeared offers stay
-  disappeared. A file both offers referenced stays once on the kept
-  offer; contacts are never de-duplicated. The absorbed `job_offers` row
-  is deleted only after all children have moved; no events, notes,
-  snapshots, provenance rows, documents or contacts are lost.
+  `saved_at` consistent with the resulting state, moves the absorbed
+  offer's `state_changes` rows and adopts its `state_changed_at` when the
+  kept offer adopts its state, and keeps the offer active if either side
+  was active; only two disappeared offers stay disappeared. No synthetic
+  merge row is added: the moved history explains the adopted state. A
+  file both offers referenced stays once on the kept offer; contacts are
+  never de-duplicated. The absorbed `job_offers` row is deleted only
+  after all children have moved; no events, notes, snapshots, provenance
+  rows, documents, contacts or state-history rows are lost.
 - **Split** (`POST /api/offers/:id/split` with `provenance_ids`, optional
   `title`, optional `location`): creates a second offer in the same
   company and moves the selected provenance rows to it. Events, notes
