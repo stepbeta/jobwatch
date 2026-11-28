@@ -22,9 +22,10 @@ the WTTJ note in `docs/SPEC.md` is a pointer.
 The OpenSpec change `offer-contacts` is implemented and archived; its
 `offer-contacts` capability lives under `openspec/specs/`, and no
 `docs/SPEC.md` section described the behavior, so none became a pointer.
-The OpenSpec change `application-timeline` is implemented through task
-group 6 and awaits review before archiving: application-state transitions
-have an append-only history and a stage-entry time, existing history is
+The OpenSpec change `application-timeline` is implemented and archived;
+its delta was synced into the existing `application-lifecycle` capability
+under `openspec/specs/`. Application-state transitions have an
+append-only history and a stage-entry time, existing history is
 backfilled once, and configurable age rules drive staleness badges and
 the dashboard's closed count.
 End to end, a user can add sources, scan, filter and save offers (the
@@ -1223,7 +1224,8 @@ Done criteria (all met):
 ## Application timeline — DONE
 
 OpenSpec change `application-timeline`, implemented in task groups 1-6.
-The change is not archived yet; review is pending.
+The change is archived and its delta is synced into the
+`application-lifecycle` capability.
 
 Done criteria (all met):
 - [x] Migration 0020 adds `job_offers.state_changed_at`, the
