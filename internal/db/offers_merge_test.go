@@ -138,40 +138,78 @@ func TestMergeOffersMovesEverything(t *testing.T) {
 }
 
 func TestMergeOffersCollapsesDuplicateURLs(t *testing.T) {
-	sqlDB := openTest(t)
-	ctx := context.Background()
-	now := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
-	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
-	target := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
-	source := seedMergeOffer(t, sqlDB, company, "SRE - Platform", "Lyon")
-	if _, err := UpsertProvenance(ctx, sqlDB, target.ID, nil, nil, "https://ex.com/same", now); err != nil {
-		t.Fatal(err)
+	// The two live duplicate shapes are a scanned offer merged into a
+	// manual import (3361 -> 3365) and the reverse (3365 -> 3361).
+	tests := []struct {
+		name          string
+		sourceSourced bool
+		targetSourced bool
+	}{
+		{name: "scanned offer into manual import (3361 -> 3365)", sourceSourced: true, targetSourced: false},
+		{name: "manual import into scanned offer (3365 -> 3361)", sourceSourced: false, targetSourced: true},
 	}
-	if _, err := UpsertProvenance(ctx, sqlDB, source.ID, nil, nil, "https://ex.com/same", now.Add(-time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sqlDB.ExecContext(ctx,
-		`UPDATE job_offer_provenance SET first_seen_at = ? WHERE offer_id = ?`,
-		model.FormatTime(now.Add(-48*time.Hour)), source.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sqlDB.ExecContext(ctx,
-		`UPDATE job_offer_provenance SET first_seen_at = ?, last_seen_at = ? WHERE offer_id = ?`,
-		model.FormatTime(now.Add(-24*time.Hour)), model.FormatTime(now), target.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := MergeOffers(ctx, sqlDB, source.ID, target.ID, now); err != nil {
-		t.Fatal(err)
-	}
-	prov, err := ListProvenance(ctx, sqlDB, target.ID)
-	if err != nil || len(prov) != 1 {
-		t.Fatalf("provenance = %+v, err %v", prov, err)
-	}
-	if !prov[0].FirstSeenAt.Equal(now.Add(-48 * time.Hour)) {
-		t.Errorf("first_seen = %v, want earliest", prov[0].FirstSeenAt)
-	}
-	if !prov[0].LastSeenAt.Equal(now) {
-		t.Errorf("last_seen = %v, want latest", prov[0].LastSeenAt)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sqlDB := openTest(t)
+			ctx := context.Background()
+			now := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
+			company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+			target := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+			source := seedMergeOffer(t, sqlDB, company, "SRE - Platform", "Lyon")
+			scanSource, err := InsertSource(ctx, sqlDB, model.Source{
+				Name: "Acme board", URL: "https://ex.com/board", Type: model.SourceGreenhouse, Enabled: true,
+			}, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			uid := "scan-uid"
+			provArgs := func(sourced bool) (*int64, *string) {
+				if !sourced {
+					return nil, nil
+				}
+				return &scanSource.ID, &uid
+			}
+			targetSource, targetUID := provArgs(tt.targetSourced)
+			if _, err := UpsertProvenance(ctx, sqlDB, target.ID, targetSource, targetUID, "https://ex.com/same", now); err != nil {
+				t.Fatal(err)
+			}
+			sourceSource, sourceUID := provArgs(tt.sourceSourced)
+			if _, err := UpsertProvenance(ctx, sqlDB, source.ID, sourceSource, sourceUID, "https://ex.com/same", now.Add(-time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := sqlDB.ExecContext(ctx,
+				`UPDATE job_offer_provenance SET first_seen_at = ? WHERE offer_id = ?`,
+				model.FormatTime(now.Add(-48*time.Hour)), source.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := sqlDB.ExecContext(ctx,
+				`UPDATE job_offer_provenance SET first_seen_at = ?, last_seen_at = ? WHERE offer_id = ?`,
+				model.FormatTime(now.Add(-24*time.Hour)), model.FormatTime(now), target.ID); err != nil {
+				t.Fatal(err)
+			}
+			res, err := MergeOffers(ctx, sqlDB, source.ID, target.ID, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.MovedProvenance != 1 {
+				t.Errorf("moved provenance = %d, want 1", res.MovedProvenance)
+			}
+			prov, err := ListProvenance(ctx, sqlDB, target.ID)
+			if err != nil || len(prov) != 1 {
+				t.Fatalf("provenance = %+v, err %v", prov, err)
+			}
+			if prov[0].SourceID == nil || *prov[0].SourceID != scanSource.ID ||
+				prov[0].ExternalUID == nil || *prov[0].ExternalUID != uid {
+				t.Errorf("provenance source/uid = %+v, want the kept/absorbed source %d/uid %q",
+					prov[0], scanSource.ID, uid)
+			}
+			if !prov[0].FirstSeenAt.Equal(now.Add(-48 * time.Hour)) {
+				t.Errorf("first_seen = %v, want earliest", prov[0].FirstSeenAt)
+			}
+			if !prov[0].LastSeenAt.Equal(now) {
+				t.Errorf("last_seen = %v, want latest", prov[0].LastSeenAt)
+			}
+		})
 	}
 }
 
@@ -198,6 +236,32 @@ func TestMergeOffersRollbackKeepsContacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, offer := range []model.JobOffer{target, source} {
+		if _, err := InsertEvent(ctx, sqlDB, model.Event{
+			OfferID: offer.ID, Type: model.EventCVSent, OccurredAt: now,
+		}, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InsertNote(ctx, sqlDB, model.Note{
+			EntityType: model.EntityOffer, EntityID: offer.ID, Body: "before failed merge",
+		}, now); err != nil {
+			t.Fatal(err)
+		}
+		if err := InsertSnapshot(ctx, sqlDB, offer.ID, "before failed merge", now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := AttachOfferDocument(ctx, sqlDB, offer.ID, model.AttachmentCV,
+			"cv.pdf", attachmentContent("cv-"+strconv.FormatInt(offer.ID, 10)), model.PDFMetadata{}, now); err != nil {
+			t.Fatal(err)
+		}
+		state := model.AppApplied
+		if offer.ID == target.ID {
+			state = model.AppInterview
+		}
+		if err := UpdateOfferFields(ctx, sqlDB, offer.ID, OfferUpdate{ApplicationState: &state}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	if _, err := sqlDB.ExecContext(ctx, `CREATE TRIGGER abort_merge BEFORE DELETE ON job_offers
 		WHEN OLD.id = `+strconv.FormatInt(source.ID, 10)+`
@@ -211,6 +275,24 @@ func TestMergeOffersRollbackKeepsContacts(t *testing.T) {
 
 	if _, err := GetOffer(ctx, sqlDB, source.ID); err != nil {
 		t.Errorf("absorbed offer vanished after a failed merge: %v", err)
+	}
+	childChecks := []struct {
+		name  string
+		query string
+	}{
+		{"events", `SELECT COUNT(*) FROM events WHERE offer_id = ?`},
+		{"notes", `SELECT COUNT(*) FROM notes WHERE entity_type = 'offer' AND entity_id = ?`},
+		{"snapshots", `SELECT COUNT(*) FROM snapshots WHERE offer_id = ?`},
+		{"attachments", `SELECT COUNT(*) FROM offer_attachments WHERE offer_id = ?`},
+		{"provenance", `SELECT COUNT(*) FROM job_offer_provenance WHERE offer_id = ?`},
+		{"state changes", `SELECT COUNT(*) FROM state_changes WHERE offer_id = ?`},
+	}
+	for _, check := range childChecks {
+		for _, offer := range []model.JobOffer{target, source} {
+			if got := countRows(t, sqlDB, check.query, offer.ID); got != 1 {
+				t.Errorf("%s of offer %d after a failed merge = %d, want 1", check.name, offer.ID, got)
+			}
+		}
 	}
 	targetContacts, err := ListOfferContacts(ctx, sqlDB, target.ID)
 	if err != nil {
