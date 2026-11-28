@@ -49,6 +49,7 @@ const detail: OfferDetail = {
     note_count: 0,
   },
   provenance: [],
+  possible_duplicates: [],
   events: [],
   state_changes: [],
   notes: [],

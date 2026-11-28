@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { OfferPage } from './OfferPage'
 import styles from '../styles.css?raw'
 import { api } from '../api'
-import type { Attachment, Contact, Note, OfferDetail } from '../types'
+import type { Attachment, Contact, Note, OfferDetail, OfferDuplicate } from '../types'
 
 vi.mock('../api', () => ({
   api: {
@@ -115,6 +115,7 @@ function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
       note_count: 0,
     },
     provenance: [],
+    possible_duplicates: [],
     events: [
       {
         id: 4,
@@ -377,6 +378,75 @@ describe('OfferPage header and description editor', () => {
     expect(styles).toMatch(
       /@media \(max-width: 900px\) \{[\s\S]*?\.offer-header\s*\{\s*grid-template-columns: 1fr;/,
     )
+  })
+
+  it('shows possible duplicate offers with sources and preselects a merge candidate', async () => {
+    const user = userEvent.setup()
+    const candidate: OfferDuplicate = {
+      id: 9,
+      title: 'Site Reliability Engineer',
+      location: 'Lyon',
+      url: 'https://acme.example/jobs/9',
+      offer_state: 'active',
+      application_state: 'none',
+      last_seen_at: '2026-11-02T00:00:00Z',
+      sources: ['Acme board', 'Manual import'],
+    }
+    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ possible_duplicates: [candidate] }))
+    const peer: OfferDetail['offer'] = {
+      ...makeDetail().offer,
+      id: 9,
+      title: 'Site Reliability Engineer',
+      location: 'Lyon',
+      application_state: 'none',
+    }
+    const unrelated: OfferDetail['offer'] = {
+      ...makeDetail().offer,
+      id: 11,
+      title: 'Platform Engineer',
+      location: 'Paris',
+    }
+    vi.mocked(api.listOffers).mockResolvedValue({
+      offers: [unrelated, peer],
+      total: 2,
+      limit: 200,
+      offset: 0,
+    })
+    vi.mocked(api.mergeOffer).mockResolvedValue({
+      offer: peer,
+      merged_offer_id: 7,
+      moved_provenance: 1,
+      moved_events: 0,
+      moved_notes: 0,
+      moved_snapshots: 0,
+      moved_state_changes: 0,
+    })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const notice = screen.getByText('Possible duplicate offers').closest('.merge-prompt') as HTMLElement
+    expect(notice).toBeTruthy()
+    expect(within(notice).getByText('Site Reliability Engineer')).toBeTruthy()
+    expect(within(notice).getByText('Acme board · Manual import')).toBeTruthy()
+
+    await user.click(within(notice).getByRole('button', { name: 'Merge…' }))
+    await waitFor(() => expect(api.listOffers).toHaveBeenCalledWith({ company_id: 2, limit: 200 }))
+    const select = (await screen.findByLabelText('Merge into')) as HTMLSelectElement
+    await waitFor(() => expect(select.value).toBe('9'))
+    expect(
+      within(select).getByRole('option', {
+        name: /possible duplicate: Acme board · Manual import/,
+      }),
+    ).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Merge offers' }))
+    await waitFor(() => expect(api.mergeOffer).toHaveBeenCalledWith(7, 9))
+  })
+
+  it('does not show the possible duplicate notice without candidates', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(screen.queryByText('Possible duplicate offers')).toBeNull()
   })
 
   it('edits the description through the shared Edit/View toggle and saves a manual snapshot', async () => {

@@ -291,9 +291,13 @@ Built with React + TypeScript (Vite). The pages are:
 - **Offer detail** — a two-column header panel: identity (company, title,
   editable application/offer state and location, title/location affinity
   badges, remote policy badge with profile acceptance, a staleness badge
-  for the current stage, description version count, Merge/Split actions)
-  on the left and an always-visible compact provenance list (links, source
-  names, external UID, first/last seen) on the right.
+  for the current stage, description version count, Merge/Split actions,
+  and a possible-duplicate-offers notice for other complete offers with
+  the same company and normalized title) on the left and an
+  always-visible compact provenance list (links, source names, external
+  UID, first/last seen) on the right. The merge picker marks those
+  candidates with their sources and preselects the first, but merging
+  remains an explicit confirmed action.
   Below it: a vertical timeline with backdating, notes optionally pinned to
   an event, a second **State history** timeline with each from → to
   transition, its source (Manual, Event, Scan, Merge, Migration), effective

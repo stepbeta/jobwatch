@@ -1290,11 +1290,13 @@ details.panel > summary {
   padding-left: 16px;
 }
 
-.company-identity .merge-prompt {
+.company-identity .merge-prompt,
+.offer-identity .merge-prompt {
   padding: 8px 10px;
 }
 
-.company-identity .merge-row {
+.company-identity .merge-row,
+.offer-identity .merge-row {
   flex-wrap: wrap;
 }
 

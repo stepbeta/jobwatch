@@ -331,10 +331,22 @@ export interface SnapshotDiff {
   lines: DiffLine[]
 }
 
+export interface OfferDuplicate {
+  id: number
+  title: string
+  location: string | null
+  url: string | null
+  offer_state: OfferState
+  application_state: ApplicationState
+  last_seen_at: string
+  sources: string[]
+}
+
 export interface OfferDetail {
   offer: Offer
   company: Company | null
   provenance: Provenance[]
+  possible_duplicates: OfferDuplicate[]
   events: Event[]
   state_changes: StateChange[]
   notes: Note[]

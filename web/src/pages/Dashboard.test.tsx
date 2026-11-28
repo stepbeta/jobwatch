@@ -51,6 +51,7 @@ function makeDetail(offer: Offer, sourceIDs: (number | null)[]): OfferDetail {
       offer_count: 1,
       note_count: 0,
     },
+    possible_duplicates: [],
     provenance: sourceIDs.map((sourceID, i) => ({
       id: i + 1,
       source_id: sourceID,

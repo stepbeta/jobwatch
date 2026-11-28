@@ -18,8 +18,8 @@
 
 ## 4. Web UI
 
-- [ ] 4.1 Show a possible-duplicate notice on the offer page and mark candidates in the merge picker with their sources; verify component tests cover a suggested pair, the preselect, no candidates and a confirmed merge
-- [ ] 4.2 Confirm the existing merge confirmation and offer page behavior are unchanged and verify the existing tests pass
+- [x] 4.1 Show a possible-duplicate notice on the offer page and mark candidates in the merge picker with their sources; verify component tests cover a suggested pair, the preselect, no candidates and a confirmed merge
+- [x] 4.2 Confirm the existing merge confirmation and offer page behavior are unchanged and verify the existing tests pass
 
 ## 5. Close-out
 
