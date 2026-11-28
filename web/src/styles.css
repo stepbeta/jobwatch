@@ -1035,6 +1035,55 @@ details.panel > summary {
   gap: 6px;
 }
 
+/* offer contacts */
+.contacts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.contact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+}
+
+.contact-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.contact-link {
+  overflow-wrap: anywhere;
+}
+
+.contact-edit,
+.contact-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+}
+
+.contact-edit {
+  flex-direction: column;
+  align-items: stretch;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.contact-add {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
 /* The native file input stays focusable but invisible; the label's button
    is what the user sees, and the chosen file is announced politely. */
 .file-picker {

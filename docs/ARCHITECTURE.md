@@ -357,7 +357,7 @@ Before routing, `requestPolicy` enforces the local-request rules:
 |---|---|
 | health | `GET /api/health` |
 | sources | `GET/POST /api/sources`, `GET/PATCH/DELETE /api/sources/{id}`, `POST /api/sources/{id}/scan` |
-| offers | `GET /api/offers`, `POST /api/offers/import`, `GET/PATCH /api/offers/{id}`, `POST /api/offers/{id}/attachments`, `DELETE /api/offers/{id}/attachments/{attachmentID}`, `GET /api/offers/{id}/attachments/{attachmentID}/file`, `GET /api/offers/{id}/snapshot-diff`, `POST /api/offers/{id}/merge`, `POST /api/offers/{id}/split` |
+| offers | `GET /api/offers`, `POST /api/offers/import`, `GET/PATCH /api/offers/{id}`, `POST /api/offers/{id}/attachments`, `DELETE /api/offers/{id}/attachments/{attachmentID}`, `GET /api/offers/{id}/attachments/{attachmentID}/file`, `GET/POST /api/offers/{id}/contacts`, `PATCH/DELETE /api/offers/{id}/contacts/{contactID}`, `GET /api/offers/{id}/snapshot-diff`, `POST /api/offers/{id}/merge`, `POST /api/offers/{id}/split` |
 | documents | `GET /api/documents`, `GET /api/documents/{sha256}/file` |
 | events | `GET/POST /api/offers/{id}/events`, `PATCH/DELETE /api/offers/{id}/events/{eventID}` |
 | notes | `GET/POST /api/notes`, `GET/PATCH/DELETE /api/notes/{id}` |
@@ -429,11 +429,34 @@ Offer merge moves attachment rows to the kept offer, collapses a file both
 offers already referenced, and leaves every blob that still has a
 reference in place.
 
+### Offer contacts (`internal/api`, `internal/db`)
+
+`GET /api/offers/{id}` embeds `db.ListOfferContacts`, so the offer page
+needs no extra round trip. Writes use the nested
+`POST/PATCH/DELETE /api/offers/{id}/contacts[/{contactID}]` routes,
+mirroring attachments. Every write re-reads the stored row and returns it;
+an edit keeps `created_at`, so the list order (`created_at, id`) is stable.
+
+`normalizeContactLink` parses the value with `net/url`, requires an
+absolute URI and accepts only the `http`, `https`, `mailto` and `tel`
+schemes; anything else (including `javascript:`, `data:`, relative and
+malformed values) is `400 validation_failed`. A stored link is only ever
+rendered, never fetched or previewed. The name is required and trimmed;
+optional role and link are stored as NULL when blank.
+
+Offer merge moves `offer_contacts` rows to the kept offer in the merge
+transaction, without de-duplicating: two rows for the same name are
+allowed, because guessing identity from a name is unreliable. A split
+creates no contacts on the new offer and leaves the original's list
+untouched. Deleting the absorbed offer row cascades to any contact still
+pointing at it, which is a safety net after the rows have moved.
+
 ## Offer merge and split (`internal/db`)
 
 An explicit offer merge (`POST /api/offers/{id}/merge`) moves every
-provenance row, event, offer note and snapshot of the absorbed offer to
-the target, keeps the earliest `first_seen_at` and latest `last_seen_at`,
+provenance row, event, offer note, snapshot, attachment and contact of
+the absorbed offer to the target, keeps the earliest `first_seen_at` and
+latest `last_seen_at`,
 adopts the source application state when the target is still `none`,
 promotes a `saved` target to a real application carried by the absorbed
 offer, keeps `saved_at` consistent with the resulting state, and keeps
@@ -445,9 +468,9 @@ nothing is lost. Only the UI's explicit merge action calls this.
 
 A split (`POST /api/offers/{id}/split`) takes the selected provenance
 rows and creates a second offer in the same company, with an optional
-title/location override. Events, notes and snapshots stay on the original
-because they belong to the tracked application. At least one link must
-remain on the original. The new offer gets a base fingerprint; a
+title/location override. Events, notes, snapshots and contacts stay on the
+original because they belong to the tracked application. At least one link
+must remain on the original. The new offer gets a base fingerprint; a
 company+title+location match with another offer is allowed because
 identity is provenance, not the fingerprint.
 
@@ -497,7 +520,7 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 | `pages/OffersPage.tsx` | full offers table: URL-restored filters (including remote acceptance, minimum title/location affinity and a searchable company combobox), debounced FTS search, header-click server sorting (including `title_affinity`/`location_affinity`), column picker, per-page selector and pagination, and a header "Add offer" button that opens the manual import dialog (URL fetch-and-prefill plus manual fields) |
 | `pages/IncompletePage.tsx` | incomplete offers with the count, the source-reported company/title/location, the reason and source link; a repair modal reuses the manual import layout and company combobox and calls `POST /api/offers/:id/repair` |
 | `pages/SourcesPage.tsx` | source list with enabled/type/status/name filters, URL-restored client sorting and pagination, column picker, row selection with bulk refresh/delete, right-aligned enable switch, icon row actions, company links resolved from the local company list, header Refresh all, and an add/edit modal with type-dependent config fields (personio/workable/rss/html included) and explanatory notes on seeded sources |
-| `pages/OfferPage.tsx` | two-column header: identity (editable states/location, title/location affinity badges with term reasons, remote policy badge, merge/split actions, description version count) on the left and an always-visible compact provenance list on the right; timeline with backdating, inline event editing and message event labels, notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a single-version description browser (prev/next, version dropdown, scan/manual origin badge, on-demand diff against the previous version, Add/Edit manual save through the shared Edit/View editor), and a documents section that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document |
+| `pages/OfferPage.tsx` | two-column header: identity (editable states/location, title/location affinity badges with term reasons, remote policy badge, merge/split actions, description version count) on the left and an always-visible compact provenance list on the right; timeline with backdating, inline event editing and message event labels, notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a single-version description browser (prev/next, version dropdown, scan/manual origin badge, on-demand diff against the previous version, Add/Edit manual save through the shared Edit/View editor), and a documents section that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document, and a contacts panel that lists each person with role and a safe link, adds a contact, edits it inline and deletes it after confirmation |
 | `pages/DocumentsPage.tsx` | read-only Documents aggregate: one card per stored file with its intrinsic PDF metadata, first upload time, download link and every referencing offer (title link, company, kind, attach time); kind filters count distinct files by the kinds their references carry, so a file used with two kinds appears under both; no upload, rename or delete action |
 | `components/icons.tsx` | dependency-free inline SVG event-type, action and theme icons (system, light, dark) |
 | `pages/CompanyPage.tsx` | one two-column header block: company identity (including its attested keys), actions and possible-duplicate banner on the left, company notes (list, new-note form, add/delete) on the right; a separate offers panel below with URL-restored FTS search, server-side sorting, per-page selector and pagination. The grid collapses at 900px (same breakpoint as `.detail-columns`) |

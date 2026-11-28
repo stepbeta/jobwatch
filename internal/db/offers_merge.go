@@ -29,6 +29,7 @@ type OfferMergeResult struct {
 	MovedNotes       int
 	MovedSnapshots   int
 	MovedAttachments int
+	MovedContacts    int
 }
 
 // MergeOffers moves every provenance row, event, note and snapshot of
@@ -85,6 +86,16 @@ func MergeOffers(ctx context.Context, sqlDB *sql.DB, fromID, intoID int64, now t
 	if res.MovedAttachments, err = mergeAttachments(ctx, tx, fromID, intoID); err != nil {
 		return OfferMergeResult{}, err
 	}
+
+	// Contacts are reference data, not application history: move every row
+	// without de-duplicating. Guessing identity from a name would merge two
+	// different people who share a common name.
+	rows, err = tx.ExecContext(ctx, `UPDATE offer_contacts SET offer_id = ? WHERE offer_id = ?`, intoID, fromID)
+	if err != nil {
+		return OfferMergeResult{}, fmt.Errorf("move contacts of offer %d: %w", fromID, err)
+	}
+	n, _ = rows.RowsAffected()
+	res.MovedContacts = int(n)
 
 	if err := updateMergedOffer(ctx, tx, from, into, now); err != nil {
 		return OfferMergeResult{}, err

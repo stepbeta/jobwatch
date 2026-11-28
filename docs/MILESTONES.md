@@ -19,6 +19,9 @@ through task group 8 and archived; its four capabilities now live under
 The OpenSpec change `harden-wttj-discovery-and-query` is implemented and
 archived; its `wttj-source` capability lives under `openspec/specs/` and
 the WTTJ note in `docs/SPEC.md` is a pointer.
+The OpenSpec change `offer-contacts` is implemented and archived; its
+`offer-contacts` capability lives under `openspec/specs/`, and no
+`docs/SPEC.md` section described the behavior, so none became a pointer.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1173,6 +1176,45 @@ Done criteria (all met):
 | The health probe runs only on start, `pageshow` and visibility change | one cheap request per entry, no polling, and a server restart is noticed when the user returns to the tab |
 | A refused `Host` also gets a shell banner, not only the 403 | the SPA is served outside the API policy, so a refused host used to look like a broken interface rather than a refused request |
 
+## Offer contacts — DONE
+
+OpenSpec change `offer-contacts`, implemented through task group 4 and
+archived as `openspec/changes/archive/2026-11-28-offer-contacts`; its
+`offer-contacts` capability is synced to
+`openspec/specs/offer-contacts/spec.md`. It adds the per-offer people
+list without touching scanning, offer identity or the application state
+machine.
+
+Done criteria (all met):
+- [x] Migration 0019 creates `offer_contacts` with a required name,
+      optional role/link, an `offer_id` index and `ON DELETE CASCADE`.
+- [x] Contacts are listed in creation order, created, partially updated
+      and deleted through `internal/db`; an edit keeps the position.
+- [x] The offer detail payload includes `contacts`; nested
+      `GET/POST/PATCH/DELETE /api/offers/{id}/contacts[/{contactID}]`
+      routes return the stored shape.
+- [x] Links are validated as absolute `http`, `https`, `mailto` or
+      `tel` URIs with `net/url`; other schemes, relative and malformed
+      values are `400 validation_failed` and are never fetched.
+- [x] An offer merge moves contacts in the same transaction without
+      de-duplication and reports `moved_contacts`; an aborted merge moves
+      none; a split leaves every contact on the original.
+- [x] The offer page has a Contacts panel with add, inline edit and
+      delete after confirmation, showing name, role and a safe link.
+- [x] `go build ./...`, `go vet ./...`, `go test -count=1 ./...` and
+      `make test` pass; the frontend suite is green with the new panel.
+- [x] `docs/DATA-MODEL.md`, `docs/API.md`, `docs/ARCHITECTURE.md`,
+      `CHANGELOG.md` and the known-gaps table are current.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| Contacts are a separate table, not JSON on the offer | keeps the offer row stable, lets merge move rows with one `UPDATE`, and makes a future company directory queryable without parsing documents |
+| No de-duplication on merge | two different people can share a name; the user can delete a duplicate instead of trusting a guess |
+| PATCH distinguishes omitted from null | an omitted field keeps its value while `null` or an empty string clears an optional role/link |
+| Links are validated but role is plain text | only the `link` field becomes a clickable anchor; a URL pasted into the role can never become a link |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1192,10 +1234,11 @@ Done criteria (all met):
 | No "N consecutive failures" counter | §7 | Open. One failed scan marks the source `error`/`blocked`; the next success resets it. The error text is in the scan summary but not stored |
 | `notes_fts` not exposed | §4 | Open. The index is maintained but `GET /api/offers?q=` searches offers only |
 | No FTS search over companies in the UI | §9 | Open. `GET /api/companies?q=` matches the name; no full-text company search |
+| Contacts are per offer and have no history | §4, §9 | By design after OpenSpec change `offer-contacts`: no company-level directory, no sharing one person across offers and no audit trail; a merge can leave two rows for the same person and the user deletes one by hand. A stored link is rendered but never fetched |
 | Pre-7c snapshot origins are all `scan` | §9 | By design after 7c. The old schema had no reliable manual marker; only snapshots written from 7c onward carry an exact origin |
 | ~~Manual description edits do not refresh classifier scores~~ — closed by OpenSpec change `classification-profiles`: affinity is computed at read time from the current search profile, and the remote policy is re-derived on every location/description edit | §6 | the stored score columns are deprecated and unused; a profile edit applies on the next read |
 | ~~Offer merge does not carry the absorbed offer's bookmark~~ — closed by OpenSpec change `simplify-application-lifecycle`: `saved` is a state, so merge promotes a `saved` target to a real application carried by the absorbed offer and carries the source `saved_at` when the target is `none`; `saved_at` follows the resulting state | §9 | the bookmark is no longer independent |
-| Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
+| Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, offer documents upload/filter/detach and PDF dates, offer contacts panel (empty list, add, list, inline edit, delete), hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
 | Source names link by override/source name only, not the board-reported company | §9 | Open. The sources payload has no board-reported company and Milestone 11 avoided a display-only endpoint; a source whose offers use a different company stays unlinked unless `config.company` is set |
 | Company notes can be pinned through the API but the UI only pins offer notes | §4, §9 | Open. The company page supports add/delete, not edit/pin |
 | robots.txt cache is in memory | §2 | Open. Refetched once per process (24 h TTL within a long-running `serve`) |

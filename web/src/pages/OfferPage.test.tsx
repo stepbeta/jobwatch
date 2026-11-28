@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { OfferPage } from './OfferPage'
 import styles from '../styles.css?raw'
 import { api } from '../api'
-import type { Attachment, Note, OfferDetail } from '../types'
+import type { Attachment, Contact, Note, OfferDetail } from '../types'
 
 vi.mock('../api', () => ({
   api: {
@@ -23,6 +23,10 @@ vi.mock('../api', () => ({
     splitOffer: vi.fn(),
     uploadAttachment: vi.fn(),
     deleteAttachment: vi.fn(),
+    listContacts: vi.fn(),
+    createContact: vi.fn(),
+    updateContact: vi.fn(),
+    deleteContact: vi.fn(),
   },
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }))
@@ -48,6 +52,19 @@ function makeAttachment(overrides: Partial<Attachment> = {}): Attachment {
       version: '1.7',
     },
     download_url: '/api/offers/7/attachments/3/file',
+    ...overrides,
+  }
+}
+
+function makeContact(overrides: Partial<Contact> = {}): Contact {
+  return {
+    id: 4,
+    offer_id: 7,
+    name: 'Marie Dupont',
+    role: 'Recruiter',
+    link: 'mailto:marie@example.com',
+    created_at: '2026-11-18T09:00:00Z',
+    updated_at: '2026-11-20T14:00:00Z',
     ...overrides,
   }
 }
@@ -109,6 +126,7 @@ function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
     ],
     notes: [makeNote()],
     attachments: [],
+    contacts: [],
     snapshots: [],
     latest_snapshot: null,
     snapshot_diff: null,
@@ -128,6 +146,9 @@ beforeEach(() => {
   vi.mocked(api.getOffer).mockResolvedValue(makeDetail())
   vi.mocked(api.uploadAttachment).mockResolvedValue({ attachment: makeAttachment() })
   vi.mocked(api.deleteAttachment).mockResolvedValue(undefined)
+  vi.mocked(api.createContact).mockResolvedValue({ contact: makeContact() })
+  vi.mocked(api.updateContact).mockResolvedValue({ contact: makeContact() })
+  vi.mocked(api.deleteContact).mockResolvedValue(undefined)
   vi.mocked(api.createEvent).mockResolvedValue({
     event: {
       id: 9,
@@ -667,5 +688,103 @@ describe('OfferPage documents', () => {
     expect(screen.getByText(/The PDF creation and modification dates come from the file/)).toBeTruthy()
     expect(screen.queryByText(/last modified/i)).toBeNull()
     expect(screen.queryByText(/file modified/i)).toBeNull()
+  })
+})
+
+describe('OfferPage contacts', () => {
+  it('shows the empty state and adds a contact', async () => {
+    const user = userEvent.setup()
+    const { onNotice } = renderPage()
+
+    expect(await screen.findByText('No contact yet.')).toBeTruthy()
+    await user.type(screen.getByLabelText('New contact name'), 'Marie Dupont')
+    await user.type(screen.getByLabelText('New contact role'), 'Recruiter')
+    await user.type(screen.getByLabelText('New contact link'), 'https://example.com/in/marie')
+    await user.click(screen.getByRole('button', { name: 'Add contact' }))
+
+    await waitFor(() =>
+      expect(api.createContact).toHaveBeenCalledWith(7, {
+        name: 'Marie Dupont',
+        role: 'Recruiter',
+        link: 'https://example.com/in/marie',
+      }),
+    )
+    expect(onNotice).toHaveBeenCalledWith('success', 'Contact added.')
+  })
+
+  it('lists the name, role and safe link of every contact', async () => {
+    const marie = makeContact()
+    const jean = makeContact({
+      id: 5,
+      name: 'Jean Martin',
+      role: null,
+      link: 'tel:+33612345678',
+    })
+    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ contacts: [marie, jean] }))
+    renderPage()
+
+    const section = (await screen.findByText('Marie Dupont')).closest('section') as HTMLElement
+    expect(within(section).getByText('Recruiter')).toBeTruthy()
+    const mail = within(section).getByRole('link', { name: 'mailto:marie@example.com' })
+    expect(mail.getAttribute('href')).toBe('mailto:marie@example.com')
+    expect(mail.getAttribute('rel')).toBe('noreferrer')
+    expect(within(section).getByText('Jean Martin')).toBeTruthy()
+    expect(within(section).getByRole('link', { name: 'tel:+33612345678' })).toBeTruthy()
+    expect(within(section).getByText('2 contacts')).toBeTruthy()
+  })
+
+  it('edits a contact inline without changing its position', async () => {
+    const user = userEvent.setup()
+    const marie = makeContact()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ contacts: [marie, makeContact({ id: 5, name: 'Jean Martin' })] }),
+    )
+    const { onNotice } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Marie Dupont' }))
+    const name = screen.getByLabelText('Edit contact name') as HTMLInputElement
+    expect(name.value).toBe('Marie Dupont')
+    fireEvent.change(screen.getByLabelText('Edit contact role'), {
+      target: { value: 'Hiring manager' },
+    })
+    await user.click(screen.getByRole('button', { name: 'Save contact' }))
+
+    await waitFor(() =>
+      expect(api.updateContact).toHaveBeenCalledWith(7, 4, {
+        name: 'Marie Dupont',
+        role: 'Hiring manager',
+        link: 'mailto:marie@example.com',
+      }),
+    )
+    expect(onNotice).toHaveBeenCalledWith('success', 'Contact updated.')
+    expect(api.getOffer).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a blank name in the edit form without a request', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ contacts: [makeContact()] }))
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Marie Dupont' }))
+    fireEvent.change(screen.getByLabelText('Edit contact name'), { target: { value: ' ' } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Save contact' }).closest('form')!)
+
+    expect(api.updateContact).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Edit contact name')).toBeTruthy()
+  })
+
+  it('deletes a contact after confirmation', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ contacts: [makeContact()] }))
+    const { onNotice } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Delete Marie Dupont' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Delete Marie Dupont from this offer/)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete contact' }))
+
+    await waitFor(() => expect(api.deleteContact).toHaveBeenCalledWith(7, 4))
+    await waitFor(() => expect(api.getOffer).toHaveBeenCalledTimes(2))
+    expect(onNotice).toHaveBeenCalledWith('success', 'Contact deleted.')
   })
 })

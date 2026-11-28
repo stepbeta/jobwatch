@@ -29,6 +29,7 @@ import type {
   ApplicationState,
   Attachment,
   AttachmentKind,
+  Contact,
   EventType,
   Offer,
   OfferDetail,
@@ -116,6 +117,19 @@ export function OfferPage({
   const [docFilter, setDocFilter] = useState<AttachmentKind | 'all'>('all')
   const uploadInput = useRef<HTMLInputElement>(null)
 
+  const [contactOpen, setContactOpen] = useState(false)
+  const [contactName, setContactName] = useState('')
+  const [contactRole, setContactRole] = useState('')
+  const [contactLink, setContactLink] = useState('')
+  const [addingContact, setAddingContact] = useState(false)
+  const [editingContact, setEditingContact] = useState<{
+    id: number
+    name: string
+    role: string
+    link: string
+  } | null>(null)
+  const [savingContact, setSavingContact] = useState(false)
+
   const [selectedSnapshotID, setSelectedSnapshotID] = useState<number | null>(null)
   const [snapshotTexts, setSnapshotTexts] = useState<Record<number, string>>({})
   const [snapshotDiffs, setSnapshotDiffs] = useState<Record<string, SnapshotDiff>>({})
@@ -168,6 +182,8 @@ export function OfferPage({
     setSnapshotDiffs({})
     setLoadingSnapshotTextID(null)
     setLoadingSnapshotDiffKey(null)
+    setContactOpen(false)
+    setEditingContact(null)
     void load()
   }, [load])
 
@@ -490,6 +506,73 @@ export function OfferPage({
         await api.deleteAttachment(id, a.id)
         await load()
         onNotice('success', 'Document detached.')
+      },
+    })
+  }
+
+  async function addContact(e: FormEvent) {
+    e.preventDefault()
+    const name = contactName.trim()
+    if (!name) return
+    setAddingContact(true)
+    try {
+      await api.createContact(id, {
+        name,
+        role: contactRole.trim() || null,
+        link: contactLink.trim() || null,
+      })
+      setContactName('')
+      setContactRole('')
+      setContactLink('')
+      setContactOpen(false)
+      await load()
+      onNotice('success', 'Contact added.')
+    } catch (err) {
+      const text = errorMessage(err)
+      setError(text)
+      onNotice('error', text)
+    } finally {
+      setAddingContact(false)
+    }
+  }
+
+  function startContactEdit(c: Contact) {
+    setEditingContact({ id: c.id, name: c.name, role: c.role ?? '', link: c.link ?? '' })
+  }
+
+  async function saveContact(e: FormEvent) {
+    e.preventDefault()
+    if (!editingContact) return
+    const name = editingContact.name.trim()
+    if (!name) return
+    setSavingContact(true)
+    try {
+      await api.updateContact(id, editingContact.id, {
+        name,
+        role: editingContact.role.trim() || null,
+        link: editingContact.link.trim() || null,
+      })
+      setEditingContact(null)
+      await load()
+      onNotice('success', 'Contact updated.')
+    } catch (err) {
+      const text = errorMessage(err)
+      setError(text)
+      onNotice('error', text)
+    } finally {
+      setSavingContact(false)
+    }
+  }
+
+  function deleteContact(c: Contact) {
+    setConfirm({
+      title: 'Delete contact',
+      message: `Delete ${c.name} from this offer? This cannot be undone.`,
+      confirmLabel: 'Delete contact',
+      onConfirm: async () => {
+        await api.deleteContact(id, c.id)
+        await load()
+        onNotice('success', 'Contact deleted.')
       },
     })
   }
@@ -937,6 +1020,147 @@ export function OfferPage({
               {uploading ? 'Uploading…' : 'Upload'}
             </button>
             <span className="muted small">PDF only, up to 2 MiB.</span>
+          </form>
+        )}
+      </section>
+
+      <section className="panel contacts">
+        <div className="section-head">
+          <h2>Contacts</h2>
+          <div className="documents-meta">
+            <span className="muted">
+              {detail.contacts.length} contact{detail.contacts.length === 1 ? '' : 's'}
+            </span>
+            {detail.contacts.length > 0 && !contactOpen && (
+              <button type="button" className="link-button" onClick={() => setContactOpen(true)}>
+                + Add contact
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="muted small">
+          People you talk to about this offer. The link must be an absolute http, https, mailto or
+          tel address; it is shown as a link and never fetched by JobWatch.
+        </p>
+        {detail.contacts.length === 0 ? (
+          <p className="empty">No contact yet.</p>
+        ) : (
+          <div className="contacts-list">
+            {detail.contacts.map((c) => (
+              <article className="contact" key={c.id}>
+                {editingContact?.id === c.id ? (
+                  <form className="contact-edit" onSubmit={(e) => void saveContact(e)}>
+                    <label>
+                      Contact name
+                      <input
+                        aria-label="Edit contact name"
+                        value={editingContact.name}
+                        onChange={(e) =>
+                          setEditingContact({ ...editingContact, name: e.target.value })
+                        }
+                        required
+                      />
+                    </label>
+                    <label>
+                      Contact role
+                      <input
+                        aria-label="Edit contact role"
+                        value={editingContact.role}
+                        onChange={(e) =>
+                          setEditingContact({ ...editingContact, role: e.target.value })
+                        }
+                        placeholder="Recruiter, hiring manager…"
+                      />
+                    </label>
+                    <label>
+                      Contact link
+                      <input
+                        aria-label="Edit contact link"
+                        value={editingContact.link}
+                        onChange={(e) =>
+                          setEditingContact({ ...editingContact, link: e.target.value })
+                        }
+                        placeholder="https://, mailto: or tel:"
+                      />
+                    </label>
+                    <div className="actions">
+                      <button type="submit" className="primary" disabled={savingContact}>
+                        {savingContact ? 'Saving…' : 'Save contact'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingContact(null)}
+                        disabled={savingContact}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="contact-head">
+                      <strong>{c.name}</strong>
+                      {c.role && <span className="muted small">{c.role}</span>}
+                    </div>
+                    {c.link && (
+                      <a className="contact-link" href={c.link} rel="noreferrer">
+                        {c.link}
+                      </a>
+                    )}
+                    <div className="actions">
+                      <button
+                        type="button"
+                        aria-label={`Edit ${c.name}`}
+                        onClick={() => startContactEdit(c)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${c.name}`}
+                        onClick={() => deleteContact(c)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+        {(detail.contacts.length === 0 || contactOpen) && (
+          <form className="contact-add" onSubmit={(e) => void addContact(e)}>
+            <label>
+              Contact name
+              <input
+                aria-label="New contact name"
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Contact role
+              <input
+                aria-label="New contact role"
+                value={contactRole}
+                onChange={(e) => setContactRole(e.target.value)}
+                placeholder="Recruiter, hiring manager…"
+              />
+            </label>
+            <label>
+              Contact link
+              <input
+                aria-label="New contact link"
+                value={contactLink}
+                onChange={(e) => setContactLink(e.target.value)}
+                placeholder="https://, mailto: or tel:"
+              />
+            </label>
+            <button type="submit" className="primary" disabled={addingContact}>
+              {addingContact ? 'Adding…' : 'Add contact'}
+            </button>
           </form>
         )}
       </section>

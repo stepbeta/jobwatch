@@ -217,6 +217,27 @@ export const api = {
     request<void>(`/offers/${offerId}/attachments/${attachmentId}`, { method: 'DELETE' }),
   listDocuments: () => request<{ documents: DocumentItem[] }>('/documents'),
 
+  // offer contacts
+  listContacts: (offerId: number) =>
+    request<{ contacts: OfferDetail['contacts'] }>(`/offers/${offerId}/contacts`),
+  createContact: (
+    offerId: number,
+    input: { name: string; role?: string | null; link?: string | null },
+  ) => request<{ contact: OfferDetail['contacts'][number] }>(
+    `/offers/${offerId}/contacts`,
+    body('POST', input),
+  ),
+  updateContact: (
+    offerId: number,
+    contactId: number,
+    patch: { name?: string; role?: string | null; link?: string | null },
+  ) => request<{ contact: OfferDetail['contacts'][number] }>(
+    `/offers/${offerId}/contacts/${contactId}`,
+    body('PATCH', patch),
+  ),
+  deleteContact: (offerId: number, contactId: number) =>
+    request<void>(`/offers/${offerId}/contacts/${contactId}`, { method: 'DELETE' }),
+
   // events
   listEvents: (offerId: number) => request<{ events: Event[] }>(`/offers/${offerId}/events`),
   createEvent: (

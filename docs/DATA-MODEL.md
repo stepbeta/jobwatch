@@ -29,6 +29,7 @@ require a table rebuild.
 | 0016 | `0016_murena_detail_description.sql` | Data-only, idempotent: adds `detail_description_selector` to the seeded Murena HTML source when the key is absent. Every other config key is preserved and a user-edited selector is never overwritten |
 | 0017 | `0017_application_lifecycle.sql` | OpenSpec change `simplify-application-lifecycle`: rebuilds `job_offers` with `application_state DEFAULT 'none'`; maps `todo`/`maybe` → `none`, `responded` → `applied`, `positive` → `accepted`; turns bookmarked `todo`/`maybe` rows into `saved` and clears `saved_at` on other bookmarked rows; recreates indexes and FTS triggers and rebuilds the FTS index. Every offer ID and every child row is preserved |
 | 0018 | `0018_offer_documents.sql` | OpenSpec change `offer-documents`: adds `attachment_blobs` (content-addressed PDF bytes and extracted metadata) and `offer_attachments` (one kind/filename row per offer and file), with indexes on `offer_id` and `blob_sha256`. Additive: no existing table, column, row or ID changes |
+| 0019 | `0019_offer_contacts.sql` | OpenSpec change `offer-contacts`: creates `offer_contacts` (one person per offer with required name, optional role and link) and an index on `offer_id`. Additive: no existing table, column, row or ID changes |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -527,6 +528,41 @@ Rules:
   and `offer_attachments.created_at` come from JobWatch. The browser's
   file modification time is never stored or displayed.
 
+### offer_contacts
+
+One row per person attached to an offer (recruiter, hiring manager,
+interviewer). Contacts are reference data: they never create events and
+do not affect the application state machine.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | autoincrement |
+| offer_id | INTEGER NOT NULL → job_offers ON DELETE CASCADE | offer merge moves these rows before the absorbed offer is deleted |
+| name | TEXT NOT NULL | trimmed; a blank name is rejected with `400 validation_failed` |
+| role | TEXT | optional; whitespace-only values are stored as NULL |
+| link | TEXT | optional; an absolute `http`, `https`, `mailto` or `tel` URI, validated in Go. Never fetched |
+| created_at | TEXT NOT NULL | creation time; the list is ordered by `created_at, id` |
+| updated_at | TEXT NOT NULL | last edit time; an edit never changes `created_at` or the contact's position |
+
+Index: `idx_offer_contacts_offer(offer_id)`.
+
+Rules:
+
+- Name is required; role and link are optional. An edit is partial: an
+  omitted field keeps its value, `null` or an empty string clears an
+  optional field.
+- Duplicate names are allowed, including after a merge. Guessing identity
+  from a name would merge two different people who share a common name.
+- Merging offers moves every contact row to the kept offer in the same
+  transaction and without de-duplication. A split creates no contacts on
+  the new offer; the original keeps its own.
+- Links are never fetched, resolved or previewed. The API rejects any
+  scheme other than `http`, `https`, `mailto` and `tel`, so a pasted
+  `javascript:` or `data:` value can never become a clickable script.
+- The scheme check is an API-layer rule: `internal/db` stores a non-empty
+  link verbatim and does not re-validate it. Any future non-API writer
+  must apply the same scheme list before inserting.
+
 ### Full-text search
 - `job_offers_fts` — FTS5, external content `job_offers` (columns
   `title`, `raw_text`), `content_rowid = id`.
@@ -642,22 +678,24 @@ Both operations are explicit user actions on the offer detail page; scans
 never merge or split offers.
 
 - **Merge** (`POST /api/offers/:id/merge` with `into_id`): moves the
-  absorbed offer's provenance rows, events, offer notes, snapshots and
-  attachments to the target, keeps the earliest `first_seen_at` / latest
-  `last_seen_at`, collapses duplicate provenance URLs (earliest first-seen,
-  latest last-seen), adopts the absorbed application state when the target
-  is `none` (and promotes a `saved` target to a real application carried by
-  the absorbed offer), keeps `saved_at` consistent with the resulting
-  state, and keeps the offer active if either side was active; only two
-  disappeared offers stay disappeared. A file both offers referenced
-  stays once on the kept offer. The absorbed `job_offers` row is deleted
-  only after all children have moved; no events, notes, snapshots,
-  provenance rows or documents are lost.
+  absorbed offer's provenance rows, events, offer notes, snapshots,
+  attachments and contacts to the target, keeps the earliest
+  `first_seen_at` / latest `last_seen_at`, collapses duplicate provenance
+  URLs (earliest first-seen, latest last-seen), adopts the absorbed
+  application state when the target is `none` (and promotes a `saved`
+  target to a real application carried by the absorbed offer), keeps
+  `saved_at` consistent with the resulting state, and keeps the offer
+  active if either side was active; only two disappeared offers stay
+  disappeared. A file both offers referenced stays once on the kept
+  offer; contacts are never de-duplicated. The absorbed `job_offers` row
+  is deleted only after all children have moved; no events, notes,
+  snapshots, provenance rows, documents or contacts are lost.
 - **Split** (`POST /api/offers/:id/split` with `provenance_ids`, optional
   `title`, optional `location`): creates a second offer in the same
-  company and moves the selected provenance rows to it. Events, notes and
-  snapshots stay with the original because they describe the tracked
-  application. At least one provenance row must remain on the original.
+  company and moves the selected provenance rows to it. Events, notes
+  and snapshots stay with the original because they describe the tracked
+  application; contacts stay there too. At least one provenance row must
+  remain on the original.
   The new offer gets `active` (or `disappeared` when the original was
   disappeared), application state `none`, and a base fingerprint. A
   company/title/location match with another offer is allowed because

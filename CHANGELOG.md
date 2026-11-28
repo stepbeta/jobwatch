@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Offer contacts (OpenSpec change `offer-contacts`)
+
+#### Added
+- Every offer now has a contact list: a required name plus an optional
+  role and link, shown in creation order in the offer detail payload and
+  in a new Contacts panel on the offer page. Add, edit inline and delete
+  without leaving the page.
+- Nested REST routes `GET/POST /api/offers/{id}/contacts` and
+  `PATCH/DELETE /api/offers/{id}/contacts/{contactID}`. Links must be
+  absolute `http`, `https`, `mailto` or `tel` URIs; `javascript:`,
+  `data:`, relative and malformed values are rejected with
+  `400 validation_failed`, and the server never fetches a stored link.
+- An offer merge moves contacts to the kept offer in the same
+  transaction, without de-duplicating them; a split leaves them on the
+  original. The merge response reports `moved_contacts`.
+
+#### Changed
+- Migration 0019 adds the `offer_contacts` table with an `offer_id`
+  index and `ON DELETE CASCADE`. It is additive: existing offers simply
+  start with an empty contact list.
+
+### Offer contacts (OpenSpec change, archive)
+
+#### Changed
+- The change is archived. Its `offer-contacts` capability was synced to
+  `openspec/specs/offer-contacts/spec.md`. No `docs/SPEC.md` section
+  described the per-offer contact list, so none became a pointer, and
+  the endpoint, table and component references stay in `docs/API.md`,
+  `docs/DATA-MODEL.md` and `docs/ARCHITECTURE.md`. `docs/MILESTONES.md`
+  records the archive as done.
+
 ### Local access resilience (OpenSpec change `local-access-resilience`)
 
 #### Added

@@ -337,6 +337,11 @@ returns `404 not_found`.
              "modification_date": null, "page_count": 2, "version": "1.7" },
     "download_url": "/api/offers/7/attachments/3/file"
   } ],
+  "contacts": [ {
+    "id": 4, "offer_id": 7, "name": "Marie Dupont",
+    "role": "Recruiter", "link": "mailto:marie@example.com",
+    "created_at": "2026-11-18T09:00:00Z", "updated_at": "2026-11-20T14:00:00Z"
+  } ],
   "snapshots": [
     { "id": 7, "origin": "scan",   "captured_at": "2026-11-10T09:00:00Z", "text_length": 812 },
     { "id": 8, "origin": "scan",   "captured_at": "2026-11-12T09:00:00Z", "text_length": 845 },
@@ -374,6 +379,13 @@ blob's `first_uploaded_at` (when those bytes first entered JobWatch).
 `pdf` carries the file's intrinsic metadata; every field may be `null`
 (`page_count` and `version` included). `download_url` is the
 offer-scoped download route.
+
+`contacts` is the offer's people list, oldest contact first (ordered by
+`created_at, id`). `name` is always present; `role` and `link` are
+`null` when unset. A `link` is always an absolute `http`, `https`,
+`mailto` or `tel` URI that the server validated on write; it is never
+fetched. Contacts never create events and are not part of the application
+state machine.
 
 ### GET /api/offers/:id/snapshot-diff
 
@@ -436,10 +448,11 @@ Explicitly merges offer `:id` **into** `into_id` after user confirmation.
 { "into_id": 12 }
 ```
 
-In one transaction: every provenance row, event, offer note, snapshot and
-attachment of `:id` moves to `into_id`; earliest `first_seen_at`/latest
-`last_seen_at` are kept; duplicate provenance URLs are collapsed; a file
-both offers referenced stays once on the kept offer; the
+In one transaction: every provenance row, event, offer note, snapshot,
+attachment and contact of `:id` moves to `into_id`; earliest
+`first_seen_at`/latest `last_seen_at` are kept; duplicate provenance URLs
+are collapsed; a file both offers referenced stays once on the kept
+offer; contacts are moved without de-duplication; the
 target adopts the source application state when it is still `none`, and
 a `saved` target yields to a real application carried by the absorbed
 offer; `saved_at` follows the resulting state. An active offer stays
@@ -451,7 +464,8 @@ moved.
   "offer": { "id": 12, "...": "..." },
   "merged_offer_id": 7,
   "moved_provenance": 2, "moved_events": 3,
-  "moved_notes": 1, "moved_snapshots": 4, "moved_attachments": 1
+  "moved_notes": 1, "moved_snapshots": 4, "moved_attachments": 1,
+  "moved_contacts": 2
 }
 ```
 
@@ -578,6 +592,54 @@ Streams the stored bytes as a download. The response is always
 filename="<stored name>"` and `X-Content-Type-Options: nosniff`; nothing
 is rendered inline. `404 not_found` for an unknown attachment or an
 attachment of another offer.
+
+### GET /api/offers/:id/contacts
+
+Returns the offer's contacts, oldest first (ordered by `created_at, id`).
+
+```json
+{ "contacts": [ {
+  "id": 4, "offer_id": 7, "name": "Marie Dupont",
+  "role": "Recruiter", "link": "mailto:marie@example.com",
+  "created_at": "2026-11-18T09:00:00Z", "updated_at": "2026-11-20T14:00:00Z"
+} ] }
+```
+
+`404 not_found` for an unknown offer.
+
+### POST /api/offers/:id/contacts
+
+Adds one contact to the offer and returns `201` with the stored row.
+
+```json
+{ "name": "Marie Dupont", "role": "Recruiter", "link": "mailto:marie@example.com" }
+```
+
+`name` is required and trimmed. `role` and `link` are optional; a blank
+or `null` value is stored as `null`. `link`, when present, must be an
+absolute `http`, `https`, `mailto` or `tel` URI. Returns `400
+validation_failed` for an empty name or a rejected link, and `404
+not_found` for an unknown offer. The server never fetches the link.
+
+### PATCH /api/offers/:id/contacts/:contactID
+
+Partial update; returns `200` with the stored row. Omitted fields keep
+their value, while `"role": null` / `"link": null` (or an empty string)
+clears that field. `name` may not be blank.
+
+```json
+{ "role": "Hiring manager", "link": null }
+```
+
+`400 validation_failed` for an empty name, a rejected link, or a
+non-string/non-null `role`/`link`; `404 not_found` when the contact id is
+unknown or belongs to another offer. An edit never changes `created_at`
+or the contact's position.
+
+### DELETE /api/offers/:id/contacts/:contactID
+
+`204`. Removes the contact. `404 not_found` when the contact id is
+unknown or belongs to another offer.
 
 ## Documents
 

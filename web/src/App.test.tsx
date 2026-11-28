@@ -51,6 +51,7 @@ const detail: OfferDetail = {
   events: [],
   notes: [],
   attachments: [],
+  contacts: [],
   snapshots: [],
   latest_snapshot: null,
   snapshot_diff: null,
