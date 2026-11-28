@@ -41,6 +41,7 @@ export interface Source {
   url: string
   source_type: SourceType
   config: Record<string, unknown>
+  resolved_company: string
   enabled: boolean
   last_scan_at: string | null
   last_scan_status: ScanStatus | null

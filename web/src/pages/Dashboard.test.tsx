@@ -79,6 +79,7 @@ function makeSource(overrides: Partial<Source> = {}): Source {
     url: 'https://example.com',
     source_type: 'greenhouse',
     config: {},
+    resolved_company: '',
     enabled: true,
     last_scan_at: null,
     last_scan_status: null,

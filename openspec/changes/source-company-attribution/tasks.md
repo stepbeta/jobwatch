@@ -2,9 +2,9 @@
 
 ## 1. Source form and list
 
-- [ ] 1.1 Make the company field type-aware in `SourceForm`: single-employer types prefill from the source name while pristine, HTML/RSS show "optional, leave empty for an aggregator", and typed values are never overwritten; verify component tests cover type change, name change and a manually typed value
-- [ ] 1.2 Show a non-blocking warning when a non-manual source is saved without a company; verify the test asserts the warning appears and the save still succeeds
-- [ ] 1.3 Replace the source-name display fallback with declared company → resolved company → "unattributed"; verify the source list test covers all three states and no longer labels a source name as its company
+- [x] 1.1 Make the company field type-aware in `SourceForm`: single-employer types prefill from the source name while pristine, HTML/RSS show "optional, leave empty for an aggregator", and typed values are never overwritten; verify component tests cover type change, name change and a manually typed value
+- [x] 1.2 Show a non-blocking warning when a non-manual source is saved without a company; verify the test asserts the warning appears and the save still succeeds
+- [x] 1.3 Replace the source-name display fallback with declared company → resolved company → "unattributed"; verify the source list test covers all three states and no longer labels a source name as its company
 
 ## 2. Resolved company in the payload
 

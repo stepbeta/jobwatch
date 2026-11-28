@@ -22,6 +22,7 @@ const acme: Source = {
   url: 'https://boards.greenhouse.io/acme',
   source_type: 'greenhouse',
   config: {},
+  resolved_company: '',
   enabled: true,
   last_scan_at: null,
   last_scan_status: null,
@@ -82,13 +83,72 @@ describe('SourcesPage add-source modal', () => {
         name: 'New board',
         url: 'https://boards.greenhouse.io/new',
         source_type: 'greenhouse',
-        config: {},
+        config: { company: 'New board' },
         enabled: true,
       }),
     )
     expect(onReload).toHaveBeenCalled()
     expect(onNotice).toHaveBeenCalledWith('success', 'Source created.')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('suggests the source name until the company is edited', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: 'Add source' }))
+    const dialog = await screen.findByRole('dialog')
+    const nameInput = within(dialog).getByLabelText('Name')
+    const typeSelect = within(dialog).getByLabelText('Type')
+    const companyInput = within(dialog).getByLabelText('Company') as HTMLInputElement
+
+    await user.type(nameInput, 'New board')
+    await waitFor(() => expect(companyInput.value).toBe('New board'))
+
+    await user.selectOptions(typeSelect, 'ashby')
+    await waitFor(() => expect(companyInput.value).toBe('New board'))
+
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Renamed board')
+    await waitFor(() => expect(companyInput.value).toBe('Renamed board'))
+
+    await user.clear(companyInput)
+    await user.type(companyInput, 'Typed Co')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Another board')
+    await user.selectOptions(typeSelect, 'lever')
+    expect(companyInput.value).toBe('Typed Co')
+  })
+
+  it('keeps an aggregator company empty, warns, and still saves', async () => {
+    const user = userEvent.setup()
+    const { onReload } = renderPage()
+
+    await user.click(screen.getByRole('button', { name: 'Add source' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Careers page')
+    await user.type(within(dialog).getByLabelText('URL'), 'https://example.com/jobs')
+    await user.selectOptions(within(dialog).getByLabelText('Type'), 'html')
+
+    const companyInput = within(dialog).getByLabelText('Company (optional)') as HTMLInputElement
+    expect(companyInput.value).toBe('')
+    expect(companyInput.placeholder).toBe('leave empty for an aggregator')
+    expect(within(dialog).getByRole('status').textContent).toContain(
+      'Offers without company evidence will be stored incomplete.',
+    )
+
+    await user.click(within(dialog).getByRole('button', { name: 'Create source' }))
+
+    await waitFor(() =>
+      expect(api.createSource).toHaveBeenCalledWith({
+        name: 'Careers page',
+        url: 'https://example.com/jobs',
+        source_type: 'html',
+        config: {},
+        enabled: true,
+      }),
+    )
+    expect(onReload).toHaveBeenCalled()
   })
 })
 
@@ -130,23 +190,47 @@ describe('SourcesPage table controls', () => {
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
   })
 
-  it('links the source name to its company when the names resolve', async () => {
+  it('shows the declared company as a link and never links the source name', async () => {
     vi.mocked(api.listCompanies).mockResolvedValue({
-      companies: [makeCompany(5, 'Acme board')],
+      companies: [makeCompany(5, 'Eclipse Foundation')],
       total: 1,
       limit: 500,
       offset: 0,
     })
-    renderPage()
+    renderPage([
+      makeSource({
+        id: 1,
+        name: 'Eclipse careers',
+        config: { company: 'Eclipse Foundation' },
+        resolved_company: 'Something else',
+      }),
+    ])
 
-    const link = await screen.findByRole('link', { name: 'Acme board' })
+    const link = await screen.findByRole('link', { name: 'Eclipse Foundation' })
     expect(link.getAttribute('href')).toBe('#/companies/5')
+    expect(screen.queryByRole('link', { name: 'Eclipse careers' })).toBeNull()
   })
 
-  it('leaves the name as plain text when no company matches yet', async () => {
-    renderPage()
-    expect(screen.queryByRole('link', { name: 'Acme board' })).toBeNull()
-    expect(screen.getByText('Acme board')).toBeTruthy()
+  it('falls back to the resolved company and then to unattributed', async () => {
+    vi.mocked(api.listCompanies).mockResolvedValue({
+      companies: [makeCompany(6, 'Resolved Co')],
+      total: 1,
+      limit: 500,
+      offset: 0,
+    })
+    renderPage([
+      makeSource({ id: 1, name: 'Resolved board', resolved_company: 'Resolved Co' }),
+      makeSource({ id: 2, name: 'Unknown board', resolved_company: '' }),
+    ])
+
+    const resolvedLink = await screen.findByRole('link', { name: 'Resolved Co' })
+    expect(resolvedLink.getAttribute('href')).toBe('#/companies/6')
+    expect(screen.queryByRole('link', { name: 'Resolved board' })).toBeNull()
+
+    const unknownRow = screen.getByText('Unknown board').closest('tr')
+    expect(unknownRow).toBeTruthy()
+    expect(within(unknownRow as HTMLElement).getByText('unattributed')).toBeTruthy()
+    expect(within(unknownRow as HTMLElement).queryByRole('link')).toBeNull()
   })
 
   it('restores enabled, status and name filters from the URL and writes changes back', async () => {
