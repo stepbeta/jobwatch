@@ -19,6 +19,13 @@ func TestManualStateChangeRecordsHistory(t *testing.T) {
 	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{ApplicationState: &applied}, now); err != nil {
 		t.Fatal(err)
 	}
+	events, err := ListEvents(ctx, sqlDB, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 0 {
+		t.Errorf("manual state change created timeline events: %+v", events)
+	}
 	changes, _ := ListStateChanges(ctx, sqlDB, o.ID)
 	if len(changes) != 1 {
 		t.Fatalf("manual changes = %+v, want one row", changes)
