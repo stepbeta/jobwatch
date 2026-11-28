@@ -22,6 +22,8 @@ export type ApplicationState =
   | 'turned_down'
   | 'negative'
 export type RemotePolicy = 'remote' | 'hybrid' | 'onsite' | 'unknown'
+export type AgeClock = 'state' | 'activity'
+export type StalenessLevel = 'ok' | 'warn' | 'stale'
 export type EventType =
   | 'cv_sent'
   | 'message_received'
@@ -63,6 +65,12 @@ export interface CompanyCandidate {
   reason: string
 }
 
+export interface Staleness {
+  level: StalenessLevel
+  days: number
+  clock: AgeClock | ''
+}
+
 export interface Offer {
   id: number
   company_id: number | null
@@ -82,6 +90,7 @@ export interface Offer {
   updated_at: string
   last_event_at: string | null
   saved_at: string | null
+  staleness: Staleness
   raw_text?: string | null
   incomplete_reason?: string
   incomplete_raw?: IncompleteRaw | null
@@ -203,6 +212,21 @@ export interface SearchProfile {
   updated_at: string | null
 }
 
+export interface ApplicationAgeRule {
+  state: ApplicationState
+  clock: AgeClock
+  warn_after_days: number
+  stale_after_days: number
+  updated_at: string | null
+}
+
+export interface ApplicationAgeRuleInput {
+  state: ApplicationState
+  clock: AgeClock
+  warn_after_days: number
+  stale_after_days: number
+}
+
 export interface SearchProfileInput {
   name: string
   title_label: string
@@ -234,6 +258,20 @@ export interface Event {
   description: string | null
   occurred_at: string
   created_at: string | null
+}
+
+export type StateChangeSource = 'manual' | 'event' | 'scan' | 'merge' | 'migration'
+
+export interface StateChange {
+  id: number
+  offer_id: number
+  from_state: ApplicationState
+  to_state: ApplicationState
+  occurred_at: string
+  recorded_at: string
+  source: StateChangeSource
+  event_id: number | null
+  duration_seconds: number | null
 }
 
 export interface Note {
@@ -297,6 +335,7 @@ export interface OfferDetail {
   company: Company | null
   provenance: Provenance[]
   events: Event[]
+  state_changes: StateChange[]
   notes: Note[]
   attachments: Attachment[]
   contacts: Contact[]

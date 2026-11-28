@@ -202,12 +202,14 @@ tunnel domain must be allowed explicitly with `--allow-host <name>`
 - **Dashboard** (`#/`) — Applications (offers with an application state
   other than `none` or `saved`, most recent timeline activity first) and
   Saved (offers in the `saved` state). A default-off **Hide closed
-  applications** toggle (`#/?closed=1`) hides `negative` applications.
+  applications** toggle (`#/?closed=1`) hides `negative` applications and
+  reports the closed count over the full total ("8 of 20", or "8 hidden of
+  20" while hiding).
 - **Offers** (`#/offers`) — the full filterable, sortable table with title
-  and location affinity badges, a remote policy badge, a searchable
-  company filter, persisted column picker, per-page selector, URL-restored
-  filters (including minimum affinity and remote acceptance), and the
-  **Add offer** import dialog.
+  and location affinity badges, a remote policy badge, warn/stale badges
+  for application age, a searchable company filter, persisted column
+  picker, per-page selector, URL-restored filters (including minimum
+  affinity and remote acceptance), and the **Add offer** import dialog.
 - **Incomplete** (`#/incomplete`) — items a source could not normalize,
   with the item count, the reported values and a repair form that assigns
   a company and title while keeping the source link and history.
@@ -218,9 +220,10 @@ tunnel domain must be allowed explicitly with `--allow-host <name>`
   rows with bulk refresh/delete, icon row actions, Refresh all, and
   add/edit in a modal with type-dependent config fields.
 - **Offer detail** — two-column identity/provenance header with title and
-  location affinity badges, the remote policy badge and its profile
-  acceptance, timeline, notes, a single-version description browser with
-  Scan/Manual origin and diffs, and a documents section: PDF upload
+  location affinity badges, the remote policy and staleness badges,
+  timeline, a second application-state history timeline with stage
+  durations, notes, a single-version description browser with Scan/Manual
+  origin and diffs, and a documents section: PDF upload
   (2 MiB limit) with a `cv` / `cover_letter` / `other` kind, download,
   detach after confirmation, and the PDF's own dates shown separately
   from the JobWatch upload and attach times.
@@ -231,11 +234,12 @@ tunnel domain must be allowed explicitly with `--allow-host <name>`
   interview questions grouped into draggable category sections, with
   markdown answers and an Edit/View editor.
 - **Settings** (`#/settings`) — the target role, geography and accepted
-  remote policies in five tabs (Profile, Title terms, Location terms,
-  Description, Remote). Term weights use a 3/5 bucket scale; description
-  terms are location-only; one Save applies the whole profile. Affinity
-  is recomputed from the profile on every read; no reclassification
-  command exists.
+  remote policies in five profile tabs (Profile, Title terms, Location
+  terms, Description, Remote), plus a Tracking tab for per-state warning
+  and stale ages. Term weights use a 3/5 bucket scale; description terms
+  are location-only; one Save applies the whole profile, while Tracking
+  saves its own rules. Affinity and staleness are recomputed on every
+  read; no reclassification command exists.
 
 The header theme button cycles **System → Light → Dark**, with a tooltip
 that names the next mode. **System** is the default and follows the

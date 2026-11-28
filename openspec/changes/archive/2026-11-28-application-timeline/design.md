@@ -74,10 +74,12 @@ repeated for 4k rows); computing only at read time (same join).
 
 ### Every transition path uses the same helper
 
-Manual edits, event transitions, scan ghosting and merge adoption all call one
+Manual edits, event transitions and scan ghosting call one
 `recordStateChange` helper inside their existing transaction. A write whose
-`from` equals `to` records nothing. This keeps the history exactly in step with
-the column.
+`from` equals `to` records nothing. A merge that adopts the absorbed state
+moves that offer's history and copies its entry time in the same transaction,
+so it needs no synthetic row. This keeps the history exactly in step with the
+column.
 
 ### Backfill once, then append
 
@@ -127,9 +129,10 @@ the offer header; `ok` renders nothing.
 ### Settings gets a Tracking tab
 
 `TabID` gains `tracking`, persisted in the Settings URL like the existing tabs.
-The tab loads the rules, edits the six configurable states in a compact table
-and saves with one PUT. The profile editor's "one Save applies the whole
-profile" behavior is unchanged; the Tracking tab saves its own rules.
+The tab loads the rules, edits all eight states in a compact table (saved,
+none and the terminal states are seeded off but remain editable) and saves
+with one PUT. The profile editor's "one Save applies the whole profile"
+behavior is unchanged; the Tracking tab saves its own rules.
 
 ### Dashboard counts use two count-only requests
 

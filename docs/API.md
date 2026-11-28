@@ -60,6 +60,9 @@ the project overview is the [README](../README.md).
 | event `type` | `cv_sent` `message_received` `message_sent` `interview` `offer` `rejected` `ghosted` `other` |
 | attachment `kind` | `cv` `cover_letter` `other` |
 | snapshot `origin` | `scan` `manual` |
+| state-change `source` | `manual` `event` `scan` `merge` `migration` |
+| age-rule `clock` | `state` `activity` |
+| staleness `level` | `ok` `warn` `stale` |
 | interview `answer_format` | `markdown` |
 | note `entity_type` | `offer` `company` |
 
@@ -235,7 +238,8 @@ request without a reclassification pass.
     "last_seen_at": "2026-11-16T09:00:00Z",
     "updated_at": "2026-11-16T09:00:00Z",
     "last_event_at": "2026-11-15T17:30:00Z",
-    "saved_at": "2026-11-16T08:15:00Z"
+    "saved_at": "2026-11-16T08:15:00Z",
+    "staleness": { "level": "warn", "days": 21, "clock": "state" }
   } ],
   "total": 1, "limit": 50, "offset": 0
 }
@@ -248,6 +252,14 @@ profile on every read (0–100) and are never stored. `match_reasons` lists
 the profile terms that matched, with weight and bucket; neutral terms
 appear with weight 0. The legacy `title_confidence`,
 `location_confidence` and stored reason JSON are gone from the response.
+
+`staleness` is computed at read time from `application_age_rules`:
+`level` is `ok`, `warn` or `stale`, `days` is the whole 24-hour age that
+produced it, and `clock` is `state` or `activity` (`""` when no rule
+applies). The state clock measures from `state_changed_at`; the activity
+clock from the later of that and `last_event_at`. A disabled rule, a
+terminal state and an offer with no known entry time report `ok` with 0
+days. The detail and single-offer payloads use the same computation.
 
 An incomplete offer has `company_id: null` when the source reported no
 company, and adds `incomplete_reason` (`missing_company`,
@@ -304,8 +316,9 @@ Two input modes:
 ### GET /api/offers/:id
 
 Full detail: offer, company, every provenance link (with source name),
-the timeline, the offer's notes, the description version history, the
-latest snapshot and the snapshot count. Optional query parameter
+the timeline, the application-state history, the offer's notes, the
+description version history, the latest snapshot and the snapshot count.
+Optional query parameter
 `snapshot_id=N` adds the full `raw_text` of that one version (the other
 history entries stay metadata-only). Optional `profile_id=N` computes the
 offer's affinity with that profile instead of the default; an unknown id
@@ -323,6 +336,11 @@ returns `404 not_found`.
   } ],
   "events": [ { "id": 4, "offer_id": 7, "type": "cv_sent",
                 "description": "sent", "occurred_at": "...", "created_at": "..." } ],
+  "state_changes": [ {
+    "id": 1, "offer_id": 7, "from_state": "none", "to_state": "applied",
+    "occurred_at": "2026-11-01T09:00:00Z", "recorded_at": "2026-11-01T09:00:00Z",
+    "source": "event", "event_id": 4, "duration_seconds": null
+  } ],
   "notes": [ { "id": 2, "entity_type": "offer", "entity_id": 7,
                "body": "...", "pinned_event_id": 4,
                "created_at": "...", "updated_at": "..." } ],
@@ -362,7 +380,13 @@ returns `404 not_found`.
 ```
 
 `source_id`/`source_name` are `null` for manual imports. Events are
-ordered chronologically. `snapshots` is ordered **oldest → newest** and
+ordered chronologically. `state_changes` is the append-only application
+history ordered by effective time (`occurred_at`, then `id`); `source` is
+`manual`, `event`, `scan`, `merge` or `migration`, `event_id` is `null`
+for manual, merge and migration rows, and `duration_seconds` is the time
+since the previous entry (`null` on the first). A backdated entry keeps
+its effective `occurred_at` and its later `recorded_at`. `snapshots` is
+ordered **oldest → newest** and
 version 1 is the oldest row; `text_length` counts Unicode characters.
 `raw_text` is omitted for every entry unless `?snapshot_id=N` selects that
 snapshot. `latest_snapshot` is `null` when no snapshot exists.
@@ -386,6 +410,21 @@ offer-scoped download route.
 `mailto` or `tel` URI that the server validated on write; it is never
 fetched. Contacts never create events and are not part of the application
 state machine.
+
+### GET /api/offers/:id/state-changes
+
+Returns the same application-state history embedded in the offer detail,
+ordered by effective time.
+
+```json
+{ "state_changes": [ {
+  "id": 1, "offer_id": 7, "from_state": "none", "to_state": "applied",
+  "occurred_at": "2026-11-01T09:00:00Z", "recorded_at": "2026-11-01T09:00:00Z",
+  "source": "event", "event_id": 4, "duration_seconds": null
+} ] }
+```
+
+`404 not_found` for an unknown offer; `400 invalid_id` for a malformed id.
 
 ### GET /api/offers/:id/snapshot-diff
 
@@ -420,8 +459,11 @@ Body may contain any of:
 
 - `application_state`, `offer_state`: validated enum values. Setting
   `application_state` to `saved` records the server's current UTC time in
-  `saved_at`; setting any other state clears it. The old `saved` body
-  field is removed and is rejected as unknown JSON.
+  `saved_at`; setting any other state clears it. A changed application
+  state writes one `state_changes` row (`source = "manual"`, effective and
+  recorded time = now) and moves `state_changed_at` in the same
+  transaction; setting the same state writes no history. The old `saved`
+  body field is removed and is rejected as unknown JSON.
 - `location`: string to set, `null` to clear.
 - `description`: string that replaces `raw_text`. The server recomputes
   `text_hash` and appends a `snapshots` row with `origin = "manual"` in
@@ -455,9 +497,11 @@ are collapsed; a file both offers referenced stays once on the kept
 offer; contacts are moved without de-duplication; the
 target adopts the source application state when it is still `none`, and
 a `saved` target yields to a real application carried by the absorbed
-offer; `saved_at` follows the resulting state. An active offer stays
-active, and only two disappeared offers stay disappeared. The absorbed offer row is removed after its children have
-moved.
+offer; `saved_at` follows the resulting state. The absorbed offer's
+`state_changes` rows move to the kept offer, and an adopted state keeps
+its `state_changed_at` (no synthetic merge row is added). An active offer
+stays active, and only two disappeared offers stay disappeared. The
+absorbed offer row is removed after its children have moved.
 
 ```json
 {
@@ -465,7 +509,7 @@ moved.
   "merged_offer_id": 7,
   "moved_provenance": 2, "moved_events": 3,
   "moved_notes": 1, "moved_snapshots": 4, "moved_attachments": 1,
-  "moved_contacts": 2
+  "moved_contacts": 2, "moved_state_changes": 2
 }
 ```
 
@@ -748,6 +792,44 @@ from the stored row. The body accepts the same profile object returned by
   term with a non-zero weight, a non-neutral term with weight 0, or an
   unknown policy. The stored profile is unchanged.
 - `404 not_found` for an unknown id.
+
+## Settings
+
+### GET /api/settings/application-age
+
+```json
+{
+  "rules": [ {
+    "state": "applied", "clock": "state",
+    "warn_after_days": 14, "stale_after_days": 30,
+    "updated_at": "2026-11-28T12:00:00Z"
+  } ]
+}
+```
+
+Returns one rule per application state, in lifecycle order (`none`,
+`saved`, `applied`, `interview`, `offer`, `accepted`, `turned_down`,
+`negative`). Seeded defaults: applied 14/30 in state, interview 7/14 since
+last activity, offer 5/10 in state; none, saved and terminal states 0/0
+(disabled). Zero disables a level.
+
+### PUT /api/settings/application-age
+
+Upserts the supplied rules in one transaction; omitted states keep their
+stored rule. The body accepts the same objects as `GET` minus
+`updated_at`.
+
+```json
+{ "rules": [ { "state": "applied", "clock": "state",
+               "warn_after_days": 10, "stale_after_days": 30 } ] }
+```
+
+- `200 { "rules": [...] }` with all stored rules.
+- `400 validation_failed` for no rules, a duplicate state, an unknown
+  state or clock, a negative threshold, a non-integer threshold, or a
+  warning greater than a non-zero stale threshold. No rule changes.
+- A zero stale threshold with a positive warning is valid: the rule can
+  warn but never report stale.
 
 ## Events (offer timeline)
 

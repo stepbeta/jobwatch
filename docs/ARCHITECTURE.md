@@ -175,8 +175,9 @@ never stops on a failing one:
    - `MarkDisappeared(source, now)` returns the offers it transitioned
      with their application state and `last_seen_at`. For each `applied`
      or `interview` offer, insert one `ghosted` event dated at the offer's
-     last-seen time (not the scan time) and set `negative` in the same
-     transaction; other states are left untouched. The
+     last-seen time (not the scan time), set `negative`, and record a
+     `state_changes` row with `source = scan` and that same effective time
+     in the same transaction; other states are left untouched. The
      `offer_state != 'disappeared'` predicate makes this idempotent, and
      no backfill runs for offers that disappeared before this behavior
      existed.
@@ -382,14 +383,18 @@ front so a syntax error is a 400), enum lists, score minima,
 `title_affinity`, `location_affinity`), `limit`/`offset`.
 `recent_event` sorts by `MAX(events.occurred_at)` with `updated_at` as
 fallback. Detail responses join provenance with source names, events,
-offer notes, the snapshot version history (metadata only), the latest
-snapshot, the snapshot count and a line diff between the two latest
-snapshots (`snapshot_diff`) when two exist. `?snapshot_id=N` adds the full
-text of that version; `GET /api/offers/{id}/snapshot-diff?from=N&to=M`
-reuses `internal/diff` for any two versions (ordered older → newer).
+application-state history, offer notes, the snapshot version history
+(metadata only), the latest snapshot, the snapshot count and a line diff
+between the two latest snapshots (`snapshot_diff`) when two exist.
+`GET /api/offers/{id}/state-changes` returns the same history alone.
+`?snapshot_id=N` adds the full text of that version;
+`GET /api/offers/{id}/snapshot-diff?from=N&to=M` reuses `internal/diff`
+for any two versions (ordered older → newer).
 `PATCH /api/offers/{id}` applies application/offer state, location and
 description changes in one transaction; setting `application_state =
-saved` records `saved_at` and any other state clears it. A description
+saved` records `saved_at` and any other state clears it. A changed
+application state also writes a `state_changes` row and moves
+`state_changed_at`; an unchanged state writes no history. A description
 edit recomputes `text_hash`
 and appends a snapshot with `origin = manual`. Scan and manual-import snapshots use
 `origin = scan`. Event types are validated in Go; `message_received`
@@ -397,9 +402,10 @@ replaced `reply_received` (migration 0006) and `message_sent` was added.
 
 Creating an event applies its application-state transition atomically with
 the insert (`cv_sent`, `rejected`, `ghosted`; see
-`DATA-MODEL.md#application_state`) and returns `application_state` and
-`state_changed`; event edits and deletions never recompute the state (see
-`API.md`). The scan summary includes a `ghosted` count: a scan that
+`DATA-MODEL.md#application_state`), writes a linked `state_changes` row
+whose effective time is the event occurrence and recorded time is now,
+and returns `application_state` and `state_changed`; event edits and
+deletions never recompute the state or rewrite history (see `API.md`). The scan summary includes a `ghosted` count: a scan that
 transitions an `applied` or `interview` offer to `disappeared` inserts one
 `ghosted` event and sets `negative` in the same transaction, and the count
 is always a subset of `disappeared`.
@@ -451,17 +457,50 @@ creates no contacts on the new offer and leaves the original's list
 untouched. Deleting the absorbed offer row cascades to any contact still
 pointing at it, which is a safety net after the rows have moved.
 
+## Application state history and age rules (`internal/db`, `internal/model`)
+
+One unexported `recordStateChange` helper writes both a `state_changes`
+row and `job_offers.state_changed_at` inside the caller's transaction.
+Manual PATCHes, event transitions, scan ghosting and an adopted merge
+state use it (or the same column update), and a `from == to` write records
+nothing. This is the only writer of the stage-entry time, so history and
+the denormalized column cannot drift. The history is append-only and
+independent of events: deleting the causing event clears `event_id` but
+keeps the row.
+
+On the first open after migration 0020, `BackfillStateHistory` runs in one
+transaction when `state_changes` is empty. It replays `cv_sent`,
+`rejected` and `ghosted` per offer with `model.NextApplicationState`,
+starting from `saved` for a saved offer with `saved_at` and otherwise from
+`none`. Event rows use the event time. A stored state the events do not
+explain gets one `migration` row at the offer's last update time, never a
+fabricated transition time. `state_changed_at` follows the last derived
+row, `saved_at` for an untouched saved offer, or stays NULL. A second open
+sees history and adds nothing.
+
+`application_age_rules` stores one rule per state with a `state` or
+`activity` clock and warn/stale day thresholds (zero disables a level).
+`model.ComputeStaleness` applies the rule at read time with 24-hour day
+arithmetic: the state clock anchors on `state_changed_at`, the activity
+clock on the later of that and the last event; terminal states and
+disabled rules report `ok`. The offers list loads the rules once per
+request and computes each row; the detail and single-offer responses use
+the same helper.
+
 ## Offer merge and split (`internal/db`)
 
 An explicit offer merge (`POST /api/offers/{id}/merge`) moves every
-provenance row, event, offer note, snapshot, attachment and contact of
+provenance row, event, offer note, snapshot, attachment, contact and
+state-history row of
 the absorbed offer to the target, keeps the earliest `first_seen_at` and
 latest `last_seen_at`,
 adopts the source application state when the target is still `none`,
 promotes a `saved` target to a real application carried by the absorbed
-offer, keeps `saved_at` consistent with the resulting state, and keeps
+offer, keeps `saved_at` consistent with the resulting state, adopts the
+absorbed `state_changed_at` when the state is adopted, and keeps
 the offer active if either side was active; only two disappeared
-offers stay disappeared. Duplicate provenance URLs are
+offers stay disappeared. No synthetic merge history row is added: the
+moved rows explain how the adopted state was reached. Duplicate provenance URLs are
 collapsed into one row with the earliest first-seen and latest last-seen.
 The absorbed offer row is then deleted after all children have moved;
 nothing is lost. Only the UI's explicit merge action calls this.
@@ -516,20 +555,21 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 | `favicon.ts` | runtime SVG favicon with the application-state badges, plus the link writer and `useOfferFavicon` |
 | `router.ts` | hash routing (`#/`, `#/offers`, `#/incomplete`, `#/sources`, `#/interview-prep`, `#/settings`, `#/offers/:id`, `#/companies/:id`) plus helpers to read and `replaceState` the current route's query string. `useRoute` re-reads the hash when it subscribes and on `pageshow`, so a change that lands during startup or a back/forward-cache restore is applied without another click; a query rewrite alone does not remount the page |
 | `api.ts` | typed fetch wrapper and API error mapping |
-| `pages/Dashboard.tsx` | Applications section (`has_application`, `sort=recent_event`) with one default-off `Hide closed applications` toggle (`closed=1`; sends the explicit non-negative state set when on), a Refresh button that fans out over the enabled sources behind the visible applications, and a Saved section (`application_state=saved`, `sort=saved`) with no filter |
+| `pages/Dashboard.tsx` | Applications section (`has_application`, `sort=recent_event`) with one default-off `Hide closed applications` toggle (`closed=1`; sends the explicit non-negative state set when on) whose label reports the closed/total count from two `limit=1` count-only requests, a staleness badge per row, a Refresh button that fans out over the enabled sources behind the visible applications, and a Saved section (`application_state=saved`, `sort=saved`) with no filter |
 | `pages/OffersPage.tsx` | full offers table: URL-restored filters (including remote acceptance, minimum title/location affinity and a searchable company combobox), debounced FTS search, header-click server sorting (including `title_affinity`/`location_affinity`), column picker, per-page selector and pagination, and a header "Add offer" button that opens the manual import dialog (URL fetch-and-prefill plus manual fields) |
 | `pages/IncompletePage.tsx` | incomplete offers with the count, the source-reported company/title/location, the reason and source link; a repair modal reuses the manual import layout and company combobox and calls `POST /api/offers/:id/repair` |
 | `pages/SourcesPage.tsx` | source list with enabled/type/status/name filters, URL-restored client sorting and pagination, column picker, row selection with bulk refresh/delete, right-aligned enable switch, icon row actions, company links resolved from the local company list, header Refresh all, and an add/edit modal with type-dependent config fields (personio/workable/rss/html included) and explanatory notes on seeded sources |
-| `pages/OfferPage.tsx` | two-column header: identity (editable states/location, title/location affinity badges with term reasons, remote policy badge, merge/split actions, description version count) on the left and an always-visible compact provenance list on the right; timeline with backdating, inline event editing and message event labels, notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a single-version description browser (prev/next, version dropdown, scan/manual origin badge, on-demand diff against the previous version, Add/Edit manual save through the shared Edit/View editor), and a documents section that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document, and a contacts panel that lists each person with role and a safe link, adds a contact, edits it inline and deletes it after confirmation |
+| `pages/OfferPage.tsx` | two-column header: identity (editable states/location, title/location affinity badges with term reasons, remote policy and staleness badges, merge/split actions, description version count) on the left and an always-visible compact provenance list on the right; timeline with backdating, inline event editing and message event labels, a second compact state-history timeline (from → to pills, source, effective/recorded date, previous-stage duration, current-stage age), notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a single-version description browser (prev/next, version dropdown, scan/manual origin badge, on-demand diff against the previous version, Add/Edit manual save through the shared Edit/View editor), and a documents section that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document, and a contacts panel that lists each person with role and a safe link, adds a contact, edits it inline and deletes it after confirmation |
 | `pages/DocumentsPage.tsx` | read-only Documents aggregate: one card per stored file with its intrinsic PDF metadata, first upload time, download link and every referencing offer (title link, company, kind, attach time); kind filters count distinct files by the kinds their references carry, so a file used with two kinds appears under both; no upload, rename or delete action |
 | `components/icons.tsx` | dependency-free inline SVG event-type, action and theme icons (system, light, dark) |
 | `pages/CompanyPage.tsx` | one two-column header block: company identity (including its attested keys), actions and possible-duplicate banner on the left, company notes (list, new-note form, add/delete) on the right; a separate offers panel below with URL-restored FTS search, server-side sorting, per-page selector and pagination. The grid collapses at 900px (same breakpoint as `.detail-columns`) |
-| `pages/SettingsPage.tsx` | edits the default search profile in five tabs (Profile, Title terms, Location terms, Description, Remote) with one shared form state and one Save; the active tab lives in `tab=<id>` in the hash query. Name/labels and the 3/5 bucket scale are on Profile, title/location/description terms on their own tabs (bucket plus numeric weight), and remote policy checkboxes on Remote. Validation switches to the first offending tab and marks every invalid tab. It is a display/edit layer: the API computes affinity |
+| `pages/SettingsPage.tsx` | edits the default search profile in five tabs (Profile, Title terms, Location terms, Description, Remote) with one shared form state and one Save, plus a Tracking tab with its own Save for per-state age clocks and warning/stale thresholds (client-side non-negative/integer/warn≤stale validation); the active tab lives in `tab=<id>` in the hash query. Name/labels and the 3/5 bucket scale are on Profile, title/location/description terms on their own tabs (bucket plus numeric weight), remote policy checkboxes on Remote, and the eight age rules on Tracking. Validation switches to the first offending tab and marks every invalid tab. It is a display/edit layer: the API computes affinity and staleness |
 | `pages/InterviewPrepPage.tsx` | personal interview FAQ grouped into category sections, with an empty-answer cue, native HTML5 drag-and-drop for entries and sections (persisting `display_order`/`category` through PATCH; section order in `localStorage`), per-entry Edit/Delete, and an Add/Edit modal with a category dropdown and the shared Edit/View answer editor |
 | `components/Markdown.tsx` | deliberately small markdown renderer for interview answers: headings, bold, italic, inline code, fenced code blocks and lists, emitted as React elements (never HTML) |
 | `components/ConfirmDialog.tsx` | shared confirmation dialog used for every destructive action (delete source(s)/event/note/company) |
 | `components/Modal.tsx` | shared dialog shell (fixed backdrop, titled head, Escape/backdrop close, wide variant) used by the source add/edit form, the offer import dialog and the incomplete repair dialog |
-| `components/OfferTable.tsx` | reusable offers table with optional/selectable columns, optional company/application columns, title/location affinity score badges, a remote policy badge with its profile acceptance, and clickable sortable headers driven by the caller's server sort key |
+| `components/OfferTable.tsx` | reusable offers table with optional/selectable columns, optional company/application columns, title/location affinity score badges, a remote policy badge with its profile acceptance, a staleness badge next to the application pill, and clickable sortable headers driven by the caller's server sort key |
+| `components/StalenessBadge.tsx` | amber Warn / red Stale badge with a clock-aware tooltip ("Applied for 23 days", "No activity for 9 days"); renders nothing for ok |
 | `components/TableControls.tsx` | shared column picker with localStorage persistence of hidden columns, `SortHeader`, per-page selector, debounced-value hook and sort toggle helper |
 | `components/CompanyCombobox.tsx` | searchable client-side company selector for the offers filter; keeps the `company_id` parameter unchanged |
 | `components/EditViewEditor.tsx` | shared Edit/View tabbed editor (textarea plus caller-rendered view), used by interview answers and offer descriptions |

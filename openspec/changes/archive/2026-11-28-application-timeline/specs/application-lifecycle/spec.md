@@ -9,7 +9,7 @@ history with the previous state, the new state, when it took effect, when it was
 recorded, its source and, for event-driven changes, the event that caused it.
 Manual changes SHALL record history without creating a timeline event. A write
 that leaves the state unchanged MUST record nothing. Editing or deleting an
-event MUST NOT rewrite existing history rows.
+event MUST NOT change the recorded transition.
 
 #### Scenario: Manual change records history but no event
 
@@ -36,7 +36,8 @@ event MUST NOT rewrite existing history rows.
 #### Scenario: Deleting the event keeps history
 
 - **WHEN** an event that caused a transition is deleted
-- **THEN** the state-history row remains
+- **THEN** the state-history row remains with the same transition
+- **AND** only its optional event link is cleared
 
 ### Requirement: State history is readable with stage durations
 
@@ -197,9 +198,10 @@ the rows currently rendered.
 ### Requirement: State history survives an offer merge
 
 Merging an offer SHALL move its state history to the kept offer in the same
-transaction. When the kept offer adopts the absorbed offer's state, it SHALL
-adopt that state's entry time. A split SHALL leave history on the original
-offer and start the new offer with no history.
+transaction. When the kept offer adopts the absorbed offer's state, the moved
+history and its adopted entry time represent the transition; no synthetic
+merge row is required. A split SHALL leave history on the original offer and
+start the new offer with no history.
 
 #### Scenario: Merge moves history
 

@@ -22,14 +22,15 @@ var (
 
 // OfferMergeResult reports what an explicit offer merge moved.
 type OfferMergeResult struct {
-	Offer            model.JobOffer
-	MergedOfferID    int64
-	MovedProvenance  int
-	MovedEvents      int
-	MovedNotes       int
-	MovedSnapshots   int
-	MovedAttachments int
-	MovedContacts    int
+	Offer             model.JobOffer
+	MergedOfferID     int64
+	MovedProvenance   int
+	MovedEvents       int
+	MovedNotes        int
+	MovedSnapshots    int
+	MovedAttachments  int
+	MovedContacts     int
+	MovedStateChanges int
 }
 
 // MergeOffers moves every provenance row, event, note and snapshot of
@@ -82,6 +83,15 @@ func MergeOffers(ctx context.Context, sqlDB *sql.DB, fromID, intoID int64, now t
 	}
 	n, _ = rows.RowsAffected()
 	res.MovedSnapshots = int(n)
+
+	// The state history is the absorbed offer's past; moving it keeps the
+	// adopted state explained without inventing a merge transition.
+	rows, err = tx.ExecContext(ctx, `UPDATE state_changes SET offer_id = ? WHERE offer_id = ?`, intoID, fromID)
+	if err != nil {
+		return OfferMergeResult{}, fmt.Errorf("move state history of offer %d: %w", fromID, err)
+	}
+	n, _ = rows.RowsAffected()
+	res.MovedStateChanges = int(n)
 
 	if res.MovedAttachments, err = mergeAttachments(ctx, tx, fromID, intoID); err != nil {
 		return OfferMergeResult{}, err
@@ -231,17 +241,35 @@ func updateMergedOffer(ctx context.Context, q Querier, from, into model.JobOffer
 			savedAt = &s
 		}
 	}
+	// An adopted state keeps the age of the offer that carried it. Moved
+	// history already explains the transition, so no merge row is added.
+	stateChangedAt := into.StateChangedAt
+	if appState != into.ApplicationState {
+		stateChangedAt = from.StateChangedAt
+		if stateChangedAt == nil && appState == model.AppSaved {
+			stateChangedAt = from.SavedAt
+		}
+	}
 	policy := classify.DeriveRemotePolicy(derefString(location), derefString(rawText))
 	if _, err := q.ExecContext(ctx, `UPDATE job_offers SET
 		url = ?, location = ?, remote_policy = ?, first_seen_at = ?, last_seen_at = ?,
-		offer_state = ?, application_state = ?, saved_at = ?, raw_text = ?, text_hash = ?, updated_at = ?
+		offer_state = ?, application_state = ?, saved_at = ?, state_changed_at = ?,
+		raw_text = ?, text_hash = ?, updated_at = ?
 		WHERE id = ?`,
 		nullStr(url), nullStr(location), string(policy), model.FormatTime(firstSeen), model.FormatTime(lastSeen),
 		string(mergeOfferState(from.OfferState, into.OfferState)), string(appState), nullStr(savedAt),
-		nullStr(rawText), nullStr(textHash), model.FormatTime(now), into.ID); err != nil {
+		nullTime(stateChangedAt), nullStr(rawText), nullStr(textHash), model.FormatTime(now), into.ID); err != nil {
 		return fmt.Errorf("update merged offer %d: %w", into.ID, err)
 	}
 	return nil
+}
+
+// nullTime formats a nullable timestamp for SQLite.
+func nullTime(t *time.Time) any {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	return model.FormatTime(*t)
 }
 
 // mergeOfferState keeps the most informative lifecycle state: an active

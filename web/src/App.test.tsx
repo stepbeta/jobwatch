@@ -37,6 +37,7 @@ const detail: OfferDetail = {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    staleness: { level: 'ok', days: 0, clock: '' },
   },
   company: {
     id: 2,
@@ -49,6 +50,7 @@ const detail: OfferDetail = {
   },
   provenance: [],
   events: [],
+  state_changes: [],
   notes: [],
   attachments: [],
   contacts: [],

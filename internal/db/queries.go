@@ -233,7 +233,7 @@ func DeleteSource(ctx context.Context, sqlDB *sql.DB, id int64) error {
 func offerColumns(prefix string) string {
 	cols := []string{"id", "company_id", "title", "title_normalized", "location", "remote_policy", "url", "fingerprint",
 		"first_seen_at", "last_seen_at", "offer_state", "application_state", "raw_text", "text_hash",
-		"saved_at", "created_at", "updated_at",
+		"saved_at", "state_changed_at", "created_at", "updated_at",
 		"incomplete_reason", "incomplete_raw"}
 	for i, c := range cols {
 		cols[i] = prefix + c
@@ -244,12 +244,12 @@ func offerColumns(prefix string) string {
 func scanOffer(row interface{ Scan(...any) error }) (model.JobOffer, error) {
 	var o model.JobOffer
 	var companyID sql.NullInt64
-	var location, url, rawText, textHash, savedAt, created, updated sql.NullString
+	var location, url, rawText, textHash, savedAt, stateChangedAt, created, updated sql.NullString
 	var incompleteReason, incompleteRaw sql.NullString
 	var remote, firstSeen, lastSeen, offerState, appState string
 	if err := row.Scan(&o.ID, &companyID, &o.Title, &o.TitleNormalized, &location, &remote, &url, &o.Fingerprint,
 		&firstSeen, &lastSeen, &offerState, &appState, &rawText, &textHash,
-		&savedAt, &created, &updated,
+		&savedAt, &stateChangedAt, &created, &updated,
 		&incompleteReason, &incompleteRaw); err != nil {
 		return model.JobOffer{}, err
 	}
@@ -266,6 +266,10 @@ func scanOffer(row interface{ Scan(...any) error }) (model.JobOffer, error) {
 	if savedAt.Valid {
 		t := parseTime(savedAt.String)
 		o.SavedAt = &t
+	}
+	if stateChangedAt.Valid {
+		t := parseTime(stateChangedAt.String)
+		o.StateChangedAt = &t
 	}
 	if incompleteReason.Valid {
 		o.IncompleteReason = model.IncompleteReason(incompleteReason.String)
@@ -508,19 +512,30 @@ func MarkDisappeared(ctx context.Context, q Querier, sourceID int64, scanAt time
 // offers are ghosted; callers decide that from
 // DisappearedOffer.ApplicationState.
 func GhostDisappearedOffer(ctx context.Context, q Querier, offerID int64, seenAt, now time.Time) error {
+	var current string
+	if err := q.QueryRowContext(ctx,
+		`SELECT application_state FROM job_offers WHERE id = ?`, offerID).Scan(&current); err != nil {
+		return fmt.Errorf("read application state of offer %d for ghosting: %w", offerID, err)
+	}
 	desc := "Posting disappeared; marked ghosted automatically."
-	if _, err := InsertEvent(ctx, q, model.Event{
+	event, err := InsertEvent(ctx, q, model.Event{
 		OfferID:     offerID,
 		Type:        model.EventGhosted,
 		Description: &desc,
 		OccurredAt:  seenAt,
-	}, now); err != nil {
+	}, now)
+	if err != nil {
 		return err
 	}
 	if _, err := q.ExecContext(ctx,
 		`UPDATE job_offers SET application_state = 'negative', saved_at = NULL, updated_at = ? WHERE id = ?`,
 		model.FormatTime(now), offerID); err != nil {
 		return fmt.Errorf("ghost offer %d: %w", offerID, err)
+	}
+	eventID := event.ID
+	if err := recordStateChange(ctx, q, offerID, model.ApplicationState(current), model.AppNegative,
+		seenAt, now, model.StateSourceScan, &eventID); err != nil {
+		return err
 	}
 	return nil
 }

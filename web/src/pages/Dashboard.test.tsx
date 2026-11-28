@@ -34,6 +34,7 @@ function makeOffer(overrides: Partial<Offer> = {}): Offer {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    staleness: { level: 'ok', days: 0, clock: '' },
     ...overrides,
   }
 }
@@ -60,6 +61,7 @@ function makeDetail(offer: Offer, sourceIDs: (number | null)[]): OfferDetail {
       last_seen_at: null,
     })),
     events: [],
+    state_changes: [],
     notes: [],
     attachments: [],
     contacts: [],
@@ -330,4 +332,80 @@ describe('Dashboard', () => {
       '1 source scanned: 0 new, 0 incomplete, 0 disappeared, 0 ghosted; 1 manual link(s) skipped (no fetchable source).',
     )
   })
+
+  it('shows the closed count out of every application', async () => {
+    mockApplicationCounts([applied], 20, 8)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('Hide closed applications (8 of 20)')).toBeTruthy()
+    const countCall = vi
+      .mocked(api.listOffers)
+      .mock.calls.map(([query]) => query)
+      .find((query) => query?.has_application && query.limit === 1)
+    expect(countCall).toBeTruthy()
+  })
+
+  it('uses "hidden" in the count while hiding closed applications', async () => {
+    window.location.hash = '#/?closed=1'
+    mockApplicationCounts([applied], 20, 8)
+    renderDashboard([makeSource()])
+
+    expect(
+      await screen.findByText('Hide closed applications (8 hidden of 20)'),
+    ).toBeTruthy()
+    const countCall = vi
+      .mocked(api.listOffers)
+      .mock.calls.map(([query]) => query)
+      .find((query) => query?.has_application && query.application_state === 'negative')
+    expect(countCall).toMatchObject({ has_application: true, application_state: 'negative', limit: 1 })
+  })
+
+  it('shows no count when there are no applications', async () => {
+    vi.mocked(api.listOffers).mockResolvedValue({ offers: [], total: 0, limit: 50, offset: 0 })
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('Hide closed applications')).toBeTruthy()
+    expect(screen.queryByText(/of 0/)).toBeNull()
+  })
+
+  it('counts every application even when the visible list is truncated', async () => {
+    mockApplicationCounts([applied], 20, 8)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('Hide closed applications (8 of 20)')).toBeTruthy()
+    expect(screen.getByText('Applied role')).toBeTruthy()
+  })
+
+  it('shows the staleness badge in the Applications table', async () => {
+    const warning = makeOffer({
+      id: 30,
+      title: 'Warning role',
+      application_state: 'applied',
+      staleness: { level: 'warn', days: 16, clock: 'state' },
+    })
+    mockApplicationCounts([warning], 1, 0)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByLabelText('Warn: Applied for 16 days')).toBeTruthy()
+  })
 })
+
+// mockApplicationCounts simulates a dashboard whose visible page is one row
+// but whose total and negative totals are larger.
+function mockApplicationCounts(visible: Offer[], total: number, closed: number) {
+  vi.mocked(api.listOffers).mockImplementation(async (query = {}) => {
+    if (query.application_state === 'saved') {
+      return { offers: [], total: 0, limit: 200, offset: 0 }
+    }
+    if (query.has_application && query.application_state === 'negative') {
+      return { offers: [], total: closed, limit: 1, offset: 0 }
+    }
+    if (query.has_application && query.limit === 1) {
+      return { offers: [], total, limit: 1, offset: 0 }
+    }
+    if (query.has_application) {
+      return { offers: visible, total, limit: query.limit ?? 20, offset: 0 }
+    }
+    return { offers: [], total: 0, limit: 50, offset: 0 }
+  })
+}

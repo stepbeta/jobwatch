@@ -1,4 +1,6 @@
 import type {
+  ApplicationAgeRule,
+  ApplicationAgeRuleInput,
   ApplicationState,
   AttachmentKind,
   CompanyDetail,
@@ -141,6 +143,15 @@ export const api = {
   deleteSource: (id: number) => request<void>(`/sources/${id}`, { method: 'DELETE' }),
   scanSource: (id: number) => request<ScanResponse>(`/sources/${id}/scan`, { method: 'POST' }),
 
+  // application age rules
+  getApplicationAgeRules: () =>
+    request<{ rules: ApplicationAgeRule[] }>('/settings/application-age'),
+  updateApplicationAgeRules: (rules: ApplicationAgeRuleInput[]) =>
+    request<{ rules: ApplicationAgeRule[] }>(
+      '/settings/application-age',
+      body('PUT', { rules }),
+    ),
+
   // search profiles
   listSearchProfiles: () => request<{ profiles: SearchProfile[] }>('/search-profiles'),
   getSearchProfile: (id: number) => request<{ profile: SearchProfile }>(`/search-profiles/${id}`),
@@ -182,6 +193,7 @@ export const api = {
       moved_events: number
       moved_notes: number
       moved_snapshots: number
+      moved_state_changes: number
     }>(`/offers/${id}/merge`, body('POST', { into_id: intoId })),
   splitOffer: (
     id: number,

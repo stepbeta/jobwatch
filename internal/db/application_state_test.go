@@ -120,6 +120,7 @@ func TestSplitOfferDefaultsToNone(t *testing.T) {
 	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
 	original := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+	setAppState(t, sqlDB, original.ID, model.AppApplied, now)
 	for _, url := range []string{"https://ex.com/a", "https://ex.com/b"} {
 		if _, err := UpsertProvenance(ctx, sqlDB, original.ID, nil, nil, url, now); err != nil {
 			t.Fatal(err)
@@ -132,6 +133,14 @@ func TestSplitOfferDefaultsToNone(t *testing.T) {
 	}
 	if res.Offer.ApplicationState != model.AppNone || res.Offer.SavedAt != nil {
 		t.Errorf("split offer state=%q saved_at=%v, want none with nil", res.Offer.ApplicationState, res.Offer.SavedAt)
+	}
+	originalChanges, _ := ListStateChanges(ctx, sqlDB, original.ID)
+	if len(originalChanges) != 1 || originalChanges[0].To != model.AppApplied {
+		t.Errorf("original history after split = %+v, want its applied row", originalChanges)
+	}
+	newChanges, _ := ListStateChanges(ctx, sqlDB, res.Offer.ID)
+	if len(newChanges) != 0 {
+		t.Errorf("split offer history = %+v, want none", newChanges)
 	}
 }
 

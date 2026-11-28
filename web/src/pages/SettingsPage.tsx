@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
-import { BUCKET_LABELS, remoteLabel } from '../format'
+import { APP_STATES, appLabel, BUCKET_LABELS, remoteLabel } from '../format'
 import { currentRouteQuery, replaceRouteQuery } from '../router'
 import type {
+  ApplicationAgeRule,
+  ApplicationAgeRuleInput,
   BucketScale,
   RemotePolicy,
   SearchProfile,
@@ -21,7 +23,7 @@ const FIVE_BUCKETS: TermBucket[] = [
 ]
 const REMOTE_POLICIES_UI: RemotePolicy[] = ['remote', 'hybrid', 'onsite', 'unknown']
 
-type TabID = 'profile' | 'title' | 'location' | 'description' | 'remote'
+type TabID = 'profile' | 'title' | 'location' | 'description' | 'remote' | 'tracking'
 
 const TABS: { id: TabID; label: string }[] = [
   { id: 'profile', label: 'Profile' },
@@ -29,6 +31,7 @@ const TABS: { id: TabID; label: string }[] = [
   { id: 'location', label: 'Location terms' },
   { id: 'description', label: 'Description' },
   { id: 'remote', label: 'Remote' },
+  { id: 'tracking', label: 'Tracking' },
 ]
 
 const TAB_IDS = TABS.map((tab) => tab.id)
@@ -51,6 +54,7 @@ function tabForServerError(message: string): TabID | null {
   if (/location term/i.test(message)) return 'location'
   if (/description term/i.test(message)) return 'description'
   if (/remote/i.test(message)) return 'remote'
+  if (/age|threshold|clock|tracking/i.test(message)) return 'tracking'
   if (/profile name|\bname\b/i.test(message)) return 'profile'
   return null
 }
@@ -145,10 +149,12 @@ export function SettingsPage({
     onsite: false,
     unknown: true,
   })
+  const [rules, setRules] = useState<ApplicationAgeRule[] | null>(null)
   const [error, setError] = useState('')
   const [tabErrors, setTabErrors] = useState<Partial<Record<TabID, string>>>({})
   const [activeTab, setActiveTab] = useState<TabID>(readTab)
   const [saving, setSaving] = useState(false)
+  const [savingRules, setSavingRules] = useState(false)
 
   useEffect(() => {
     writeTab(activeTab)
@@ -181,6 +187,74 @@ export function SettingsPage({
     }
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    api
+      .getApplicationAgeRules()
+      .then((r) => {
+        if (!cancelled) setRules(r.rules)
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errorMessage(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  function setRule(state: ApplicationAgeRule['state'], patch: Partial<ApplicationAgeRule>) {
+    setRules((list) =>
+      list === null ? list : list.map((r) => (r.state === state ? { ...r, ...patch } : r)),
+    )
+  }
+
+  function ruleProblem(list: ApplicationAgeRule[]): string | null {
+    for (const rule of list) {
+      if (
+        !Number.isInteger(rule.warn_after_days) ||
+        !Number.isInteger(rule.stale_after_days) ||
+        rule.warn_after_days < 0 ||
+        rule.stale_after_days < 0
+      ) {
+        return `Thresholds for ${appLabel(rule.state)} must be whole days, zero or more.`
+      }
+      if (rule.stale_after_days > 0 && rule.warn_after_days > rule.stale_after_days) {
+        return `The warning threshold for ${appLabel(rule.state)} cannot exceed its stale threshold.`
+      }
+    }
+    return null
+  }
+
+  async function saveRules() {
+    if (!rules) return
+    const problem = ruleProblem(rules)
+    if (problem) {
+      setTabErrors({ tracking: problem })
+      setActiveTab('tracking')
+      return
+    }
+    setTabErrors({})
+    const input: ApplicationAgeRuleInput[] = rules.map((r) => ({
+      state: r.state,
+      clock: r.clock,
+      warn_after_days: r.warn_after_days,
+      stale_after_days: r.stale_after_days,
+    }))
+    setSavingRules(true)
+    try {
+      const r = await api.updateApplicationAgeRules(input)
+      setRules(r.rules)
+      onNotice('success', 'Tracking rules saved.')
+    } catch (err) {
+      const text = errorMessage(err)
+      setTabErrors({ tracking: text })
+      setActiveTab('tracking')
+      onNotice('error', text)
+    } finally {
+      setSavingRules(false)
+    }
+  }
+
   function changeScale(next: BucketScale) {
     setScale(next)
     setTerms((list) => list.map((t) => ({ ...t, bucket: mapBucket(t.bucket, next) })))
@@ -208,6 +282,10 @@ export function SettingsPage({
 
   async function save(e: FormEvent) {
     e.preventDefault()
+    if (activeTab === 'tracking') {
+      await saveRules()
+      return
+    }
     if (!profile) return
     const problems: { tab: TabID; message: string }[] = []
     if (name.trim() === '') {
@@ -470,12 +548,99 @@ export function SettingsPage({
                 </div>
               </fieldset>
             )}
+
+            {activeTab === 'tracking' && (
+              <fieldset className="profile-section">
+                <legend>Application age thresholds</legend>
+                <p className="hint">
+                  A stage warns and eventually turns stale after the configured number of whole
+                  days. Time in state measures from entering the stage; since last activity uses
+                  the later of that and the last timeline event. Zero disables that level; saved,
+                  none and terminal states are off by default.
+                </p>
+                {rules === null ? (
+                  <p className="muted" aria-busy="true">
+                    Loading tracking rules…
+                  </p>
+                ) : (
+                  <table className="grid tracking-rules">
+                    <thead>
+                      <tr>
+                        <th>State</th>
+                        <th>Clock</th>
+                        <th>Warn after (days)</th>
+                        <th>Stale after (days)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {APP_STATES.map((state) => {
+                        const rule = rules.find((r) => r.state === state)
+                        if (!rule) return null
+                        const label = appLabel(state)
+                        return (
+                          <tr key={state}>
+                            <td>{label}</td>
+                            <td>
+                              <select
+                                aria-label={`${label} clock`}
+                                value={rule.clock}
+                                onChange={(e) =>
+                                  setRule(state, { clock: e.target.value as ApplicationAgeRule['clock'] })
+                                }
+                              >
+                                <option value="state">Time in state</option>
+                                <option value="activity">Since last activity</option>
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                aria-label={`${label} warning days`}
+                                value={rule.warn_after_days}
+                                onChange={(e) =>
+                                  setRule(state, { warn_after_days: Number(e.target.value) })
+                                }
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                aria-label={`${label} stale days`}
+                                value={rule.stale_after_days}
+                                onChange={(e) =>
+                                  setRule(state, { stale_after_days: Number(e.target.value) })
+                                }
+                              />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </fieldset>
+            )}
           </div>
 
           <div className="form-actions">
-            <button type="submit" className="primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save profile'}
-            </button>
+            {activeTab === 'tracking' ? (
+              <button
+                type="button"
+                className="primary"
+                disabled={savingRules || rules === null}
+                onClick={() => void saveRules()}
+              >
+                {savingRules ? 'Saving…' : 'Save tracking rules'}
+              </button>
+            ) : (
+              <button type="submit" className="primary" disabled={saving}>
+                {saving ? 'Saving…' : 'Save profile'}
+              </button>
+            )}
           </div>
         </form>
       </section>

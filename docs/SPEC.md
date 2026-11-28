@@ -286,8 +286,9 @@ favicon are specified by the `web-ui-shell` capability
 The dashboard sections and the hide-closed toggle are specified by
 `application-lifecycle`
 ([openspec/specs/application-lifecycle/spec.md](../openspec/specs/application-lifecycle/spec.md)).
-Application state transitions, automatic ghosting and date-only timeline
-event times are specified there too.
+Application state transitions, their append-only history, per-state age
+rules and staleness, automatic ghosting and date-only timeline event times
+are specified there too.
 The tabbed Settings editor is specified by `search-profiles`
 ([openspec/specs/search-profiles/spec.md](../openspec/specs/search-profiles/spec.md)).
 Page-level behavior, endpoints, components and procedures remain in

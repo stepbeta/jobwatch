@@ -7,6 +7,7 @@ import type {
   RemotePolicy,
   ScanStatus,
   SourceType,
+  StateChangeSource,
   TermBucket,
 } from './types'
 
@@ -126,6 +127,32 @@ const APP_LABELS: Record<ApplicationState, string> = {
 
 export function appLabel(s: ApplicationState): string {
   return APP_LABELS[s] ?? s
+}
+
+const STATE_CHANGE_SOURCE_LABELS: Record<StateChangeSource, string> = {
+  manual: 'Manual',
+  event: 'Event',
+  scan: 'Scan',
+  merge: 'Merge',
+  migration: 'Migration',
+}
+
+export function stateChangeSourceLabel(source: StateChangeSource): string {
+  return STATE_CHANGE_SOURCE_LABELS[source] ?? source
+}
+
+// fmtDuration renders a whole-second duration in the largest useful unit,
+// for stage ages and durations between history entries.
+export function fmtDuration(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '—'
+  const total = Math.floor(seconds)
+  const days = Math.floor(total / 86400)
+  if (days >= 1) return `${days} day${days === 1 ? '' : 's'}`
+  const hours = Math.floor(total / 3600)
+  if (hours >= 1) return `${hours} hour${hours === 1 ? '' : 's'}`
+  const minutes = Math.floor(total / 60)
+  if (minutes >= 1) return `${minutes} minute${minutes === 1 ? '' : 's'}`
+  return `${total} second${total === 1 ? '' : 's'}`
 }
 
 export function scanLabel(s: ScanStatus | null): string {

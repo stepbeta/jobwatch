@@ -215,8 +215,12 @@ Built with React + TypeScript (Vite). The pages are:
   of listing state. Applications has one default-off **Hide closed
   applications** toggle that hides `negative` offers while keeping
   `applied`, `interview`, `offer`, `accepted` and `turned_down`. The
-  toggle lives in the dashboard hash query as `#/?closed=1` and survives a
-  reload; the old `listing` and `application` parameters are ignored.
+  toggle reports the closed count over every application, for example
+  "Hide closed applications (8 of 20)" or "(8 hidden of 20)" while
+  hiding; the count comes from two count-only requests, so it is correct
+  even when the visible table is truncated. The toggle lives in the
+  dashboard hash query as `#/?closed=1` and survives a reload; the old
+  `listing` and `application` parameters are ignored.
   Applications has a Refresh button that scans only the enabled
   sources behind the currently visible applications: hidden applications,
   sources with only `none` or `saved` offers, and manual imports
@@ -234,7 +238,10 @@ Built with React + TypeScript (Vite). The pages are:
   or matched offer's detail page. Title and location affinity badges show
   0–100 from the current profile; hover one to see the matched terms,
   weights and buckets. The remote column shows the detected policy with a
-  ✓/✗ for whether the profile accepts it.
+  ✓/✗ for whether the profile accepts it. The Application column adds a
+  **Warn** (amber) or **Stale** (red) badge when the current stage exceeds
+  its configured age; hover it to see whether the age is time in state or
+  time without activity. Healthy applications show no badge.
 - **Incomplete** (`#/incomplete`) — items a source could not normalize,
   with the item count, the source-reported company/title/location, the
   reason and source link. **Repair** opens a form that assigns a company
@@ -262,12 +269,15 @@ Built with React + TypeScript (Vite). The pages are:
   company page is enabled and scannable.
 - **Offer detail** — a two-column header panel: identity (company, title,
   editable application/offer state and location, title/location affinity
-  badges, remote policy badge with profile acceptance,
-  description version count, Merge/Split actions) on the left and an
-  always-visible compact provenance list (links, source names, external
-  UID, first/last seen) on the right.
+  badges, remote policy badge with profile acceptance, a staleness badge
+  for the current stage, description version count, Merge/Split actions)
+  on the left and an always-visible compact provenance list (links, source
+  names, external UID, first/last seen) on the right.
   Below it: a vertical timeline with backdating, notes optionally pinned to
-  an event, and a single-version description browser (prev/next, version
+  an event, a second **State history** timeline with each from → to
+  transition, its source (Manual, Event, Scan, Merge, Migration), effective
+  date and the time spent in the previous stage, plus the current stage's
+  age; and a single-version description browser (prev/next, version
   dropdown, Scan/Manual origin badge, diff against the previous version)
   whose Add/Edit action uses the shared Edit/View editor. Adding a
   `CV sent` event opens the application (`applied`); adding `Rejected`
@@ -289,17 +299,25 @@ Built with React + TypeScript (Vite). The pages are:
   Merging always asks which company row to keep; nothing is merged
   automatically.
 - **Settings** (`#/settings`) — the target role and geography, split into
-  **Profile**, **Title terms**, **Location terms**, **Description** and
-  **Remote** tabs. Profile holds the name, labels and 3/5 bucket scale;
-  the term tabs hold bucket plus numeric weight rows; Description holds
-  the weaker location-only terms; Remote holds the accepted policies.
-  Switching tabs preserves unsaved edits, one **Save profile** applies
-  every tab, and the active tab is kept in the URL as `?tab=<id>`.
-  Validation switches to the first offending tab and marks every invalid
-  tab. Explanatory text states that positive terms raise an affinity,
-  negative terms lower it, neutral terms only appear in reasons,
-  description terms affect location affinity only, and remote is a
-  membership check. Saving applies to the next offer read.
+  **Profile**, **Title terms**, **Location terms**, **Description**,
+  **Remote** and **Tracking** tabs. Profile holds the name, labels and 3/5
+  bucket scale; the term tabs hold bucket plus numeric weight rows;
+  Description holds the weaker location-only terms; Remote holds the
+  accepted policies. Switching tabs preserves unsaved edits, one **Save
+  profile** applies every profile tab, and the active tab is kept in the
+  URL as `?tab=<id>`. Validation switches to the first offending tab and
+  marks every invalid tab. Explanatory text states that positive terms
+  raise an affinity, negative terms lower it, neutral terms only appear in
+  reasons, description terms affect location affinity only, and remote is
+  a membership check. Saving applies to the next offer read.
+  **Tracking** edits one age rule per application state: a clock (**Time
+  in state** or **Since last activity**), a warning threshold and a stale
+  threshold in whole days, with its own **Save tracking rules** button.
+  Seeded defaults are applied 14 warn / 30 stale in state, interview 7/14
+  since last activity, and offer 5/10 in state; saved, none and terminal
+  states are 0/0 (off). Zero disables a level, and a warning may not
+  exceed a non-zero stale threshold. The same values drive the badges in
+  the offers list, dashboard and offer header.
 - **Interview prep** (`#/interview-prep`) — a personal FAQ of anticipated
   interview questions and prepared answers. Entries are grouped into one
   section per category, sorted alphabetically with "Uncategorized" last; a
@@ -416,9 +434,14 @@ transition: `cv_sent` sets `applied` from `none`, `saved` or `negative`;
 `interview` offer whose listing disappears: it records one `ghosted`
 event and closes the application. Offers that disappeared before this
 behavior existed are not backfilled, and a repeat scan does not recreate
-the event. Editing or deleting an event never recomputes the state. `saved` maintains `saved_at`; `none` and `saved` are not
-applications. See
-[DATA-MODEL.md](DATA-MODEL.md#application_state).
+the event. Editing or deleting an event never recomputes the state.
+`state_changes` keeps an append-only history of every real transition
+(manual, event, scan ghost, adopted merge state) with its effective and
+recorded times; setting a state to its current value records nothing.
+`state_changed_at` is the effective entry time of the current stage.
+`saved` maintains `saved_at`; `none` and `saved` are not applications. See
+[DATA-MODEL.md](DATA-MODEL.md#application_state) and
+[DATA-MODEL.md](DATA-MODEL.md#state_changes).
 
 ## Classification and search profiles
 

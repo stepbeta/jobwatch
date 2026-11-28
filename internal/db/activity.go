@@ -89,6 +89,11 @@ func InsertEventWithTransition(ctx context.Context, sqlDB *sql.DB, e model.Event
 			string(next), nullStr(savedAt), model.FormatTime(now), e.OfferID); err != nil {
 			return model.Event{}, "", false, fmt.Errorf("apply event transition to offer %d: %w", e.OfferID, err)
 		}
+		eventID := inserted.ID
+		if err := recordStateChange(ctx, tx, e.OfferID, from, next, e.OccurredAt, now,
+			model.StateSourceEvent, &eventID); err != nil {
+			return model.Event{}, "", false, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return model.Event{}, "", false, fmt.Errorf("commit event %q for offer %d: %w", e.Type, e.OfferID, err)
@@ -107,6 +112,21 @@ func GetEvent(ctx context.Context, q Querier, id int64) (model.Event, error) {
 		return model.Event{}, fmt.Errorf("get event %d: %w", id, err)
 	}
 	return e, nil
+}
+
+// LatestEventAt returns the latest occurred_at of an offer's events, or
+// nil when it has none. It is the activity-clock anchor.
+func LatestEventAt(ctx context.Context, q Querier, offerID int64) (*time.Time, error) {
+	var latest sql.NullString
+	if err := q.QueryRowContext(ctx,
+		`SELECT MAX(occurred_at) FROM events WHERE offer_id = ?`, offerID).Scan(&latest); err != nil {
+		return nil, fmt.Errorf("latest event of offer %d: %w", offerID, err)
+	}
+	if !latest.Valid {
+		return nil, nil
+	}
+	t := parseTime(latest.String)
+	return &t, nil
 }
 
 // ListEvents returns the timeline of an offer in chronological order.
