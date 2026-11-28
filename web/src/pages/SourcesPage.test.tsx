@@ -102,6 +102,7 @@ describe('SourcesPage add-source modal', () => {
     const typeSelect = within(dialog).getByLabelText('Type')
     const companyInput = within(dialog).getByLabelText('Company') as HTMLInputElement
 
+    expect(companyInput.placeholder).toBe('suggested from the source name')
     await user.type(nameInput, 'New board')
     await waitFor(() => expect(companyInput.value).toBe('New board'))
 
