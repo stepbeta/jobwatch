@@ -2,9 +2,9 @@
 
 ## 1. Schema and backfill
 
-- [ ] 1.1 Back up the live database with `jobwatch backup jobwatch.db.<timestamp>.bkp` before the first open that applies migration 0020 and runs the history backfill, and verify the copy passes its integrity check
-- [ ] 1.2 Add `migrations/0020_application_timeline.sql` with `job_offers.state_changed_at`, the `state_changes` table and index, and the seeded `application_age_rules`; verify the migration test asserts the column, tables and default rules
-- [ ] 1.3 Add the one-time Go backfill that replays events with `NextApplicationState`, writes reconciliation rows for unexplained states and sets `state_changed_at`; verify tests cover an event chain, a mismatch, a saved offer, an empty database and a second run that adds nothing
+- [x] 1.1 Back up the live database with `jobwatch backup jobwatch.db.<timestamp>.bkp` before the first open that applies migration 0020 and runs the history backfill, and verify the copy passes its integrity check
+- [x] 1.2 Add `migrations/0020_application_timeline.sql` with `job_offers.state_changed_at`, the `state_changes` table and index, and the seeded `application_age_rules`; verify the migration test asserts the column, tables and default rules
+- [x] 1.3 Add the one-time Go backfill that replays events with `NextApplicationState`, writes reconciliation rows for unexplained states and sets `state_changed_at`; verify tests cover an event chain, a mismatch, a saved offer, an empty database and a second run that adds nothing
 
 ## 2. Write paths and history API
 

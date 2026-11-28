@@ -233,6 +233,7 @@ type JobOffer struct {
 	RawText          *string
 	TextHash         *string
 	SavedAt          *time.Time
+	StateChangedAt   *time.Time
 	IncompleteReason IncompleteReason
 	IncompleteRaw    *string
 	CreatedAt        time.Time

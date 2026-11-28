@@ -62,6 +62,12 @@ func OpenWithOptions(ctx context.Context, path string, opts Options) (*sql.DB, e
 		sqlDB.Close()
 		return nil, err
 	}
+	// Migration 0020 adds the history. Backfill existing state transitions
+	// exactly once, in one transaction, before any handler can read them.
+	if err := BackfillStateHistory(ctx, sqlDB, time.Now()); err != nil {
+		sqlDB.Close()
+		return nil, fmt.Errorf("state history backfill: %w", err)
+	}
 	return sqlDB, nil
 }
 

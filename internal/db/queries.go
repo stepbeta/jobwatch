@@ -233,7 +233,7 @@ func DeleteSource(ctx context.Context, sqlDB *sql.DB, id int64) error {
 func offerColumns(prefix string) string {
 	cols := []string{"id", "company_id", "title", "title_normalized", "location", "remote_policy", "url", "fingerprint",
 		"first_seen_at", "last_seen_at", "offer_state", "application_state", "raw_text", "text_hash",
-		"saved_at", "created_at", "updated_at",
+		"saved_at", "state_changed_at", "created_at", "updated_at",
 		"incomplete_reason", "incomplete_raw"}
 	for i, c := range cols {
 		cols[i] = prefix + c
@@ -244,12 +244,12 @@ func offerColumns(prefix string) string {
 func scanOffer(row interface{ Scan(...any) error }) (model.JobOffer, error) {
 	var o model.JobOffer
 	var companyID sql.NullInt64
-	var location, url, rawText, textHash, savedAt, created, updated sql.NullString
+	var location, url, rawText, textHash, savedAt, stateChangedAt, created, updated sql.NullString
 	var incompleteReason, incompleteRaw sql.NullString
 	var remote, firstSeen, lastSeen, offerState, appState string
 	if err := row.Scan(&o.ID, &companyID, &o.Title, &o.TitleNormalized, &location, &remote, &url, &o.Fingerprint,
 		&firstSeen, &lastSeen, &offerState, &appState, &rawText, &textHash,
-		&savedAt, &created, &updated,
+		&savedAt, &stateChangedAt, &created, &updated,
 		&incompleteReason, &incompleteRaw); err != nil {
 		return model.JobOffer{}, err
 	}
@@ -266,6 +266,10 @@ func scanOffer(row interface{ Scan(...any) error }) (model.JobOffer, error) {
 	if savedAt.Valid {
 		t := parseTime(savedAt.String)
 		o.SavedAt = &t
+	}
+	if stateChangedAt.Valid {
+		t := parseTime(stateChangedAt.String)
+		o.StateChangedAt = &t
 	}
 	if incompleteReason.Valid {
 		o.IncompleteReason = model.IncompleteReason(incompleteReason.String)
