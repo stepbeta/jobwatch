@@ -13,9 +13,9 @@
 
 ## 3. Backfill
 
-- [ ] 3.1 Back up the live database with `jobwatch backup jobwatch.db.<timestamp>.bkp` before applying migration 0021, and verify the copy passes its integrity check
-- [ ] 3.2 Add `migrations/0021_backfill_source_company.sql` using `json_set` guarded by `json_valid` and a single distinct company; verify migration tests cover one company, several companies, no offers, an existing declaration and a second run
-- [ ] 3.3 Document the backfill and the declaration in `docs/USAGE.md` and `docs/DATA-MODEL.md`; verify the documented rule matches the SQL
+- [x] 3.1 Back up the live database with `jobwatch backup jobwatch.db.<timestamp>.bkp` before applying migration 0021, and verify the copy passes its integrity check
+- [x] 3.2 Add `migrations/0021_backfill_source_company.sql` using `json_set` guarded by `json_valid` and a single distinct company; verify migration tests cover one company, several companies, no offers, an existing declaration and a second run
+- [x] 3.3 Document the backfill and the declaration in `docs/USAGE.md` and `docs/DATA-MODEL.md`; verify the documented rule matches the SQL
 
 ## 4. Close-out
 
