@@ -172,6 +172,12 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 		s.writeProfileError(w, q.ProfileID, err)
 		return
 	}
+	ageRules, err := s.applicationAgeRules(r)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
+	now := s.now()
 
 	// Fast path: no affinity filter or sort, so SQL filters, orders and
 	// paginates and the total is the SQL count.
@@ -187,7 +193,9 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 		}
 		out := make([]offerJSON, 0, len(res.Offers))
 		for _, o := range res.Offers {
-			out = append(out, offerToJSON(o, profile))
+			item := offerToJSON(o, profile)
+			item.Staleness = stalenessFor(ageRules, o.JobOffer, o.LastEventAt, now)
+			out = append(out, item)
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"offers": out,
@@ -245,7 +253,9 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]offerJSON, 0, end-start)
 	for _, o := range scored[start:end] {
-		out = append(out, offerToJSON(o.item, profile))
+		item := offerToJSON(o.item, profile)
+		item.Staleness = stalenessFor(ageRules, o.item.JobOffer, o.item.LastEventAt, now)
+		out = append(out, item)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"offers": out,
@@ -428,6 +438,10 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 	if len(events) > 0 {
 		offerOut.LastEventAt = timeString(events[len(events)-1].OccurredAt)
 	}
+	if err := s.fillStaleness(ctx, &offerOut, o); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"offer":           offerOut,
@@ -549,6 +563,10 @@ func (s *Server) patchOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	offerOut := offerModelToJSON(o, companyName, profile)
 	offerOut.RawText = o.RawText
+	if err := s.fillStaleness(ctx, &offerOut, o); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"offer": offerOut})
 }
 
@@ -605,7 +623,12 @@ func (s *Server) repairOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"offer": offerModelToJSON(o, companyName, profile)})
+	offerOut := offerModelToJSON(o, companyName, profile)
+	if err := s.fillStaleness(ctx, &offerOut, o); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"offer": offerOut})
 }
 
 func diffToJSON(from, to model.Snapshot) snapshotDiffJSON {
@@ -721,8 +744,13 @@ func (s *Server) mergeOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
+	offerOut := offerModelToJSON(res.Offer, companyName, profile)
+	if err := s.fillStaleness(ctx, &offerOut, res.Offer); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"offer":               offerModelToJSON(res.Offer, companyName, profile),
+		"offer":               offerOut,
 		"merged_offer_id":     res.MergedOfferID,
 		"moved_provenance":    res.MovedProvenance,
 		"moved_events":        res.MovedEvents,
@@ -801,8 +829,13 @@ func (s *Server) splitOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
+	offerOut := offerModelToJSON(res.Offer, companyName, profile)
+	if err := s.fillStaleness(ctx, &offerOut, res.Offer); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"offer":            offerModelToJSON(res.Offer, companyName, profile),
+		"offer":            offerOut,
 		"moved_provenance": res.MovedProvenance,
 	})
 }

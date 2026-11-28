@@ -60,6 +60,9 @@ the project overview is the [README](../README.md).
 | event `type` | `cv_sent` `message_received` `message_sent` `interview` `offer` `rejected` `ghosted` `other` |
 | attachment `kind` | `cv` `cover_letter` `other` |
 | snapshot `origin` | `scan` `manual` |
+| state-change `source` | `manual` `event` `scan` `merge` `migration` |
+| age-rule `clock` | `state` `activity` |
+| staleness `level` | `ok` `warn` `stale` |
 | interview `answer_format` | `markdown` |
 | note `entity_type` | `offer` `company` |
 
@@ -235,7 +238,8 @@ request without a reclassification pass.
     "last_seen_at": "2026-11-16T09:00:00Z",
     "updated_at": "2026-11-16T09:00:00Z",
     "last_event_at": "2026-11-15T17:30:00Z",
-    "saved_at": "2026-11-16T08:15:00Z"
+    "saved_at": "2026-11-16T08:15:00Z",
+    "staleness": { "level": "warn", "days": 21, "clock": "state" }
   } ],
   "total": 1, "limit": 50, "offset": 0
 }
@@ -248,6 +252,14 @@ profile on every read (0–100) and are never stored. `match_reasons` lists
 the profile terms that matched, with weight and bucket; neutral terms
 appear with weight 0. The legacy `title_confidence`,
 `location_confidence` and stored reason JSON are gone from the response.
+
+`staleness` is computed at read time from `application_age_rules`:
+`level` is `ok`, `warn` or `stale`, `days` is the whole 24-hour age that
+produced it, and `clock` is `state` or `activity` (`""` when no rule
+applies). The state clock measures from `state_changed_at`; the activity
+clock from the later of that and `last_event_at`. A disabled rule, a
+terminal state and an offer with no known entry time report `ok` with 0
+days. The detail and single-offer payloads use the same computation.
 
 An incomplete offer has `company_id: null` when the source reported no
 company, and adds `incomplete_reason` (`missing_company`,
@@ -780,6 +792,44 @@ from the stored row. The body accepts the same profile object returned by
   term with a non-zero weight, a non-neutral term with weight 0, or an
   unknown policy. The stored profile is unchanged.
 - `404 not_found` for an unknown id.
+
+## Settings
+
+### GET /api/settings/application-age
+
+```json
+{
+  "rules": [ {
+    "state": "applied", "clock": "state",
+    "warn_after_days": 14, "stale_after_days": 30,
+    "updated_at": "2026-11-28T12:00:00Z"
+  } ]
+}
+```
+
+Returns one rule per application state, in lifecycle order (`none`,
+`saved`, `applied`, `interview`, `offer`, `accepted`, `turned_down`,
+`negative`). Seeded defaults: applied 14/30 in state, interview 7/14 since
+last activity, offer 5/10 in state; none, saved and terminal states 0/0
+(disabled). Zero disables a level.
+
+### PUT /api/settings/application-age
+
+Upserts the supplied rules in one transaction; omitted states keep their
+stored rule. The body accepts the same objects as `GET` minus
+`updated_at`.
+
+```json
+{ "rules": [ { "state": "applied", "clock": "state",
+               "warn_after_days": 10, "stale_after_days": 30 } ] }
+```
+
+- `200 { "rules": [...] }` with all stored rules.
+- `400 validation_failed` for no rules, a duplicate state, an unknown
+  state or clock, a negative threshold, a non-integer threshold, or a
+  warning greater than a non-zero stale threshold. No rule changes.
+- A zero stale threshold with a positive warning is valid: the rule can
+  warn but never report stale.
 
 ## Events (offer timeline)
 

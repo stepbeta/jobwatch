@@ -3,6 +3,7 @@ import { api, errorMessage } from '../api'
 import type { BatchScanOutcome } from '../App'
 import { Link } from '../components/Link'
 import { OfferTable } from '../components/OfferTable'
+import { StalenessBadge } from '../components/StalenessBadge'
 import { StatePill } from '../components/StatePill'
 import { appLabel, fmtDateTime, relativeTime } from '../format'
 import { currentRouteQuery, replaceRouteQuery } from '../router'
@@ -49,6 +50,10 @@ export function Dashboard({
   const [applications, setApplications] = useState<Offer[]>([])
   const [saved, setSaved] = useState<Offer[]>([])
   const [savedTotal, setSavedTotal] = useState(0)
+  const [applicationCounts, setApplicationCounts] = useState<{
+    total: number
+    closed: number
+  } | null>(null)
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
 
@@ -97,6 +102,35 @@ export function Dashboard({
       cancelled = true
     }
   }, [refreshToken])
+
+  // Count-only requests: the total includes every application and the closed
+  // count is every negative one, independent of the visible (truncated) list
+  // and of the hide-closed toggle.
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      api.listOffers({ has_application: true, limit: 1 }),
+      api.listOffers({ has_application: true, application_state: 'negative', limit: 1 }),
+    ])
+      .then(([all, closed]) => {
+        if (!cancelled) {
+          setApplicationCounts({ total: all.total, closed: closed.total })
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errorMessage(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshToken])
+
+  const closedToggleLabel =
+    applicationCounts && applicationCounts.total > 0
+      ? hideClosed
+        ? `Hide closed applications (${applicationCounts.closed} hidden of ${applicationCounts.total})`
+        : `Hide closed applications (${applicationCounts.closed} of ${applicationCounts.total})`
+      : 'Hide closed applications'
 
   // refreshApplications fans out over the existing per-source scan endpoint
   // for every enabled source that owns at least one visible application.
@@ -160,11 +194,12 @@ export function Dashboard({
           <input
             type="checkbox"
             role="switch"
+            aria-label="Hide closed applications"
             checked={hideClosed}
             onChange={(e) => setHideClosed(e.target.checked)}
           />
           <span className="toggle-track" aria-hidden="true" />
-          <span>Hide closed applications</span>
+          <span>{closedToggleLabel}</span>
         </label>
         {error && <div className="error-box">{error}</div>}
         {applications.length === 0 ? (
@@ -196,6 +231,7 @@ export function Dashboard({
                     </td>
                     <td>
                       <StatePill kind={`app-${o.application_state}`}>{appLabel(o.application_state)}</StatePill>
+                      <StalenessBadge staleness={o.staleness} state={o.application_state} />
                     </td>
                     <td title={fmtDateTime(o.last_event_at ?? o.updated_at)}>
                       {relativeTime(o.last_event_at ?? o.updated_at)}

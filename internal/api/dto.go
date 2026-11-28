@@ -93,6 +93,17 @@ type matchReasonsJSON struct {
 	Location []matchReasonJSON `json:"location"`
 }
 
+// stalenessJSON is the computed age of the current application stage.
+type stalenessJSON struct {
+	Level string `json:"level"`
+	Days  int    `json:"days"`
+	Clock string `json:"clock"`
+}
+
+func stalenessToJSON(s model.Staleness) stalenessJSON {
+	return stalenessJSON{Level: string(s.Level), Days: s.Days, Clock: string(s.Clock)}
+}
+
 type offerJSON struct {
 	ID                   int64            `json:"id"`
 	CompanyID            *int64           `json:"company_id"`
@@ -112,6 +123,7 @@ type offerJSON struct {
 	UpdatedAt            string           `json:"updated_at"`
 	LastEventAt          *string          `json:"last_event_at"`
 	SavedAt              *string          `json:"saved_at"`
+	Staleness            stalenessJSON    `json:"staleness"`
 	RawText              *string          `json:"raw_text,omitempty"`
 	IncompleteReason     string           `json:"incomplete_reason,omitempty"`
 	IncompleteRaw        json.RawMessage  `json:"incomplete_raw,omitempty"`

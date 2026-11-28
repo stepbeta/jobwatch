@@ -515,6 +515,29 @@ td.scores {
   color: var(--red);
 }
 
+/* staleness badges sit beside the state pills but are not pills */
+.staleness-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+  border: 1px dashed currentColor;
+}
+
+.staleness-warn {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.staleness-stale {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
 .score {
   display: inline-block;
   font-family: var(--mono);
@@ -2201,6 +2224,10 @@ details.panel > summary {
 .profile-terms td input,
 .profile-terms td select {
   width: 100%;
+}
+
+.tracking-rules td input {
+  width: 90px;
 }
 
 .settings-tabs {

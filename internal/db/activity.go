@@ -114,6 +114,21 @@ func GetEvent(ctx context.Context, q Querier, id int64) (model.Event, error) {
 	return e, nil
 }
 
+// LatestEventAt returns the latest occurred_at of an offer's events, or
+// nil when it has none. It is the activity-clock anchor.
+func LatestEventAt(ctx context.Context, q Querier, offerID int64) (*time.Time, error) {
+	var latest sql.NullString
+	if err := q.QueryRowContext(ctx,
+		`SELECT MAX(occurred_at) FROM events WHERE offer_id = ?`, offerID).Scan(&latest); err != nil {
+		return nil, fmt.Errorf("latest event of offer %d: %w", offerID, err)
+	}
+	if !latest.Valid {
+		return nil, nil
+	}
+	t := parseTime(latest.String)
+	return &t, nil
+}
+
 // ListEvents returns the timeline of an offer in chronological order.
 func ListEvents(ctx context.Context, q Querier, offerID int64) ([]model.Event, error) {
 	rows, err := q.QueryContext(ctx,

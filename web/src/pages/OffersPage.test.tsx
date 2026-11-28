@@ -134,6 +134,7 @@ function makeOffer(overrides: Partial<Offer> = {}): Offer {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    staleness: { level: 'ok', days: 0, clock: '' },
     ...overrides,
   }
 }
@@ -340,5 +341,39 @@ describe('OffersPage table controls', () => {
     await waitFor(() => expect(lastOfferQuery()).toMatchObject({ limit: 20, offset: 0 }))
     await waitFor(() => expect(window.location.hash).toContain('per_page=20'))
     expect(window.localStorage.getItem('offers.perPage')).toBe('20')
+  })
+})
+
+describe('OffersPage staleness badges', () => {
+  it('shows a badge for warn and stale rows, and nothing for ok', async () => {
+    vi.mocked(api.listOffers).mockResolvedValue({
+      offers: [
+        makeOffer({
+          id: 1,
+          title: 'Warning role',
+          staleness: { level: 'warn', days: 14, clock: 'state' },
+        }),
+        makeOffer({
+          id: 2,
+          title: 'Stale role',
+          staleness: { level: 'stale', days: 9, clock: 'activity' },
+        }),
+        makeOffer({
+          id: 3,
+          title: 'Healthy role',
+          staleness: { level: 'ok', days: 0, clock: '' },
+        }),
+      ],
+      total: 3,
+      limit: 50,
+      offset: 0,
+    })
+    renderPage()
+
+    expect(await screen.findByLabelText('Warn: Applied for 14 days')).toBeTruthy()
+    expect(screen.getByLabelText('Stale: No activity for 9 days')).toBeTruthy()
+    const healthy = screen.getByText('Healthy role').closest('tr') as HTMLElement
+    expect(within(healthy).queryByText('Warn')).toBeNull()
+    expect(within(healthy).queryByText('Stale')).toBeNull()
   })
 })

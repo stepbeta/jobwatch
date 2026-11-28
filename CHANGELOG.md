@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+### Application timeline (OpenSpec change `application-timeline`)
+
+#### Added
+- Every real application-state transition is now kept in an append-only
+  `state_changes` history with its previous/new state, effective and
+  recorded time, source (`manual`, `event`, `scan`, `merge`, `migration`)
+  and the causing event when there is one. A write that sets the same
+  state records nothing, and editing or deleting an event never rewrites
+  history. The offer row gains `state_changed_at`, the effective entry
+  time of its current stage, written in the same transaction.
+- The offer page has a second **State history** timeline showing each
+  from → to transition, its source, effective date, the time spent in the
+  previous stage and the current stage's age. The detail payload and
+  `GET /api/offers/{id}/state-changes` expose the same ordered history
+  with `duration_seconds` since the previous entry.
+- Per-state age rules in `application_age_rules`, editable in a new
+  Settings → Tracking tab and through `GET/PUT /api/settings/application-age`.
+  Defaults: applied 14/30 days in state, interview 7/14 days since last
+  activity, offer 5/10 days in state; saved, none and terminal states are
+  off. Zero disables a level and warning may not exceed a non-zero stale
+  threshold.
+- Offer JSON now carries `staleness` (`level`, `days`, `clock`). Amber
+  Warn and red Stale badges with clock-aware tooltips appear beside the
+  application state in the offers table, the dashboard Applications table
+  and the offer header; healthy offers show nothing.
+- The dashboard's hide-closed toggle reports the closed count over every
+  application, for example "Hide closed applications (8 of 20)" or
+  "(8 hidden of 20)" while hiding, using count-only requests so a
+  truncated visible list does not change the number.
+
+#### Changed
+- Migration 0020 adds the history and age-rule tables and the offer
+  column, and seeds the eight rules. On the first open after the
+  migration a one-time Go backfill replays `cv_sent`, `rejected` and
+  `ghosted` into history; when the events cannot explain the stored
+  state it appends one honest `migration` row at the offer's last update
+  time. The backfill is one transaction, runs only when the history is
+  empty and never invents a transition time.
+- An explicit offer merge moves the absorbed offer's state history to the
+  kept offer and adopts its entry time when it adopts its state, without
+  adding a synthetic merge row. A split starts the new offer with no
+  history.
+- `docs/DATA-MODEL.md`, `docs/API.md`, `docs/ARCHITECTURE.md`,
+  `docs/USAGE.md`, `README.md` and the `application-lifecycle` pointer in
+  `docs/SPEC.md` describe the history, rules, badges and counts.
+
 ### Offer contacts (OpenSpec change `offer-contacts`)
 
 #### Added

@@ -22,6 +22,11 @@ the WTTJ note in `docs/SPEC.md` is a pointer.
 The OpenSpec change `offer-contacts` is implemented and archived; its
 `offer-contacts` capability lives under `openspec/specs/`, and no
 `docs/SPEC.md` section described the behavior, so none became a pointer.
+The OpenSpec change `application-timeline` is implemented through task
+group 6 and awaits review before archiving: application-state transitions
+have an append-only history and a stage-entry time, existing history is
+backfilled once, and configurable age rules drive staleness badges and
+the dashboard's closed count.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1215,6 +1220,42 @@ Done criteria (all met):
 | PATCH distinguishes omitted from null | an omitted field keeps its value while `null` or an empty string clears an optional role/link |
 | Links are validated but role is plain text | only the `link` field becomes a clickable anchor; a URL pasted into the role can never become a link |
 
+## Application timeline — DONE
+
+OpenSpec change `application-timeline`, implemented in task groups 1-6.
+The change is not archived yet; review is pending.
+
+Done criteria (all met):
+- [x] Migration 0020 adds `job_offers.state_changed_at`, the
+  `state_changes` table and index, and `application_age_rules` seeded
+  with applied 14/30 in state, interview 7/14 since activity, offer 5/10
+  in state and the other states off. The live database was backed up
+  with `jobwatch backup` and the copy passed its integrity check.
+- [x] One `recordStateChange` path writes history and
+  `state_changed_at` for manual PATCHes, event transitions and scan
+  ghosting; a merge moves history and adopts the absorbed entry time;
+  no-op writes record nothing and a rolled-back transaction leaves no
+  row. Ghost rows use the last-seen time, event rows the event time.
+- [x] The first open after 0020 backfills history from events once, in
+  one transaction: event chain, manual-state reconciliation, saved offer,
+  empty database and a second run are covered by tests. Reconciliation
+  uses the offer's last update time, never the backfill run time.
+- [x] The offer detail and `GET /api/offers/{id}/state-changes` expose
+  the ordered history with durations; the offer page renders a second
+  compact timeline with from → to, source, effective and recorded dates,
+  previous-stage duration and current-stage age.
+- [x] `GET/PUT /api/settings/application-age` validates and stores the
+  rules; Settings → Tracking edits them with its own Save and
+  client-side validation; defaults match the migration seed.
+- [x] Offer JSON carries `staleness`, and warn/stale badges with
+  clock-aware tooltips appear in the offers table, dashboard
+  Applications table and offer header; ok renders nothing.
+- [x] The dashboard toggle shows the closed count over the full total
+  ("N of M", "N hidden of M"), including when the visible list is
+  truncated or there are zero applications.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
+  pass; `openspec validate application-timeline` passes.
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1235,6 +1276,9 @@ Done criteria (all met):
 | `notes_fts` not exposed | §4 | Open. The index is maintained but `GET /api/offers?q=` searches offers only |
 | No FTS search over companies in the UI | §9 | Open. `GET /api/companies?q=` matches the name; no full-text company search |
 | Contacts are per offer and have no history | §4, §9 | By design after OpenSpec change `offer-contacts`: no company-level directory, no sharing one person across offers and no audit trail; a merge can leave two rows for the same person and the user deletes one by hand. A stored link is rendered but never fetched |
+| Pre-0020 state history is approximate | §9 | By design after OpenSpec change `application-timeline`: history is derived from existing events, and a stored state the events cannot explain gets one labelled `migration` row at the offer's last update time. A manual change made before the migration has no true transition time, so it is never fabricated |
+| Staleness is a read-time, 24-hour-day calculation | §9 | By design. Rules are evaluated against the server's current UTC time with whole 24-hour days; changing a threshold applies on the next read without rewriting history. Terminal states never report stale even if a rule is enabled |
+| A merge adoption adds no synthetic history row | §9 | By design after OpenSpec change `application-timeline`: the absorbed offer's history is moved to the kept offer and its `state_changed_at` is adopted, so the moved last row explains the state. Only an adopted state with no known entry time leaves the kept offer's stage age unknown |
 | Pre-7c snapshot origins are all `scan` | §9 | By design after 7c. The old schema had no reliable manual marker; only snapshots written from 7c onward carry an exact origin |
 | ~~Manual description edits do not refresh classifier scores~~ — closed by OpenSpec change `classification-profiles`: affinity is computed at read time from the current search profile, and the remote policy is re-derived on every location/description edit | §6 | the stored score columns are deprecated and unused; a profile edit applies on the next read |
 | ~~Offer merge does not carry the absorbed offer's bookmark~~ — closed by OpenSpec change `simplify-application-lifecycle`: `saved` is a state, so merge promotes a `saved` target to a real application carried by the absorbed offer and carries the source `saved_at` when the target is `none`; `saved_at` follows the resulting state | §9 | the bookmark is no longer independent |

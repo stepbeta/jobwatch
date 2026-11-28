@@ -55,6 +55,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/sources/{id}", s.deleteSource)
 	mux.HandleFunc("POST /api/sources/{id}/scan", s.scanSource)
 
+	mux.HandleFunc("GET /api/settings/application-age", s.getApplicationAgeRules)
+	mux.HandleFunc("PUT /api/settings/application-age", s.putApplicationAgeRules)
+
 	mux.HandleFunc("GET /api/search-profiles", s.listSearchProfiles)
 	mux.HandleFunc("GET /api/search-profiles/{id}", s.getSearchProfile)
 	mux.HandleFunc("PUT /api/search-profiles/{id}", s.replaceSearchProfile)

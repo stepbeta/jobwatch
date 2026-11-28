@@ -19,20 +19,20 @@
 
 ## 4. Age rules, settings and badges
 
-- [ ] 4.1 Add rules queries and `GET/PUT /api/settings/application-age`; verify tests cover the seeded defaults, a valid update, a negative threshold, warn greater than stale, an unknown state and a disabled rule
-- [ ] 4.2 Compute `staleness` on offer JSON from the configured clock, using the later of state entry and last event for the activity clock; verify tests cover applied 14/30, offer 5/10, recent activity resetting interview, a terminal state and a disabled rule
-- [ ] 4.3 Add the Tracking tab to Settings with per-state clock and thresholds and client-side validation; verify component tests cover load, edit, save, invalid input and a reload that restores the tab
-- [ ] 4.4 Add the staleness badge to the offers table, dashboard Applications table and offer header with a clock-aware tooltip; verify component tests cover warn, stale and ok, and that ok renders nothing
-- [ ] 4.5 Document the rules, defaults and badge meaning in `docs/USAGE.md` and `docs/API.md`; verify the documented defaults match the seeded rows
+- [x] 4.1 Add rules queries and `GET/PUT /api/settings/application-age`; verify tests cover the seeded defaults, a valid update, a negative threshold, warn greater than stale, an unknown state and a disabled rule
+- [x] 4.2 Compute `staleness` on offer JSON from the configured clock, using the later of state entry and last event for the activity clock; verify tests cover applied 14/30, offer 5/10, recent activity resetting interview, a terminal state and a disabled rule
+- [x] 4.3 Add the Tracking tab to Settings with per-state clock and thresholds and client-side validation; verify component tests cover load, edit, save, invalid input and a reload that restores the tab
+- [x] 4.4 Add the staleness badge to the offers table, dashboard Applications table and offer header with a clock-aware tooltip; verify component tests cover warn, stale and ok, and that ok renders nothing
+- [x] 4.5 Document the rules, defaults and badge meaning in `docs/USAGE.md` and `docs/API.md`; verify the documented defaults match the seeded rows
 
 ## 5. Dashboard closed count
 
-- [ ] 5.1 Fetch the application total and negative total with count-only requests and render "N of M" on the hide-closed toggle, using "hidden" while the toggle is on; verify tests cover off, on, zero applications and a truncated visible list
+- [x] 5.1 Fetch the application total and negative total with count-only requests and render "N of M" on the hide-closed toggle, using "hidden" while the toggle is on; verify tests cover off, on, zero applications and a truncated visible list
 
 ## 6. Close-out
 
-- [ ] 6.1 Run `go build ./...`, `go vet ./...`, `go test ./...` and `make test`; verify all pass
-- [ ] 6.2 Write the `CHANGELOG.md` Unreleased entry and update the `docs/MILESTONES.md` known-gaps table; verify `openspec validate application-timeline` passes
+- [x] 6.1 Run `go build ./...`, `go vet ./...`, `go test ./...` and `make test`; verify all pass
+- [x] 6.2 Write the `CHANGELOG.md` Unreleased entry and update the `docs/MILESTONES.md` known-gaps table; verify `openspec validate application-timeline` passes
 
 ## Workflow follow-up
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { SearchProfile } from '../types'
+import type { ApplicationAgeRule, SearchProfile } from '../types'
 
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
@@ -10,6 +10,8 @@ vi.mock('../api', async (importOriginal) => {
     api: {
       listSearchProfiles: vi.fn(),
       replaceSearchProfile: vi.fn(),
+      getApplicationAgeRules: vi.fn(),
+      updateApplicationAgeRules: vi.fn(),
     },
   }
 })
@@ -66,6 +68,31 @@ function makeProfile(overrides: Partial<SearchProfile> = {}): SearchProfile {
   }
 }
 
+function makeRules(): ApplicationAgeRule[] {
+  return [
+    { state: 'none', clock: 'state', warn_after_days: 0, stale_after_days: 0, updated_at: null },
+    { state: 'saved', clock: 'state', warn_after_days: 0, stale_after_days: 0, updated_at: null },
+    { state: 'applied', clock: 'state', warn_after_days: 14, stale_after_days: 30, updated_at: null },
+    {
+      state: 'interview',
+      clock: 'activity',
+      warn_after_days: 7,
+      stale_after_days: 14,
+      updated_at: null,
+    },
+    { state: 'offer', clock: 'state', warn_after_days: 5, stale_after_days: 10, updated_at: null },
+    { state: 'accepted', clock: 'state', warn_after_days: 0, stale_after_days: 0, updated_at: null },
+    {
+      state: 'turned_down',
+      clock: 'state',
+      warn_after_days: 0,
+      stale_after_days: 0,
+      updated_at: null,
+    },
+    { state: 'negative', clock: 'state', warn_after_days: 0, stale_after_days: 0, updated_at: null },
+  ]
+}
+
 function renderPage() {
   const onNotice = vi.fn()
   const view = render(<SettingsPage onNotice={onNotice} />)
@@ -83,6 +110,10 @@ beforeEach(() => {
       terms: input.terms.map((t, i) => ({ ...t, id: i + 1, profile_id: 1, sort_order: i })),
       remote: input.remote,
     }),
+  }))
+  vi.mocked(api.getApplicationAgeRules).mockResolvedValue({ rules: makeRules() })
+  vi.mocked(api.updateApplicationAgeRules).mockImplementation(async (rules) => ({
+    rules: rules.map((r) => ({ ...r, updated_at: '2026-11-28T12:00:00Z' })),
   }))
 })
 
@@ -312,6 +343,76 @@ describe('SettingsPage', () => {
       'true',
     )
     expect(screen.getByRole('tab', { name: /Location terms/ }).querySelector('[aria-label="has errors"]')).toBeTruthy()
+  })
+
+  it('loads the Tracking tab with the seeded thresholds', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/settings?tab=tracking'
+    renderPage()
+
+    expect(await screen.findByLabelText('Applied warning days')).toHaveProperty('value', '14')
+    expect(screen.getByLabelText('Applied stale days')).toHaveProperty('value', '30')
+    expect(screen.getByLabelText('Offer warning days')).toHaveProperty('value', '5')
+    expect(screen.getByLabelText('Interview clock')).toHaveProperty('value', 'activity')
+    expect(screen.getByLabelText('Saved warning days')).toHaveProperty('value', '0')
+    expect(screen.getByRole('tab', { name: 'Tracking' }).getAttribute('aria-selected')).toBe('true')
+
+    await user.click(screen.getByRole('tab', { name: 'Profile' }))
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeTruthy()
+  })
+
+  it('edits and saves tracking rules without saving the profile', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/settings?tab=tracking'
+    const { onNotice } = renderPage()
+    await screen.findByLabelText('Applied warning days')
+
+    const warning = screen.getByLabelText('Applied warning days')
+    await user.clear(warning)
+    await user.type(warning, '10')
+    await user.click(screen.getByRole('button', { name: 'Save tracking rules' }))
+
+    await waitFor(() =>
+      expect(api.updateApplicationAgeRules).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            state: 'applied',
+            clock: 'state',
+            warn_after_days: 10,
+            stale_after_days: 30,
+          }),
+        ]),
+      ),
+    )
+    expect(api.replaceSearchProfile).not.toHaveBeenCalled()
+    expect(onNotice).toHaveBeenCalledWith('success', 'Tracking rules saved.')
+  })
+
+  it('rejects invalid tracking thresholds before calling the API', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/settings?tab=tracking'
+    renderPage()
+    const warning = await screen.findByLabelText('Applied warning days')
+
+    await user.clear(warning)
+    await user.type(warning, '40')
+    await user.click(screen.getByRole('button', { name: 'Save tracking rules' }))
+
+    expect(await screen.findByText(/cannot exceed its stale threshold/)).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Tracking/ }).getAttribute('aria-selected')).toBe('true')
+    expect(api.updateApplicationAgeRules).not.toHaveBeenCalled()
+  })
+
+  it('restores the Tracking tab after a reload', async () => {
+    window.location.hash = '#/settings?tab=tracking'
+    const first = renderPage()
+    expect(await screen.findByLabelText('Applied warning days')).toBeTruthy()
+    first.view.unmount()
+
+    window.location.hash = '#/settings?tab=tracking'
+    renderPage()
+    await screen.findByLabelText('Applied warning days')
+    expect(screen.getByRole('tab', { name: 'Tracking' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('switches to the tab named by a server validation error', async () => {

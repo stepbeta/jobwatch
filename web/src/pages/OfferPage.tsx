@@ -4,6 +4,7 @@ import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
 import { EditViewEditor } from '../components/EditViewEditor'
 import { Link } from '../components/Link'
 import { RemoteBadge, ScoreBadge } from '../components/ScoreBadge'
+import { StalenessBadge } from '../components/StalenessBadge'
 import { StatePill } from '../components/StatePill'
 import { ActionIcon, EventIcon } from '../components/icons'
 import { useOfferFavicon } from '../favicon'
@@ -759,6 +760,10 @@ export function OfferPage({
             <RemoteBadge
               policy={detail.offer.remote_policy}
               accepted={detail.offer.remote_policy_accepted}
+            />
+            <StalenessBadge
+              staleness={detail.offer.staleness}
+              state={detail.offer.application_state}
             />
           </div>
           <form className="state-controls" onSubmit={(e) => void saveStates(e)}>

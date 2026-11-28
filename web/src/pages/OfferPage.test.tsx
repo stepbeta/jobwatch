@@ -103,6 +103,7 @@ function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
       match_reasons: { title: [], location: [] },
       last_event_at: null,
       saved_at: null,
+      staleness: { level: 'ok', days: 0, clock: '' },
     },
     company: {
       id: 2,
@@ -885,5 +886,24 @@ describe('OfferPage state history', () => {
       'section',
     ) as HTMLElement
     expect(within(section).getByText('No application-state changes recorded yet.')).toBeTruthy()
+  })
+
+  it('shows the offer header staleness badge and hides it when ok', async () => {
+    const base = makeDetail()
+    vi.mocked(api.getOffer).mockResolvedValue({
+      ...base,
+      offer: {
+        ...base.offer,
+        staleness: { level: 'warn', days: 21, clock: 'state' },
+      },
+    })
+    const first = renderPage()
+    expect(await screen.findByLabelText('Warn: Applied for 21 days')).toBeTruthy()
+    first.unmount()
+
+    vi.mocked(api.getOffer).mockResolvedValue(base)
+    renderPage()
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(screen.queryByLabelText(/Warn:/)).toBeNull()
   })
 })

@@ -22,6 +22,8 @@ export type ApplicationState =
   | 'turned_down'
   | 'negative'
 export type RemotePolicy = 'remote' | 'hybrid' | 'onsite' | 'unknown'
+export type AgeClock = 'state' | 'activity'
+export type StalenessLevel = 'ok' | 'warn' | 'stale'
 export type EventType =
   | 'cv_sent'
   | 'message_received'
@@ -63,6 +65,12 @@ export interface CompanyCandidate {
   reason: string
 }
 
+export interface Staleness {
+  level: StalenessLevel
+  days: number
+  clock: AgeClock | ''
+}
+
 export interface Offer {
   id: number
   company_id: number | null
@@ -82,6 +90,7 @@ export interface Offer {
   updated_at: string
   last_event_at: string | null
   saved_at: string | null
+  staleness: Staleness
   raw_text?: string | null
   incomplete_reason?: string
   incomplete_raw?: IncompleteRaw | null
@@ -201,6 +210,21 @@ export interface SearchProfile {
   remote: SearchProfileRemote[]
   created_at: string | null
   updated_at: string | null
+}
+
+export interface ApplicationAgeRule {
+  state: ApplicationState
+  clock: AgeClock
+  warn_after_days: number
+  stale_after_days: number
+  updated_at: string | null
+}
+
+export interface ApplicationAgeRuleInput {
+  state: ApplicationState
+  clock: AgeClock
+  warn_after_days: number
+  stale_after_days: number
 }
 
 export interface SearchProfileInput {

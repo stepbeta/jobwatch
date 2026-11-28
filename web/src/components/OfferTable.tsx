@@ -2,6 +2,7 @@ import { appLabel, fmtDateTime, relativeTime } from '../format'
 import type { Offer } from '../types'
 import { Link } from './Link'
 import { RemoteBadge, ScoreBadge } from './ScoreBadge'
+import { StalenessBadge } from './StalenessBadge'
 import { StatePill } from './StatePill'
 import { SortHeader, type SortOrder, type TableColumn } from './TableControls'
 
@@ -150,6 +151,7 @@ export function OfferTable({
               {visible.includes('application') && (
                 <td>
                   <StatePill kind={`app-${o.application_state}`}>{appLabel(o.application_state)}</StatePill>
+                  <StalenessBadge staleness={o.staleness} state={o.application_state} />
                 </td>
               )}
               {visible.includes('title_affinity') && (
