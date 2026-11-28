@@ -23,6 +23,16 @@
   index and `ON DELETE CASCADE`. It is additive: existing offers simply
   start with an empty contact list.
 
+### Offer contacts (OpenSpec change, archive)
+
+#### Changed
+- The change is archived. Its `offer-contacts` capability was synced to
+  `openspec/specs/offer-contacts/spec.md`. No `docs/SPEC.md` section
+  described the per-offer contact list, so none became a pointer, and
+  the endpoint, table and component references stay in `docs/API.md`,
+  `docs/DATA-MODEL.md` and `docs/ARCHITECTURE.md`. `docs/MILESTONES.md`
+  records the archive as done.
+
 ### Local access resilience (OpenSpec change `local-access-resilience`)
 
 #### Added

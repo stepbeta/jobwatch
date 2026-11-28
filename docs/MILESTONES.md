@@ -19,6 +19,9 @@ through task group 8 and archived; its four capabilities now live under
 The OpenSpec change `harden-wttj-discovery-and-query` is implemented and
 archived; its `wttj-source` capability lives under `openspec/specs/` and
 the WTTJ note in `docs/SPEC.md` is a pointer.
+The OpenSpec change `offer-contacts` is implemented and archived; its
+`offer-contacts` capability lives under `openspec/specs/`, and no
+`docs/SPEC.md` section described the behavior, so none became a pointer.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1175,9 +1178,12 @@ Done criteria (all met):
 
 ## Offer contacts — DONE
 
-OpenSpec change `offer-contacts`, implemented through task group 4. It
-adds the per-offer people list without touching scanning, offer identity
-or the application state machine.
+OpenSpec change `offer-contacts`, implemented through task group 4 and
+archived as `openspec/changes/archive/2026-11-28-offer-contacts`; its
+`offer-contacts` capability is synced to
+`openspec/specs/offer-contacts/spec.md`. It adds the per-offer people
+list without touching scanning, offer identity or the application state
+machine.
 
 Done criteria (all met):
 - [x] Migration 0019 creates `offer_contacts` with a required name,
