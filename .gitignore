@@ -41,3 +41,7 @@ web/dist/
 *.db-wal
 *.db-shm
 *.bkp
+
+# other temp files
+REVIEW.md
+plan.md
