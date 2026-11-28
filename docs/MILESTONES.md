@@ -1293,6 +1293,44 @@ Done criteria (all met):
   `docs/DATA-MODEL.md`, `CHANGELOG.md` and the known-gaps table are
   current.
 
+## Offer duplicates — DONE (change pending archive)
+
+OpenSpec change `offer-duplicates`, implemented in task groups 1-5. It has no
+migration and is not archived yet.
+
+Done criteria (all met):
+- [x] A scan miss adopts an exact URL linked by a source-less manual import,
+      keeps the offer's company and application state, and records the scanning
+      source/UID on the same provenance row. A different URL still creates an
+      offer.
+- [x] An explicit merge deletes the absorbed duplicate provenance row before
+      rewriting the kept row, so both the 3361→3365 and 3365→3361 directions
+      succeed and keep one row with the earliest first-seen and latest
+      last-seen.
+- [x] A failed merge leaves both offers and every event, note, snapshot,
+      attachment, provenance and state-history row unchanged; successful merges
+      still move every child row.
+- [x] Offer detail exposes `possible_duplicates` for the same company and
+      normalized title, with source names; the read changes nothing and the
+      merge endpoint still requires explicit confirmation.
+- [x] The offer page shows the advisory notice, marks merge candidates with
+      their sources and preselects the first suggestion; component tests cover
+      the pair, preselect, no candidates and confirmed merge.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `make test` and
+      `openspec validate offer-duplicates` pass. The live database was backed
+      up before inspection; automated tests use temporary databases.
+- [x] `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DATA-MODEL.md`,
+      `docs/USAGE.md`, `CHANGELOG.md` and this known-gaps table are current.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| Only a source-less URL is adopted on a scan miss | matching every URL would auto-merge two real sources, which stays an explicit user action |
+| Duplicate suggestions use the exact normalized title | a near-miss title is a different role; location differences are common for the same posting |
+| No URL canonicalization | tracking parameters and trailing slashes still create a second offer; the same-company/title suggestion is the fallback and canonicalization would affect provenance identity |
+| No global duplicates dashboard or background dedupe | duplicates are rare and the detail-page suggestion keeps the decision beside the evidence |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1302,6 +1340,7 @@ Done criteria (all met):
 | ~~Title change of a posting creates a new offer~~ — closed by OpenSpec change `offer-identity-from-source-uid`: identity is provenance `(source, uid)` then `(source, url)`, so a title edit updates the existing offer | §5 | the fingerprint is no longer read for matching |
 | ~~RSS/Atom item heuristics~~ — closed by OpenSpec change `offer-identity-from-source-uid`: the declarative `employer` rule splits `Company: Role` or reads a separate field/selector, and it is configured for We Work Remotely | §7 | remaining feed-specific mappings are still configurable per source |
 | Offers with no current sighting keep their adapter-era company | §5 | Open data artifact. `jobwatch reattribute` matches by `(source, uid)`; an offer the source no longer lists has no current sighting, so it stays as history until explicitly merged or deleted |
+| URL matching is exact; near-duplicates still need a manual merge | §5 | By design after OpenSpec change `offer-duplicates`: a trailing slash or tracking parameter creates a second offer. Same-company/same-normalized-title suggestions surface likely pairs, but there is no URL canonicalization, global duplicates dashboard or automatic merge |
 | Workday/SuccessFactors adapters missing | §7 | By design for v1. Disabled seeded rows carry an explanation |
 | HTML descriptions beyond the listing are opt-in | §7 | Partial. The listing is one request per scan; `detail_description_selector` fetches an offer page once for items without stored text or still holding the listing summary (Murena, Wazuh), then reuses it. Later description edits are not detected, and a selector miss silently falls back to the listing text |
 | WTTJ adapter has undocumented dependencies | §7 | Open. Credentials are found by walking the bootstrap page tree for a `properties` object with the `algolia_*` keys; layout-only `jobs-search` blocks and nested `contents[]` are handled, but a CMS rename breaks discovery (permanent scan error). The query is scoped by copying the page's `filters` as `facetFilters`; on a count mismatch every `organization.slug` is canonicalized from the organization record and page 0 is retried once, while a mismatch without a rename returns the received hits. The secured key embeds `website.reference` and is referrer-restricted, and two index shapes are known. See `docs/SOURCE-DECISIONS.md` |

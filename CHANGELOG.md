@@ -37,6 +37,39 @@
   new items that report none, while an aggregator with no declaration
   still stores its company-less items incomplete.
 
+### Offer duplicates (OpenSpec change `offer-duplicates`)
+
+#### Added
+- A scan that misses its normal provenance identity now adopts an exact URL
+  already linked by a source-less manual import. The offer keeps its company
+  and application state, and the same provenance row records the scanning
+  source and UID instead of a second offer being created.
+- Offer detail returns `possible_duplicates`: other complete offers in the same
+  company with the same normalized title, newest seen first, each with its
+  distinct source names (`Manual import` for a source-less row). The list is
+  advisory and read-only.
+- The offer page shows a possible-duplicate notice and marks those candidates
+  with their sources in the existing merge picker, preselecting the first
+  suggestion. The merge still requires the existing confirmation.
+
+#### Fixed
+- An explicit offer merge no longer fails with `UNIQUE constraint failed:
+  job_offer_provenance.source_id, job_offer_provenance.external_uid` when both
+  offers have the same URL. The absorbed duplicate provenance row is deleted
+  before the kept row is rewritten, in either merge direction; first/last-seen
+  are still combined and the kept row's source/UID wins when both exist.
+
+#### Tests
+- Scan adoption covers manual-then-scan, scan-then-manual, a repaired
+  source-less offer and a different URL that still creates an offer. Merge
+  tests cover both live duplicate directions (3361→3365 and 3365→3361) and a
+  failed transaction leaving both offers and every child row unchanged. API and
+  component tests cover the suggestion pair, different title, different company,
+  no candidates, preselect and confirmed merge.
+- The live database was backed up with `jobwatch backup
+  jobwatch.db.20261128T215201Z.bkp` before the duplicate pair was inspected;
+  automated tests use temporary databases. No migration and no new dependency.
+
 ### Application timeline (OpenSpec change `application-timeline`)
 
 #### Added
