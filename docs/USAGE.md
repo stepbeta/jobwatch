@@ -22,6 +22,27 @@ one (Greenhouse, Workable, WTTJ, or an RSS/HTML `company_field` /
 name on the enabled single-employer sources; We Work Remotely lists many
 employers and is configured by the RSS/HTML employer extraction instead.
 
+In the source form, a single-employer type suggests the source name in
+the **Company** field. The suggestion follows the name only while the
+field is untouched; once you edit it, a type or name change never
+overwrites the typed value. RSS and HTML sources show **Company
+(optional)** with "leave empty for an aggregator", and the field stays
+empty for them. Saving a non-manual source without a company is allowed,
+but the form warns that offers without company evidence will be stored
+incomplete. The source list shows the declared company, then the single
+company its offers resolve to, and "unattributed" when there is neither;
+it never presents the source name as a company.
+
+Migration 0021 repairs existing sources at upgrade time. A source without
+a company declaration gains `config.company` only when all its usable
+offers already resolve to exactly one company; the value is that
+company's display name. Sources with no offers or with offers from
+several companies are left unchanged and keep relying on the form
+warning. The backfill is idempotent and preserves every other config key.
+Take `jobwatch backup jobwatch.db.<timestamp>.bkp` before applying the
+migration; `serve` and every other command also write a validated
+pre-migration backup automatically.
+
 ### Supported source types
 
 | Type | What it reads |

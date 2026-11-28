@@ -28,6 +28,11 @@ under `openspec/specs/`. Application-state transitions have an
 append-only history and a stage-entry time, existing history is
 backfilled once, and configurable age rules drive staleness badges and
 the dashboard's closed count.
+The OpenSpec change `source-company-attribution` is implemented through
+task group 4: source registration declares the company explicitly, source
+payloads expose the resolved company, and migration 0021 backfills
+existing single-employer sources. It is not archived yet; archiving is
+the remaining workflow step.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1258,6 +1263,36 @@ Done criteria (all met):
 - [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
   pass; `openspec validate application-timeline` passes.
 
+## Source company attribution — DONE
+
+OpenSpec change `source-company-attribution`, implemented through task
+group 4. The change is not archived yet; its `source-normalization`
+delta is still under `openspec/changes/source-company-attribution/`.
+
+Done criteria (all met):
+- [x] Single-employer source types suggest the source name in the
+  company field while it is pristine, never overwrite a typed value, and
+  RSS/HTML stay optional and empty for an aggregator.
+- [x] A non-manual source saved without a company shows a non-blocking
+  warning that company-less offers will be stored incomplete.
+- [x] Source payloads carry `resolved_company`, filled for the list by
+  one aggregate query and on demand for single-source responses; a name
+  appears only when exactly one company is attached.
+- [x] The source row shows declared → resolved → "unattributed" and never
+  presents the source name as its company.
+- [x] The live database was backed up with
+  `jobwatch backup jobwatch.db.<timestamp>.bkp` before migration 0021
+  and the copy passed its integrity check.
+- [x] Migration 0021 backfills `config.company` only for a source without
+  a declaration whose usable offers resolve to one company; several
+  companies, no offers, an existing declaration and a second run are
+  covered by tests.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
+  pass; `openspec validate source-company-attribution` passes.
+- [x] `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
+  `docs/DATA-MODEL.md`, `CHANGELOG.md` and the known-gaps table are
+  current.
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1285,7 +1320,7 @@ Done criteria (all met):
 | ~~Manual description edits do not refresh classifier scores~~ — closed by OpenSpec change `classification-profiles`: affinity is computed at read time from the current search profile, and the remote policy is re-derived on every location/description edit | §6 | the stored score columns are deprecated and unused; a profile edit applies on the next read |
 | ~~Offer merge does not carry the absorbed offer's bookmark~~ — closed by OpenSpec change `simplify-application-lifecycle`: `saved` is a state, so merge promotes a `saved` target to a real application carried by the absorbed offer and carries the source `saved_at` when the target is `none`; `saved_at` follows the resulting state | §9 | the bookmark is no longer independent |
 | Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, offer documents upload/filter/detach and PDF dates, offer contacts panel (empty list, add, list, inline edit, delete), hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
-| Source names link by override/source name only, not the board-reported company | §9 | Open. The sources payload has no board-reported company and Milestone 11 avoided a display-only endpoint; a source whose offers use a different company stays unlinked unless `config.company` is set |
+| ~~Source names link by override/source name only~~ — closed by OpenSpec change `source-company-attribution`: the source payload carries `resolved_company` and the row shows declared → resolved → "unattributed" | §9 | the source name is never presented as a company; an aggregator without a declaration shows "unattributed" and its company-less items still stay incomplete |
 | Company notes can be pinned through the API but the UI only pins offer notes | §4, §9 | Open. The company page supports add/delete, not edit/pin |
 | robots.txt cache is in memory | §2 | Open. Refetched once per process (24 h TTL within a long-running `serve`) |
 | Some career-page bookmarks remain untrackable | §7 | By design after 5b. 19 boards, 5 RSS feeds and 5 HTML listings are tracked, plus the Fabriq (10a) and Partoo (10a fix-up) WTTJ company pages; 28 URLs are disabled with a `note` (JS-only SPAs, Notion, candidate logins, Workday/SuccessFactors/iCIMS/Pinpoint/Zoho, WTTJ marketplace pages, robots.txt disallows, aggregators). See `docs/SOURCE-DECISIONS.md` |

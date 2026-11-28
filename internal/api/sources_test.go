@@ -79,6 +79,63 @@ func TestSourcesCRUD(t *testing.T) {
 	wantErrorCode(t, ts.do(t, "GET", "/api/sources/"+id, nil), 404, "not_found")
 }
 
+func TestSourceResolvedCompany(t *testing.T) {
+	ts := newTestServer(t)
+	create := func(name, url string, config map[string]any) sourceJSON {
+		t.Helper()
+		body := map[string]any{"name": name, "url": url}
+		if config != nil {
+			body["config"] = config
+		}
+		rec := ts.do(t, "POST", "/api/sources", body)
+		wantCode(t, rec, 201)
+		return decodeBody[sourceResp](t, rec).Source
+	}
+	scan := func(id int64, offers []sources.RawOffer) {
+		t.Helper()
+		ts.fetcher.offers[id] = offers
+		rec := ts.do(t, "POST", fmt.Sprintf("/api/sources/%d/scan", id), nil)
+		wantCode(t, rec, 200)
+	}
+
+	zero := create("Resolved zero", "https://boards.greenhouse.io/resolved-zero", nil)
+	one := create("Resolved one", "https://boards.greenhouse.io/resolved-one",
+		map[string]any{"company": "One Employer"})
+	several := create("Resolved several", "https://boards.greenhouse.io/resolved-several", nil)
+
+	scan(one.ID, []sources.RawOffer{
+		{Title: "Site Reliability Engineer", URL: "https://ex.com/one/1"},
+		{Title: "Platform Engineer", URL: "https://ex.com/one/2"},
+	})
+	scan(several.ID, []sources.RawOffer{
+		{Title: "Alpha role", URL: "https://ex.com/several/1", Company: "Alpha Employer"},
+		{Title: "Beta role", URL: "https://ex.com/several/2", Company: "Beta Employer"},
+	})
+
+	rec := ts.do(t, "GET", "/api/sources", nil)
+	wantCode(t, rec, 200)
+	byID := map[int64]sourceJSON{}
+	for _, src := range decodeBody[sourceListResp](t, rec).Sources {
+		byID[src.ID] = src
+	}
+	if got := byID[zero.ID].ResolvedCompany; got != "" {
+		t.Errorf("zero-company source resolved_company = %q, want empty", got)
+	}
+	if got := byID[one.ID].ResolvedCompany; got != "One Employer" {
+		t.Errorf("single-company source resolved_company = %q, want One Employer", got)
+	}
+	if got := byID[several.ID].ResolvedCompany; got != "" {
+		t.Errorf("multi-company source resolved_company = %q, want empty", got)
+	}
+
+	// Single-source responses carry the same field.
+	rec = ts.do(t, "GET", fmt.Sprintf("/api/sources/%d", one.ID), nil)
+	wantCode(t, rec, 200)
+	if got := decodeBody[sourceResp](t, rec).Source.ResolvedCompany; got != "One Employer" {
+		t.Errorf("get source resolved_company = %q, want One Employer", got)
+	}
+}
+
 func TestSourceScan(t *testing.T) {
 	ts := newTestServer(t)
 	rec := ts.do(t, "POST", "/api/sources", map[string]any{

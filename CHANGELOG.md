@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### Source company attribution (OpenSpec change `source-company-attribution`)
+
+#### Added
+- Source payloads now carry `resolved_company`: the display name of the
+  one company all the source's usable offers resolve to, or an empty
+  string when it has none or several. The list computes it in one
+  aggregate query over provenance, offers and companies; single-source
+  responses resolve it on demand.
+- The source row shows the declared `config.company`, then
+  `resolved_company`, then a muted "unattributed"; the source name is no
+  longer presented or linked as its company. A company name still links
+  to the matching company page.
+- The add/edit source form suggests the source name in **Company** for
+  single-employer types while the field is pristine, never overwrites a
+  typed value, labels RSS/HTML **Company (optional)** with "leave empty
+  for an aggregator", and warns without blocking when a non-manual source
+  is saved without a company.
+
+#### Changed
+- Migration 0021 backfills `config.company` for existing sources without
+  a declaration whose usable offers all resolve to exactly one company.
+  It copies that company's display name, preserves every other config
+  key and is idempotent; sources with no offers or offers from several
+  companies are unchanged.
+- `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
+  `docs/DATA-MODEL.md` and `docs/MILESTONES.md` document the field, the
+  display rule, the form behavior and the backfill.
+
+#### Fixed
+- A single-employer page with an existing one-company offer history no
+  longer keeps creating `incomplete_missing_company` offers after the
+  upgrade: the backfilled declaration is the last company evidence for
+  new items that report none, while an aggregator with no declaration
+  still stores its company-less items incomplete.
+
 ### Application timeline (OpenSpec change `application-timeline`)
 
 #### Added

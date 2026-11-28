@@ -558,7 +558,7 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 | `pages/Dashboard.tsx` | Applications section (`has_application`, `sort=recent_event`) with one default-off `Hide closed applications` toggle (`closed=1`; sends the explicit non-negative state set when on) whose label reports the closed/total count from two `limit=1` count-only requests, a staleness badge per row, a Refresh button that fans out over the enabled sources behind the visible applications, and a Saved section (`application_state=saved`, `sort=saved`) with no filter |
 | `pages/OffersPage.tsx` | full offers table: URL-restored filters (including remote acceptance, minimum title/location affinity and a searchable company combobox), debounced FTS search, header-click server sorting (including `title_affinity`/`location_affinity`), column picker, per-page selector and pagination, and a header "Add offer" button that opens the manual import dialog (URL fetch-and-prefill plus manual fields) |
 | `pages/IncompletePage.tsx` | incomplete offers with the count, the source-reported company/title/location, the reason and source link; a repair modal reuses the manual import layout and company combobox and calls `POST /api/offers/:id/repair` |
-| `pages/SourcesPage.tsx` | source list with enabled/type/status/name filters, URL-restored client sorting and pagination, column picker, row selection with bulk refresh/delete, right-aligned enable switch, icon row actions, company links resolved from the local company list, header Refresh all, and an add/edit modal with type-dependent config fields (personio/workable/rss/html included) and explanatory notes on seeded sources |
+| `pages/SourcesPage.tsx` | source list with enabled/type/status/name filters, URL-restored client sorting and pagination, column picker, row selection with bulk refresh/delete, right-aligned enable switch, icon row actions, a company line showing declared → resolved → "unattributed", header Refresh all, and an add/edit modal with type-dependent config fields (personio/workable/rss/html included), a source-name company suggestion for single-employer types, an aggregator-optional label, a non-blocking missing-company warning, and explanatory notes on seeded sources |
 | `pages/OfferPage.tsx` | two-column header: identity (editable states/location, title/location affinity badges with term reasons, remote policy and staleness badges, merge/split actions, description version count) on the left and an always-visible compact provenance list on the right; timeline with backdating, inline event editing and message event labels, a second compact state-history timeline (from → to pills, source, effective/recorded date, previous-stage duration, current-stage age), notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a single-version description browser (prev/next, version dropdown, scan/manual origin badge, on-demand diff against the previous version, Add/Edit manual save through the shared Edit/View editor), and a documents section that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document, and a contacts panel that lists each person with role and a safe link, adds a contact, edits it inline and deletes it after confirmation |
 | `pages/DocumentsPage.tsx` | read-only Documents aggregate: one card per stored file with its intrinsic PDF metadata, first upload time, download link and every referencing offer (title link, company, kind, attach time); kind filters count distinct files by the kinds their references carry, so a file used with two kinds appears under both; no upload, rename or delete action |
 | `components/icons.tsx` | dependency-free inline SVG event-type, action and theme icons (system, light, dark) |
@@ -661,16 +661,17 @@ order, page and `per_page` live in the hash-route query string and are
 restored on load via `replaceState`, so the page state does not depend on
 the URL parser in `App.tsx`.
 
-Sources resolve a company link by the effective company name (the
-`config.company` override, else the source name) against the local
-company list (`GET /api/companies?limit=500`, exact normalized name).
-The sources payload does not carry the board-reported company, so a board
-whose reported company differs from its configured/source name stays
-plain text until an override is set; this avoids adding an endpoint for a
-display-only link. Deleting sources (single or bulk) keeps offers and
-provenance rows; the provenance URL and external UID are untouched and
-`source_id` is detached by the existing delete endpoint. Bulk refresh
-reuses `scanBatch` and runs one request at a time.
+The source row shows its company as declared `config.company`, else the
+payload's `resolved_company` (the one company all its offers resolve to),
+else the muted word "unattributed"; the source name is never presented as
+the company. The company text is linked when it matches the local company
+list (`GET /api/companies?limit=500`, exact normalized name). The list
+handler fills `resolved_company` with one aggregate query over provenance,
+offers and companies, so there is no per-source request; single-source
+responses resolve it separately. Deleting sources (single or bulk) keeps
+offers and provenance rows; the provenance URL and external UID are
+untouched and `source_id` is detached by the existing delete endpoint.
+Bulk refresh reuses `scanBatch` and runs one request at a time.
 
 The company page (`#/companies/:id`) renders identity and notes in one
 two-column header panel: company name/website/offer count/created time

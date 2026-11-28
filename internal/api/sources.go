@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -51,15 +52,35 @@ type sourceInput struct {
 	Enabled    *bool           `json:"enabled"`
 }
 
+// sourceJSONWithCompany serializes one source and resolves the single company
+// attached to its offers. The list handler uses the bulk query instead so it
+// stays one aggregate request.
+func (s *Server) sourceJSONWithCompany(ctx context.Context, src model.Source) (sourceJSON, error) {
+	out := sourceToJSON(src)
+	name, err := db.ResolvedCompanyName(ctx, s.DB, src.ID)
+	if err != nil {
+		return sourceJSON{}, err
+	}
+	out.ResolvedCompany = name
+	return out, nil
+}
+
 func (s *Server) listSources(w http.ResponseWriter, r *http.Request) {
 	list, err := db.ListSources(r.Context(), s.DB, false)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
+	resolved, err := db.ResolvedCompanyNames(r.Context(), s.DB)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	out := make([]sourceJSON, 0, len(list))
 	for _, src := range list {
-		out = append(out, sourceToJSON(src))
+		item := sourceToJSON(src)
+		item.ResolvedCompany = resolved[src.ID]
+		out = append(out, item)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sources": out})
 }
@@ -141,7 +162,12 @@ func (s *Server) getSource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"source": sourceToJSON(src)})
+	out, err := s.sourceJSONWithCompany(r.Context(), src)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": out})
 }
 
 type sourcePatch struct {
@@ -225,7 +251,12 @@ func (s *Server) patchSource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"source": sourceToJSON(src)})
+	out, err := s.sourceJSONWithCompany(ctx, src)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": out})
 }
 
 func (s *Server) deleteSource(w http.ResponseWriter, r *http.Request) {
@@ -306,5 +337,10 @@ func (s *Server) scanSource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"result": out, "source": sourceToJSON(updated)})
+	source, err := s.sourceJSONWithCompany(ctx, updated)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"result": out, "source": source})
 }

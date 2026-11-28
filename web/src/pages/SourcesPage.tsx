@@ -32,6 +32,12 @@ const FETCHABLE: SourceType[] = [
   'html',
 ]
 
+const AGGREGATOR_TYPES: SourceType[] = ['rss', 'html']
+
+function isSingleEmployer(type: SourceType): boolean {
+  return FETCHABLE.includes(type) && !AGGREGATOR_TYPES.includes(type)
+}
+
 const COLUMNS_KEY = 'sources.columns'
 const PER_PAGE_KEY = 'sources.perPage'
 const DEFAULT_PER_PAGE = 20
@@ -133,12 +139,11 @@ function cfgStr(config: Record<string, unknown>, key: string): string {
   return ''
 }
 
-// effectiveCompanyName mirrors the scan pipeline's order: config override,
-// then the source name. The sources payload does not carry a board-reported
-// company, so a board whose name differs from its offers stays unlinked
-// until an override is set.
-function effectiveCompanyName(source: Source): string {
-  return cfgStr(source.config, 'company').trim() || source.name
+// companyDisplayName mirrors the source row's attribution order: the declared
+// company, then the one company the source's offers resolve to, else empty.
+// The source name is never used as a company fallback.
+function companyDisplayName(source: Source): string {
+  return cfgStr(source.config, 'company').trim() || (source.resolved_company ?? '').trim()
 }
 
 function reportBatch(
@@ -350,7 +355,8 @@ export function SourcesPage({
   }
 
   function companyFor(source: Source): Company | undefined {
-    const name = effectiveCompanyName(source).toLowerCase().replace(/\s+/g, ' ').trim()
+    const name = companyDisplayName(source).toLowerCase().replace(/\s+/g, ' ').trim()
+    if (!name) return undefined
     return companies.find(
       (c) => c.name_normalized === name || c.name.toLowerCase().replace(/\s+/g, ' ').trim() === name,
     )
@@ -635,6 +641,7 @@ export function SourcesPage({
                 <tbody>
                   {pageRows.map((s) => {
                     const result = results[s.id]
+                    const companyName = companyDisplayName(s)
                     const company = companyFor(s)
                     return (
                       <tr
@@ -651,14 +658,20 @@ export function SourcesPage({
                         </td>
                         {columns.visible.includes('name') && (
                           <td>
-                            {company ? (
-                              <Link to={`/companies/${company.id}`}>
-                                <strong>{s.name}</strong>
-                              </Link>
-                            ) : (
-                              <strong>{s.name}</strong>
-                            )}
+                            <strong>{s.name}</strong>
                             <div className="muted small mono">{s.url}</div>
+                            <div className="small">
+                              <span className="muted">Company: </span>
+                              {companyName ? (
+                                company ? (
+                                  <Link to={`/companies/${company.id}`}>{companyName}</Link>
+                                ) : (
+                                  companyName
+                                )
+                              ) : (
+                                <span className="muted">unattributed</span>
+                              )}
+                            </div>
                             {cfgStr(s.config, 'note') && (
                               <div className="note-text small">{cfgStr(s.config, 'note')}</div>
                             )}
@@ -804,11 +817,13 @@ function SourceForm({
   onClose: () => void
   onSaved: (created: boolean) => Promise<void>
 }) {
+  const initialCompany = cfgStr(source?.config ?? {}, 'company')
   const [name, setName] = useState(source?.name ?? '')
   const [url, setUrl] = useState(source?.url ?? '')
   const [type, setType] = useState<SourceType>(source?.source_type ?? 'greenhouse')
   const [enabled, setEnabled] = useState(source?.enabled ?? true)
-  const [company, setCompany] = useState(cfgStr(source?.config ?? {}, 'company'))
+  const [company, setCompany] = useState(initialCompany)
+  const [companyTouched, setCompanyTouched] = useState(initialCompany.trim() !== '')
   const [rateLimit, setRateLimit] = useState(cfgStr(source?.config ?? {}, 'rate_limit_ms'))
   const [boardToken, setBoardToken] = useState(cfgStr(source?.config ?? {}, 'board_token'))
   const [site, setSite] = useState(cfgStr(source?.config ?? {}, 'site'))
@@ -821,6 +836,15 @@ function SourceForm({
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  // The company suggestion follows the source name only while the field is
+  // pristine. A typed value is never overwritten, and an aggregator keeps an
+  // empty declaration.
+  useEffect(() => {
+    if (companyTouched) return
+    if (isSingleEmployer(type)) setCompany(name.trim())
+    else if (AGGREGATOR_TYPES.includes(type) || type === 'manual') setCompany('')
+  }, [companyTouched, name, type])
 
   function setExtraField(key: string, value: string) {
     setExtra((prev) => ({ ...prev, [key]: value }))
@@ -912,11 +936,20 @@ function SourceForm({
         </label>
 
         <label>
-          Company override
+          {isSingleEmployer(type) ? 'Company' : 'Company (optional)'}
           <input
             value={company}
-            onChange={(e) => setCompany(e.target.value)}
-            placeholder="defaults to the source name"
+            onChange={(e) => {
+              setCompany(e.target.value)
+              setCompanyTouched(true)
+            }}
+            placeholder={
+              isSingleEmployer(type)
+                ? 'suggested from the source name'
+                : AGGREGATOR_TYPES.includes(type)
+                  ? 'leave empty for an aggregator'
+                  : 'optional'
+            }
           />
         </label>
         <label>
@@ -972,6 +1005,12 @@ function SourceForm({
             />
           </label>
         ))}
+
+        {type !== 'manual' && !company.trim() && (
+          <p className="hint span-2 warn-text" role="status">
+            No company declared. Offers without company evidence will be stored incomplete.
+          </p>
+        )}
 
         {type === 'html' && (
           <p className="hint span-2">
