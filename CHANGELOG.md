@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Offers focus (OpenSpec change `offers-focus`)
+
+#### Added
+- Offers carry an optional `hidden_at` timestamp, independent of listing and
+  application state. `PATCH /api/offers/:id` accepts `hidden` to hide or undo,
+  writes no event or history row, and offer payloads expose `hidden_at`.
+  Scans never change it.
+- The offers list excludes hidden offers by default and accepts
+  `include_hidden=true` or `hidden_only=true`; the response total follows the
+  filter. Other views keep their own visibility.
+- The offers table and the offer header have a Hide action. A row disappears
+  optimistically, the toast offers Undo, and a failed request restores the row.
+  The detail page marks a hidden offer and offers Unhide.
+- The offers filter bar exposes **Hidden** (exclude/include/only) and
+  **Include descriptions**, both round-tripped in the URL.
+
+#### Changed
+- `q` searches the FTS title column by default. Descriptions are matched only
+  with `search_in=all`, which the new checkbox sets.
+- A merge keeps the result hidden only when both offers were hidden (earlier
+  time); a split copies the original hidden time to the new offer.
+- Migration 0022 adds the nullable `job_offers.hidden_at` column; existing
+  offers stay visible.
+- `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DATA-MODEL.md`,
+  `docs/USAGE.md` and `docs/MILESTONES.md` document the visibility flag, the
+  list filters, merge/split rules and the title-first search.
+
 ### Source company attribution (OpenSpec change `source-company-attribution`)
 
 #### Added

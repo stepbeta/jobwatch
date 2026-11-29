@@ -489,7 +489,7 @@ func TestQueryOffersFilters(t *testing.T) {
 		},
 		{
 			name:  "full text",
-			query: OfferQuery{Search: "kubernetes", Sort: SortLastSeen},
+			query: OfferQuery{Search: "kubernetes", SearchIn: SearchInAll, Sort: SortLastSeen},
 			want:  []string{"Site Reliability Engineer"}, total: 1,
 		},
 		{

@@ -108,6 +108,7 @@ function body(method: string, data: unknown): RequestInit {
 
 export interface OfferQuery {
   q?: string
+  search_in?: 'title' | 'all'
   application_state?: string
   offer_state?: string
   remote_policy?: string
@@ -118,6 +119,8 @@ export interface OfferQuery {
   company_id?: number
   has_application?: boolean
   incomplete?: boolean
+  include_hidden?: boolean
+  hidden_only?: boolean
   sort?: string
   order?: string
   limit?: number
@@ -183,6 +186,7 @@ export const api = {
       offer_state?: string
       location?: string | null
       description?: string
+      hidden?: boolean
     },
   ) => request<{ offer: OfferDetail['offer'] }>(`/offers/${id}`, body('PATCH', patch)),
   mergeOffer: (id: number, intoId: number) =>

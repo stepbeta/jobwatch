@@ -17,21 +17,45 @@ import (
 var ErrInvalidQuery = errors.New("invalid search query")
 
 // OfferQuery narrows QueryOffers. Zero values mean "no filter". Search
-// runs against the job_offers FTS5 index (title and description).
+// runs against the job_offers FTS5 index, title-only by default.
 type OfferQuery struct {
 	Search            string
+	SearchIn          string
 	ApplicationStates []model.ApplicationState
 	OfferStates       []model.OfferState
 	RemotePolicies    []model.RemotePolicy
 	CompanyID         *int64
-	HasApplication    bool // application_state not in ('none', 'saved')
-	IncompleteOnly    bool // list only incomplete items; default excludes them
+	HasApplication    bool     // application_state not in ('none', 'saved')
+	IncompleteOnly    bool     // list only incomplete items; default excludes them
+	Hidden            HideMode // visibility filter; default excludes hidden offers
 	Sort              string
 	// Order is "asc" or "desc". Empty keeps each sort's historical
 	// direction, so callers that do not send it see unchanged ordering.
 	Order  string
 	Limit  int
 	Offset int
+}
+
+// SearchIn values accepted by OfferQuery. The empty value and
+// SearchInTitle both mean "match the title column only".
+const (
+	SearchInTitle = "title"
+	SearchInAll   = "all"
+)
+
+// HideMode selects which offers a query returns by visibility. The zero
+// value excludes hidden offers, so existing list callers stay focused.
+type HideMode int
+
+const (
+	HideDefault HideMode = iota // hidden_at IS NULL
+	HideInclude                 // hidden and visible offers
+	HideOnly                    // hidden_at IS NOT NULL
+)
+
+// ValidSearchIn reports whether s is a supported search scope.
+func ValidSearchIn(s string) bool {
+	return s == "" || s == SearchInTitle || s == SearchInAll
 }
 
 // Sort values accepted by QueryOffers.
@@ -140,16 +164,30 @@ func offerWhere(ctx context.Context, q Querier, f OfferQuery) (string, []any, er
 	}
 
 	if s := strings.TrimSpace(f.Search); s != "" {
+		// The default scope is the FTS title column; descriptions are
+		// searched only when the caller explicitly asks for them.
+		expr := s
+		if f.SearchIn != SearchInAll {
+			expr = "title : (" + s + ")"
+		}
 		// Validate the FTS5 expression up front so a syntax error is a
 		// client error rather than an internal one.
 		rows, err := q.QueryContext(ctx,
-			`SELECT COUNT(*) FROM job_offers_fts WHERE job_offers_fts MATCH ?`, s)
+			`SELECT COUNT(*) FROM job_offers_fts WHERE job_offers_fts MATCH ?`, expr)
 		if err != nil {
 			return "", nil, fmt.Errorf("%w: %v", ErrInvalidQuery, err)
 		}
 		rows.Close()
 		b.WriteString(` AND o.id IN (SELECT rowid FROM job_offers_fts WHERE job_offers_fts MATCH ?)`)
-		args = append(args, s)
+		args = append(args, expr)
+	}
+	switch f.Hidden {
+	case HideInclude:
+		// no visibility predicate
+	case HideOnly:
+		b.WriteString(` AND o.hidden_at IS NOT NULL`)
+	default:
+		b.WriteString(` AND o.hidden_at IS NULL`)
 	}
 	if len(f.ApplicationStates) > 0 {
 		b.WriteString(` AND o.application_state IN (` + placeholders(len(f.ApplicationStates)) + `)`)
@@ -233,6 +271,7 @@ type OfferUpdate struct {
 	OfferState       *model.OfferState
 	Location         *string
 	Description      *string
+	Hidden           *bool
 }
 
 // UpdateOfferFields applies u atomically and bumps updated_at. Offer
@@ -277,6 +316,14 @@ func UpdateOfferFields(ctx context.Context, sqlDB *sql.DB, id int64, u OfferUpda
 			rawText, textHash = &desc, &h
 		}
 		args = append(args, nullStr(rawText), nullStr(textHash))
+	}
+	if u.Hidden != nil {
+		sets = append(sets, "hidden_at = ?")
+		if *u.Hidden {
+			args = append(args, model.FormatTime(now))
+		} else {
+			args = append(args, nil)
+		}
 	}
 	if len(sets) == 0 {
 		return nil

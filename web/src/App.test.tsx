@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import App from './App'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import App, { ToastStack } from './App'
 import { ApiError, api } from './api'
-import type { OfferDetail } from './types'
+import type { Offer, OfferDetail } from './types'
 
 vi.mock('./api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api')>()
@@ -11,8 +11,10 @@ vi.mock('./api', async (importOriginal) => {
     api: {
       listSources: vi.fn(),
       listOffers: vi.fn(),
+      listCompanies: vi.fn(),
       getOffer: vi.fn(),
       health: vi.fn(),
+      patchOffer: vi.fn(),
     },
   }
 })
@@ -37,6 +39,7 @@ const detail: OfferDetail = {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    hidden_at: null,
     staleness: { level: 'ok', days: 0, clock: '' },
   },
   company: {
@@ -66,6 +69,7 @@ beforeEach(() => {
   window.location.hash = '#/offers/7'
   vi.mocked(api.listSources).mockResolvedValue({ sources: [] })
   vi.mocked(api.listOffers).mockResolvedValue({ offers: [], total: 0, limit: 20, offset: 0 })
+  vi.mocked(api.listCompanies).mockResolvedValue({ companies: [], total: 0, limit: 500, offset: 0 })
   vi.mocked(api.getOffer).mockResolvedValue(detail)
   vi.mocked(api.health).mockResolvedValue({ status: 'ok', version: 'dev', db: 'ok' })
 })
@@ -127,5 +131,67 @@ describe('App connection banner', () => {
 
     await waitFor(() => expect(api.health).toHaveBeenCalled())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('Toast actions', () => {
+  it('renders an optional action and dismisses the toast when it is used', () => {
+    const onDismiss = vi.fn()
+    const onAction = vi.fn()
+    render(
+      <ToastStack
+        toasts={[
+          {
+            id: 1,
+            kind: 'success',
+            text: 'Offer hidden.',
+            action: { label: 'Undo', onClick: onAction },
+          },
+        ]}
+        onDismiss={onDismiss}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(onDismiss).toHaveBeenCalledWith(1)
+    expect(onAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps existing two-argument notifications without an action', () => {
+    render(
+      <ToastStack
+        toasts={[{ id: 2, kind: 'info', text: 'Sources loaded.' }]}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(screen.getByText('Sources loaded.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Dismiss notification' })).toBeTruthy()
+  })
+
+  it('removes a notification after the eight-second toast TTL', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      window.location.hash = '#/offers'
+      const offer: Offer = { ...detail.offer }
+      vi.mocked(api.listOffers).mockResolvedValue({
+        offers: [offer],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      })
+      vi.mocked(api.patchOffer).mockResolvedValue({ offer })
+      render(<App />)
+
+      const hide = await screen.findByRole('button', { name: `Hide ${offer.title}` })
+      fireEvent.click(hide)
+      expect(await screen.findByText(`"${offer.title}" hidden.`)).toBeTruthy()
+
+      act(() => vi.advanceTimersByTime(8000))
+      await waitFor(() => expect(screen.queryByText(`"${offer.title}" hidden.`)).toBeNull())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

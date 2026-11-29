@@ -28,7 +28,7 @@ import {
   stateChangeSourceLabel,
   toLocalInput,
 } from '../format'
-import type { NoticeKind } from '../App'
+import type { NoticeAction, NoticeKind } from '../App'
 import type {
   ApplicationState,
   Attachment,
@@ -69,7 +69,7 @@ export function OfferPage({
   onNotice,
 }: {
   id: number
-  onNotice: (kind: NoticeKind, text: string) => void
+  onNotice: (kind: NoticeKind, text: string, action?: NoticeAction) => void
 }) {
   const [detail, setDetail] = useState<OfferDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -194,6 +194,24 @@ export function OfferPage({
     setEditingContact(null)
     void load()
   }, [load])
+
+  async function setHidden(hidden: boolean) {
+    try {
+      await api.patchOffer(id, { hidden })
+      await load()
+      onNotice(
+        'success',
+        hidden ? 'Offer hidden.' : 'Offer restored.',
+        hidden
+          ? { label: 'Undo', onClick: () => void setHidden(false) }
+          : undefined,
+      )
+    } catch (err) {
+      const text = errorMessage(err)
+      setError(text)
+      onNotice('error', text)
+    }
+  }
 
   async function saveStates(e: FormEvent) {
     e.preventDefault()
@@ -751,6 +769,9 @@ export function OfferPage({
               {detail.offer.location ?? 'No location'} · {remoteLabel(detail.offer.remote_policy)} · first seen{' '}
               {fmtDateTime(detail.offer.first_seen_at)} · {detail.snapshot_count} description{' '}
               version{detail.snapshot_count === 1 ? '' : 's'}
+              {detail.offer.hidden_at && (
+                <> · <span className="hidden-flag">Hidden since {fmtDateTime(detail.offer.hidden_at)}</span></>
+              )}
             </div>
           </div>
           <div className="badges">
@@ -809,6 +830,15 @@ export function OfferPage({
             </button>
           </form>
           <div className="actions">
+            {detail.offer.hidden_at ? (
+              <button type="button" onClick={() => void setHidden(false)}>
+                Unhide offer
+              </button>
+            ) : (
+              <button type="button" onClick={() => void setHidden(true)}>
+                Hide offer
+              </button>
+            )}
             <button type="button" onClick={() => void openMerge()} disabled={mergeLoading}>
               Merge into another offer…
             </button>

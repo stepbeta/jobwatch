@@ -134,6 +134,7 @@ function makeOffer(overrides: Partial<Offer> = {}): Offer {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    hidden_at: null,
     staleness: { level: 'ok', days: 0, clock: '' },
     ...overrides,
   }
@@ -375,5 +376,86 @@ describe('OffersPage staleness badges', () => {
     const healthy = screen.getByText('Healthy role').closest('tr') as HTMLElement
     expect(within(healthy).queryByText('Warn')).toBeNull()
     expect(within(healthy).queryByText('Stale')).toBeNull()
+  })
+})
+
+describe('OffersPage hide action', () => {
+  beforeEach(() => {
+    vi.mocked(api.listOffers).mockResolvedValue({
+      offers: [makeOffer()],
+      total: 1,
+      limit: 50,
+      offset: 0,
+    })
+    vi.mocked(api.patchOffer).mockResolvedValue({ offer: makeOffer({ hidden_at: '2026-11-29T10:00:00Z' }) })
+  })
+
+  it('hides a row optimistically and offers Undo in the toast', async () => {
+    const user = userEvent.setup()
+    const { onDataChanged, onNotice } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Hide Site Reliability Engineer' }))
+
+    expect(screen.queryByText('Site Reliability Engineer')).toBeNull()
+    await waitFor(() => expect(api.patchOffer).toHaveBeenCalledWith(7, { hidden: true }))
+    expect(onDataChanged).toHaveBeenCalled()
+    const call = onNotice.mock.calls.find((c) => c[2]?.label === 'Undo')
+    expect(call).toBeTruthy()
+
+    await call![2].onClick()
+    await waitFor(() => expect(api.patchOffer).toHaveBeenCalledWith(7, { hidden: false }))
+    expect(onNotice).toHaveBeenCalledWith('success', '"Site Reliability Engineer" restored.')
+  })
+
+  it('restores the row and reports an error when the hide request fails', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.patchOffer).mockRejectedValue(new ApiError('internal', 'hide failed', 500))
+    const { onNotice } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Hide Site Reliability Engineer' }))
+
+    await waitFor(() => expect(screen.getByText('Site Reliability Engineer')).toBeTruthy())
+    await waitFor(() => expect(onNotice).toHaveBeenCalledWith('error', 'hide failed (internal)'))
+  })
+})
+
+describe('OffersPage hidden and search-scope filters', () => {
+  beforeEach(() => {
+    vi.mocked(api.listOffers).mockResolvedValue({
+      offers: [makeOffer({ hidden_at: '2026-11-29T10:00:00Z' })],
+      total: 1,
+      limit: 50,
+      offset: 0,
+    })
+  })
+
+  it('restores search scope and hidden mode from the URL', async () => {
+    window.location.hash = '#/offers?include_hidden=true&search_in=all'
+    renderPage()
+
+    await waitFor(() =>
+      expect(lastOfferQuery()).toMatchObject({ include_hidden: true, search_in: 'all' }),
+    )
+    expect((screen.getByLabelText('Include descriptions') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText('Hidden') as HTMLSelectElement).value).toBe('include')
+    expect(screen.getByText('Hidden', { selector: 'span' })).toBeTruthy()
+  })
+
+  it('writes the hidden-only view and search scope to the URL', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.selectOptions(await screen.findByLabelText('Hidden'), 'only')
+    await waitFor(() => expect(lastOfferQuery().hidden_only).toBe(true))
+    await waitFor(() => expect(window.location.hash).toContain('hidden_only=true'))
+    expect(window.location.hash).not.toContain('include_hidden')
+
+    await user.click(screen.getByLabelText('Include descriptions'))
+    await waitFor(() => expect(lastOfferQuery().search_in).toBe('all'))
+    await waitFor(() => expect(window.location.hash).toContain('search_in=all'))
+
+    await user.click(screen.getByLabelText('Include descriptions'))
+    await waitFor(() => expect(lastOfferQuery().search_in).toBeUndefined())
+    await waitFor(() => expect(window.location.hash).not.toContain('search_in=all'))
   })
 })

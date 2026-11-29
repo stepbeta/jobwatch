@@ -66,6 +66,7 @@ export function OfferTable({
   sort,
   order,
   onSort,
+  onHide,
 }: {
   offers: Offer[]
   columns?: string[]
@@ -75,6 +76,7 @@ export function OfferTable({
   sort?: string
   order?: SortOrder
   onSort?: (sortKey: string) => void
+  onHide?: (offer: Offer) => void
 }) {
   if (offers.length === 0) {
     return <p className="empty">{emptyText}</p>
@@ -118,6 +120,7 @@ export function OfferTable({
             {visible.includes('title_affinity') && header('title_affinity', 'Title affinity')}
             {visible.includes('location_affinity') && header('location_affinity', 'Location affinity')}
             {visible.includes('last_seen') && header('last_seen', 'Last seen')}
+            {onHide && <th>Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -176,6 +179,22 @@ export function OfferTable({
               )}
               {visible.includes('last_seen') && (
                 <td title={fmtDateTime(o.last_seen_at)}>{relativeTime(o.last_seen_at)}</td>
+              )}
+              {onHide && (
+                <td>
+                  {o.hidden_at ? (
+                    <span className="muted small">Hidden</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="link-button"
+                      aria-label={`Hide ${o.title}`}
+                      onClick={() => onHide(o)}
+                    >
+                      Hide
+                    </button>
+                  )}
+                </td>
               )}
             </tr>
           ))}

@@ -1335,6 +1335,33 @@ Done criteria (all met):
 | No URL canonicalization | tracking parameters and trailing slashes still create a second offer; the same-company/title suggestion is the fallback and canonicalization would affect provenance identity |
 | No global duplicates dashboard or background dedupe | duplicates are rare and the detail-page suggestion keeps the decision beside the evidence |
 
+## Offers focus — DONE
+
+OpenSpec change `offers-focus`, implemented through task group 5. The
+change is not archived yet; its `offer-lifecycle` delta is still under
+`openspec/changes/offers-focus/`.
+
+Done criteria (all met):
+- [x] The live database was backed up with
+  `jobwatch backup jobwatch.db.<timestamp>.bkp` before migration 0022
+  and the copy passed its integrity check.
+- [x] Migration 0022 adds nullable `job_offers.hidden_at`; existing rows
+  read as visible.
+- [x] `PATCH /api/offers/:id` accepts `hidden`, writes `hidden_at` without
+  touching state or history, and offer JSON exposes it.
+- [x] The offers list excludes hidden offers by default, can include them
+  or show only them, and its total follows the filter.
+- [x] Merge keeps the result hidden only when both offers were hidden;
+  split copies the original hidden time.
+- [x] Search matches titles by default and descriptions with
+  `search_in=all`; malformed queries stay `400 invalid_query`.
+- [x] The offers rows and offer header hide with optimistic removal and
+  toast Undo; a failed hide restores the row.
+- [x] The Hidden filter and Include descriptions checkbox round-trip in
+  the offers URL.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
+  pass; `openspec validate offers-focus` passes.
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1354,6 +1381,7 @@ Done criteria (all met):
 | Local API SSRF filtering and source retry counters | §2, §7 | Open by design after OpenSpec change `scan-and-api-hardening`: the API rejects rebinding/foreign writes/non-JSON bodies and redirects re-apply robots and rate limits, but source/import URLs may still target private addresses and there are no retries, backoff or `consecutive_failures` (F-02b, F-11b) |
 | No "N consecutive failures" counter | §7 | Open. One failed scan marks the source `error`/`blocked`; the next success resets it. The error text is in the scan summary but not stored |
 | `notes_fts` not exposed | §4 | Open. The index is maintained but `GET /api/offers?q=` searches offers only |
+| Hiding is a discovery-list action | §4 | By design after OpenSpec change `offers-focus`: the default offers list excludes hidden offers, but the dashboard, company page and saved views keep them. There is no bulk hide by company/source/search, no automatic hiding and no separate ignored state |
 | No FTS search over companies in the UI | §9 | Open. `GET /api/companies?q=` matches the name; no full-text company search |
 | Contacts are per offer and have no history | §4, §9 | By design after OpenSpec change `offer-contacts`: no company-level directory, no sharing one person across offers and no audit trail; a merge can leave two rows for the same person and the user deletes one by hand. A stored link is rendered but never fetched |
 | Pre-0020 state history is approximate | §9 | By design after OpenSpec change `application-timeline`: history is derived from existing events, and a stored state the events cannot explain gets one labelled `migration` row at the offer's last update time. A manual change made before the migration has no true transition time, so it is never fabricated |
@@ -1362,7 +1390,7 @@ Done criteria (all met):
 | Pre-7c snapshot origins are all `scan` | §9 | By design after 7c. The old schema had no reliable manual marker; only snapshots written from 7c onward carry an exact origin |
 | ~~Manual description edits do not refresh classifier scores~~ — closed by OpenSpec change `classification-profiles`: affinity is computed at read time from the current search profile, and the remote policy is re-derived on every location/description edit | §6 | the stored score columns are deprecated and unused; a profile edit applies on the next read |
 | ~~Offer merge does not carry the absorbed offer's bookmark~~ — closed by OpenSpec change `simplify-application-lifecycle`: `saved` is a state, so merge promotes a `saved` target to a real application carried by the absorbed offer and carries the source `saved_at` when the target is `none`; `saved_at` follows the resulting state | §9 | the bookmark is no longer independent |
-| Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, offer documents upload/filter/detach and PDF dates, offer contacts panel (empty list, add, list, inline edit, delete), hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
+| Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), offers hide/undo/failure, Hidden and description-scope filters, toast action/expiry, incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, offer hide/unhide, offer documents upload/filter/detach and PDF dates, offer contacts panel (empty list, add, list, inline edit, delete), hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
 | ~~Source names link by override/source name only~~ — closed by OpenSpec change `source-company-attribution`: the source payload carries `resolved_company` and the row shows declared → resolved → "unattributed" | §9 | the source name is never presented as a company; an aggregator without a declaration shows "unattributed" and its company-less items still stay incomplete |
 | Company notes can be pinned through the API but the UI only pins offer notes | §4, §9 | Open. The company page supports add/delete, not edit/pin |
 | robots.txt cache is in memory | §2 | Open. Refetched once per process (24 h TTL within a long-running `serve`) |

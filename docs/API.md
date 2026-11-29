@@ -185,7 +185,8 @@ Query parameters (all optional):
 
 | Param | Meaning |
 |---|---|
-| `q` | FTS5 query over offer title and description. Invalid FTS syntax → `400 invalid_query` |
+| `q` | FTS5 query over the offer title by default. Invalid FTS syntax → `400 invalid_query` |
+| `search_in` | `title` (default) or `all`; `all` also matches the stored description. Invalid values → `400 validation_failed` |
 | `application_state` | one value or comma-separated list |
 | `offer_state` | one value or comma-separated list |
 | `remote_policy` | one value or comma-separated list (offer fact filter) |
@@ -196,6 +197,8 @@ Query parameters (all optional):
 | `company_id` | restrict to one company |
 | `has_application` | `true`/`1`: only `application_state` not in (`none`, `saved`) |
 | `incomplete` | `true`: only incomplete offers (missing company and/or title). Absent or `false` excludes them. Invalid values → `400 validation_failed` |
+| `include_hidden` | `true`: return hidden and visible offers. Absent or `false` excludes hidden offers. Invalid values → `400 validation_failed` |
+| `hidden_only` | `true`: return only hidden offers. Cannot be combined with `include_hidden=true` → `400 validation_failed` |
 | `sort` | `last_seen` (default), `first_seen`, `recent_event`, `title`, `company`, `location`, `title_affinity`, `location_affinity`, `saved` |
 | `order` | `asc` or `desc`; absent keeps the sort's historical default. Invalid values → `400 validation_failed` |
 | `limit` | default 50, maximum 200 |
@@ -204,6 +207,12 @@ Query parameters (all optional):
 Incomplete offers (missing company and/or title) are excluded by
 default. `incomplete=true` lists only them; the incomplete page uses
 this filter and its `total` for the item count.
+
+Hidden offers are excluded by default, and the response `total` reflects
+the visibility filter. `include_hidden=true` returns both kinds; the UI
+sends `hidden_only=true` for its "Hidden only" view. Other views (the
+dashboard, company page and saved list) keep their own visibility rules
+and do not drop hidden offers.
 
 `recent_event` orders by the latest timeline event, falling back to
 `updated_at` when an offer has no events (used by the dashboard's
@@ -246,6 +255,7 @@ request without a reclassification pass.
     "updated_at": "2026-11-16T09:00:00Z",
     "last_event_at": "2026-11-15T17:30:00Z",
     "saved_at": "2026-11-16T08:15:00Z",
+    "hidden_at": null,
     "staleness": { "level": "warn", "days": 21, "clock": "state" }
   } ],
   "total": 1, "limit": 50, "offset": 0
@@ -473,7 +483,8 @@ Body may contain any of:
 
 ```json
 { "application_state": "interview", "offer_state": "active",
-  "location": "Remote - France", "description": "manual description" }
+  "location": "Remote - France", "description": "manual description",
+  "hidden": true }
 ```
 
 - `application_state`, `offer_state`: validated enum values. Setting
@@ -490,6 +501,10 @@ Body may contain any of:
   description. `null` is rejected with `400 validation_failed`; an empty
   string stores no description (NULL `raw_text`/`text_hash`) and appends
   an empty snapshot. A description edit does not change `offer_state`.
+- `hidden`: `true` records `hidden_at = now`; `false` clears it. Hiding
+  is independent of listing and application state: it writes no event,
+  no `state_changes` row and no snapshot. A redeclared `true` refreshes
+  the hidden time; scans never change `hidden_at`.
 - The update bumps `updated_at`; that is the audit trail.
 - Fingerprints are not recomputed on a location correction.
 - `200 { "offer": {...} }` (including the current `raw_text` and
@@ -521,8 +536,10 @@ a `saved` target yields to a real application carried by the absorbed
 offer; `saved_at` follows the resulting state. The absorbed offer's
 `state_changes` rows move to the kept offer, and an adopted state keeps
 its `state_changed_at` (no synthetic merge row is added). An active offer
-stays active, and only two disappeared offers stay disappeared. The
-absorbed offer row is removed after its children have moved.
+stays active, and only two disappeared offers stay disappeared. The kept
+offer is hidden only when both offers were hidden, using the earlier
+hidden time; otherwise it is visible. The absorbed offer row is removed
+after its children have moved.
 
 ```json
 {
@@ -552,8 +569,9 @@ omitted copies the original location, `null` clears it. At least one
 provenance row must remain on the original. Events, notes and snapshots
 stay on the original; the new offer starts with application state
 `none` and is `active` (or `disappeared` if the original was
-disappeared). The original canonical URL is repaired if the moved row
-owned it.
+disappeared). It copies the original's `hidden_at`, so splitting a hidden
+offer does not silently reintroduce the new row into discovery. The
+original canonical URL is repaired if the moved row owned it.
 
 `201`:
 

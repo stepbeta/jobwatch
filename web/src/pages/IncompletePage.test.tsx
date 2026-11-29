@@ -38,6 +38,7 @@ function makeIncomplete(overrides: Partial<Offer> = {}): Offer {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    hidden_at: null,
     staleness: { level: 'ok', days: 0, clock: '' },
     incomplete_reason: 'missing_company',
     incomplete_raw: {

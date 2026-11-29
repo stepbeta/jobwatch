@@ -103,6 +103,7 @@ function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
       match_reasons: { title: [], location: [] },
       last_event_at: null,
       saved_at: null,
+    hidden_at: null,
       staleness: { level: 'ok', days: 0, clock: '' },
     },
     company: {
@@ -975,5 +976,39 @@ describe('OfferPage state history', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     expect(screen.queryByLabelText(/Warn:/)).toBeNull()
+  })
+})
+
+describe('OfferPage visibility', () => {
+  it('hides the offer from the header and offers Undo', async () => {
+    const user = userEvent.setup()
+    const base = makeDetail()
+    vi.mocked(api.patchOffer).mockResolvedValue({ offer: base.offer })
+    const { onNotice } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Hide offer' }))
+
+    await waitFor(() => expect(api.patchOffer).toHaveBeenCalledWith(7, { hidden: true }))
+    const call = onNotice.mock.calls.find((c) => c[2]?.label === 'Undo')
+    expect(call).toBeTruthy()
+    await call![2].onClick()
+    await waitFor(() => expect(api.patchOffer).toHaveBeenCalledWith(7, { hidden: false }))
+  })
+
+  it('marks a hidden offer and restores it from the header', async () => {
+    const user = userEvent.setup()
+    const base = makeDetail()
+    vi.mocked(api.getOffer).mockResolvedValue({
+      ...base,
+      offer: { ...base.offer, hidden_at: '2026-11-29T10:00:00Z' },
+    })
+    vi.mocked(api.patchOffer).mockResolvedValue({ offer: base.offer })
+    const { onNotice } = renderPage()
+
+    expect(await screen.findByText(/Hidden since/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Unhide offer' }))
+
+    await waitFor(() => expect(api.patchOffer).toHaveBeenCalledWith(7, { hidden: false }))
+    expect(onNotice).toHaveBeenCalledWith('success', 'Offer restored.', undefined)
   })
 })

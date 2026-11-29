@@ -247,13 +247,22 @@ Built with React + TypeScript (Vite). The pages are:
   sources with only `none` or `saved` offers, and manual imports
   (`source_id` NULL) contribute no source. The button fans out over the
   existing per-source scan endpoint sequentially and reports per-source
-  failures plus an aggregate summary. The Saved "Show all" link opens the
-  offers page filtered to `application_state=saved`, sorted by save time.
+  failures plus an aggregate summary. Hidden offers stay visible here
+  because the Applications and Saved sections request
+  `include_hidden=true`; hiding only narrows the discovery list. The Saved
+  "Show all" link opens the offers page filtered to
+  `application_state=saved`, sorted by save time.
 - **Offers** (`#/offers`) — the full table with filters (application/offer
   state, remote policy, remote acceptance, minimum title/location affinity,
-  a searchable company combobox, and debounced full-text search), a column
+  a searchable company combobox, visibility, and debounced search), a column
   picker, header-click sorting (including the affinity sorts), a per-page
-  selector and pagination. The header **Add offer** button opens a modal
+  selector and pagination. Search matches the title by default; the
+  **Include descriptions** checkbox widens it to the stored description
+  and is kept as `search_in=all` in the URL. The **Hidden** filter
+  excludes hidden offers by default, can include them, or can show only
+  them (`hidden_only=true` in the URL). Each row has a **Hide** action
+  that removes it optimistically and puts an **Undo** button in the
+  toast; the offer page has the same action and shows a hidden marker. The header **Add offer** button opens a modal
   import form (URL fetch-and-prefill or manual fields). A successful import closes
   the modal, shows the success toast, refreshes the data and opens the new
   or matched offer's detail page. Title and location affinity badges show
@@ -367,8 +376,10 @@ search, `sort`, `order`, `page` and `per_page` on load and rewrite the
 URL as the user changes them. Unknown or invalid values fall back to the
 defaults, and clearing filters removes their parameters. Examples:
 `#/offers?q=sre&remote_policy=remote&application_state=saved&sort=saved&order=desc&page=2&per_page=20`
-and `#/sources?enabled=disabled&status=error&q=board`. The old
-`#/offers?saved=true` preset is gone; use `application_state=saved`.
+and `#/sources?enabled=disabled&status=error&q=board`. Search scope and
+visibility round-trip as `search_in=all`, `include_hidden=true` or
+`hidden_only=true`. The old `#/offers?saved=true` preset is gone; use
+`application_state=saved`.
 Page-size defaults are 50 for
 the Offers page, 20 for the Sources page and 20 for the company-page
 offers panel; the choice is also remembered in `localStorage`

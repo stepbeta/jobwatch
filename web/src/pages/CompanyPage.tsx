@@ -144,6 +144,7 @@ export function CompanyPage({
       .listOffers({
         company_id: id,
         q: offersView.q,
+        include_hidden: true,
         sort: offersView.sort,
         order: offersView.order,
         limit: offersView.perPage,

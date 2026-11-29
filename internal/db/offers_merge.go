@@ -254,15 +254,25 @@ func updateMergedOffer(ctx context.Context, q Querier, from, into model.JobOffer
 			stateChangedAt = from.SavedAt
 		}
 	}
+	// A merge keeps the result hidden only when both offers were hidden;
+	// absorbing an ignored duplicate into a visible offer stays visible.
+	var hiddenAt *time.Time
+	if from.HiddenAt != nil && into.HiddenAt != nil {
+		hiddenAt = from.HiddenAt
+		if into.HiddenAt.Before(*hiddenAt) {
+			hiddenAt = into.HiddenAt
+		}
+	}
 	policy := classify.DeriveRemotePolicy(derefString(location), derefString(rawText))
 	if _, err := q.ExecContext(ctx, `UPDATE job_offers SET
 		url = ?, location = ?, remote_policy = ?, first_seen_at = ?, last_seen_at = ?,
 		offer_state = ?, application_state = ?, saved_at = ?, state_changed_at = ?,
-		raw_text = ?, text_hash = ?, updated_at = ?
+		raw_text = ?, text_hash = ?, hidden_at = ?, updated_at = ?
 		WHERE id = ?`,
 		nullStr(url), nullStr(location), string(policy), model.FormatTime(firstSeen), model.FormatTime(lastSeen),
 		string(mergeOfferState(from.OfferState, into.OfferState)), string(appState), nullStr(savedAt),
-		nullTime(stateChangedAt), nullStr(rawText), nullStr(textHash), model.FormatTime(now), into.ID); err != nil {
+		nullTime(stateChangedAt), nullStr(rawText), nullStr(textHash), nullTime(hiddenAt),
+		model.FormatTime(now), into.ID); err != nil {
 		return fmt.Errorf("update merged offer %d: %w", into.ID, err)
 	}
 	return nil
@@ -428,6 +438,13 @@ func SplitOffer(ctx context.Context, sqlDB *sql.DB, offerID int64, in OfferSplit
 	created, err := InsertOffer(ctx, tx, newOffer, now)
 	if err != nil {
 		return OfferSplitResult{}, err
+	}
+	if original.HiddenAt != nil {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE job_offers SET hidden_at = ? WHERE id = ?`,
+			model.FormatTime(*original.HiddenAt), created.ID); err != nil {
+			return OfferSplitResult{}, fmt.Errorf("copy hidden time to offer %d: %w", created.ID, err)
+		}
 	}
 
 	moveArgs := []any{created.ID, offerID}

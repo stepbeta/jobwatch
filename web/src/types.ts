@@ -91,6 +91,7 @@ export interface Offer {
   updated_at: string
   last_event_at: string | null
   saved_at: string | null
+  hidden_at: string | null
   staleness: Staleness
   raw_text?: string | null
   incomplete_reason?: string

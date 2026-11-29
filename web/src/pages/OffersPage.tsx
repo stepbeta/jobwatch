@@ -6,7 +6,8 @@ import { Modal } from '../components/Modal'
 import { OFFER_COLUMNS, OFFER_SORT_LABELS, OFFER_SORT_VALUES, OfferTable, defaultOfferSortOrder } from '../components/OfferTable'
 import { APP_STATES, OFFER_STATES, REMOTE_POLICIES, appLabel } from '../format'
 import { currentRouteQuery, enumParam, intParam, navigate, replaceRouteQuery } from '../router'
-import type { Company, OfferList } from '../types'
+import type { NoticeAction } from '../App'
+import type { Company, Offer, OfferList } from '../types'
 
 const COLUMNS_KEY = 'offers.columns'
 const PER_PAGE_KEY = 'offers.perPage'
@@ -29,8 +30,11 @@ function triState(value: string | null): boolean | undefined {
   return undefined
 }
 
+type HiddenView = 'include' | 'only'
+
 interface OffersView {
   q?: string
+  search_in?: 'all'
   application_state?: string
   offer_state?: string
   remote_policy?: string
@@ -38,6 +42,7 @@ interface OffersView {
   min_title_affinity?: number
   min_location_affinity?: number
   company_id?: number
+  hidden?: HiddenView
   sort: string
   order: SortOrder
   page: number
@@ -71,6 +76,12 @@ function positiveID(value: number | undefined): number | undefined {
   return value !== undefined && value > 0 ? value : undefined
 }
 
+function hiddenParam(params: URLSearchParams): HiddenView | undefined {
+  if (params.get('hidden_only') === 'true') return 'only'
+  if (params.get('include_hidden') === 'true') return 'include'
+  return undefined
+}
+
 export function readOffersView(): OffersView {
   const params = currentRouteQuery()
   const sort = enumParam(params, 'sort', OFFER_SORT_VALUES) ?? DEFAULT_SORT
@@ -79,6 +90,7 @@ export function readOffersView(): OffersView {
   const page = intParam(params, 'page')
   return {
     q: params.get('q')?.trim() || undefined,
+    search_in: params.get('search_in') === 'all' ? 'all' : undefined,
     application_state: enumParam(params, 'application_state', APP_STATES),
     offer_state: enumParam(params, 'offer_state', OFFER_STATES),
     remote_policy: enumParam(params, 'remote_policy', REMOTE_POLICIES),
@@ -86,6 +98,7 @@ export function readOffersView(): OffersView {
     min_title_affinity: scoreParam(intParam(params, 'min_title_affinity')),
     min_location_affinity: scoreParam(intParam(params, 'min_location_affinity')),
     company_id: positiveID(intParam(params, 'company_id')),
+    hidden: hiddenParam(params),
     sort,
     order: rawOrder ?? defaultOfferSortOrder(sort),
     page: page !== undefined && page > 0 ? page : 1,
@@ -96,6 +109,7 @@ export function readOffersView(): OffersView {
 function viewQuery(view: OffersView): OfferQuery {
   return {
     q: view.q,
+    search_in: view.search_in,
     application_state: view.application_state,
     offer_state: view.offer_state,
     remote_policy: view.remote_policy,
@@ -103,6 +117,8 @@ function viewQuery(view: OffersView): OfferQuery {
     min_title_affinity: view.min_title_affinity,
     min_location_affinity: view.min_location_affinity,
     company_id: view.company_id,
+    include_hidden: view.hidden === 'include' ? true : undefined,
+    hidden_only: view.hidden === 'only' ? true : undefined,
     sort: view.sort,
     order: view.order,
     limit: view.perPage,
@@ -113,6 +129,7 @@ function viewQuery(view: OffersView): OfferQuery {
 function writeURL(view: OffersView): void {
   const params = new URLSearchParams()
   if (view.q) params.set('q', view.q)
+  if (view.search_in === 'all') params.set('search_in', 'all')
   if (view.application_state) params.set('application_state', view.application_state)
   if (view.offer_state) params.set('offer_state', view.offer_state)
   if (view.remote_policy) params.set('remote_policy', view.remote_policy)
@@ -123,6 +140,8 @@ function writeURL(view: OffersView): void {
   if (view.min_location_affinity !== undefined)
     params.set('min_location_affinity', String(view.min_location_affinity))
   if (view.company_id !== undefined) params.set('company_id', String(view.company_id))
+  if (view.hidden === 'include') params.set('include_hidden', 'true')
+  if (view.hidden === 'only') params.set('hidden_only', 'true')
   if (view.sort !== DEFAULT_SORT || view.order !== defaultOfferSortOrder(DEFAULT_SORT)) {
     params.set('sort', view.sort)
     params.set('order', view.order)
@@ -139,7 +158,7 @@ export function OffersPage({
 }: {
   refreshToken: number
   onDataChanged: () => void
-  onNotice: (kind: 'info' | 'success' | 'error', text: string) => void
+  onNotice: (kind: 'info' | 'success' | 'error', text: string, action?: NoticeAction) => void
 }) {
   const [view, setView] = useState<OffersView>(() => readOffersView())
   const [search, setSearch] = useState(() => view.q ?? '')
@@ -222,6 +241,44 @@ export function OffersPage({
     setView((v) => ({ ...v, perPage: value, page: 1 }))
   }
 
+  async function undoHide(offer: Offer) {
+    try {
+      await api.patchOffer(offer.id, { hidden: false })
+      onDataChanged()
+      onNotice('success', `"${offer.title}" restored.`)
+    } catch (err) {
+      const text = errorMessage(err)
+      setError(text)
+      onNotice('error', text)
+    }
+  }
+
+  async function hideOffer(offer: Offer) {
+    const previous = offers
+    setOffers((current) =>
+      current
+        ? {
+            ...current,
+            offers: current.offers.filter((o) => o.id !== offer.id),
+            total: Math.max(0, current.total - 1),
+          }
+        : current,
+    )
+    try {
+      await api.patchOffer(offer.id, { hidden: true })
+      onDataChanged()
+      onNotice('success', `"${offer.title}" hidden.`, {
+        label: 'Undo',
+        onClick: () => void undoHide(offer),
+      })
+    } catch (err) {
+      setOffers(previous)
+      const text = errorMessage(err)
+      setError(text)
+      onNotice('error', text)
+    }
+  }
+
   const limit = offers?.limit ?? view.perPage
   const offset = offers?.offset ?? (view.page - 1) * view.perPage
   const total = offers?.total ?? 0
@@ -233,7 +290,9 @@ export function OffersPage({
       view.remote_accepted !== undefined ||
       view.min_title_affinity !== undefined ||
       view.min_location_affinity !== undefined ||
-      view.company_id !== undefined,
+      view.company_id !== undefined ||
+      view.hidden !== undefined ||
+      view.search_in !== undefined,
   )
 
   return (
@@ -256,10 +315,18 @@ export function OffersPage({
             Search
             <input
               type="search"
-              placeholder="title or description (FTS)"
+              placeholder="title"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+          </label>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={view.search_in === 'all'}
+              onChange={(e) => patchView({ search_in: e.target.checked ? 'all' : undefined })}
+            />
+            Include descriptions
           </label>
           <label>
             Application
@@ -348,6 +415,19 @@ export function OffersPage({
             onChange={(company_id) => patchView({ company_id })}
           />
           <label>
+            Hidden
+            <select
+              value={view.hidden ?? ''}
+              onChange={(e) =>
+                patchView({ hidden: e.target.value === '' ? undefined : (e.target.value as HiddenView) })
+              }
+            >
+              <option value="">Exclude</option>
+              <option value="include">Include</option>
+              <option value="only">Only hidden</option>
+            </select>
+          </label>
+          <label>
             Sort
             <select
               value={view.sort}
@@ -406,6 +486,7 @@ export function OffersPage({
             sort={view.sort}
             order={view.order}
             onSort={handleSort}
+            onHide={(offer) => void hideOffer(offer)}
           />
         ) : null}
 

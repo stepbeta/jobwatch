@@ -1858,6 +1858,17 @@ details.panel > summary {
   color: inherit;
 }
 
+.toast-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+}
+
+.hidden-flag {
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* empty states */
 .empty-state {
   display: flex;
