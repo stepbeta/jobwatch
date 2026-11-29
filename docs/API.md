@@ -211,8 +211,9 @@ this filter and its `total` for the item count.
 Hidden offers are excluded by default, and the response `total` reflects
 the visibility filter. `include_hidden=true` returns both kinds; the UI
 sends `hidden_only=true` for its "Hidden only" view. Other views (the
-dashboard, company page and saved list) keep their own visibility rules
-and do not drop hidden offers.
+dashboard, company page, saved list, incomplete page, nav count and
+merge-candidate picker) pass `include_hidden=true` and do not drop hidden
+offers.
 
 `recent_event` orders by the latest timeline event, falling back to
 `updated_at` when an offer has no events (used by the dashboard's

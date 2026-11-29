@@ -66,7 +66,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     api
-      .listOffers({ incomplete: true, limit: 1 })
+      .listOffers({ incomplete: true, include_hidden: true, limit: 1 })
       .then((r) => {
         if (!cancelled) setIncompleteCount(r.total)
       })

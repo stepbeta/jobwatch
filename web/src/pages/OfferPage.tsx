@@ -648,7 +648,11 @@ export function OfferPage({
     setMergeCandidates([])
     setMergeTargetID('')
     try {
-      const res = await api.listOffers({ company_id: detail.company.id, limit: 200 })
+      const res = await api.listOffers({
+        company_id: detail.company.id,
+        include_hidden: true,
+        limit: 200,
+      })
       const candidates = res.offers.filter((o) => o.id !== id)
       const suggested = new Set(detail.possible_duplicates.map((d) => d.id))
       const preferred = preferredID !== undefined && candidates.some((o) => o.id === preferredID)

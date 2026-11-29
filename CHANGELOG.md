@@ -21,6 +21,9 @@
 #### Changed
 - `q` searches the FTS title column by default. Descriptions are matched only
   with `search_in=all`, which the new checkbox sets.
+- Non-discovery views keep hidden offers: the dashboard Applications/Saved
+  sections, company offers panel, incomplete page and nav count, and the
+  merge-candidate picker all request `include_hidden=true`.
 - A merge keeps the result hidden only when both offers were hidden (earlier
   time); a split copies the original hidden time to the new offer.
 - Migration 0022 adds the nullable `job_offers.hidden_at` column; existing

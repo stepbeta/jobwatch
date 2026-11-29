@@ -249,9 +249,11 @@ Built with React + TypeScript (Vite). The pages are:
   existing per-source scan endpoint sequentially and reports per-source
   failures plus an aggregate summary. Hidden offers stay visible here
   because the Applications and Saved sections request
-  `include_hidden=true`; hiding only narrows the discovery list. The Saved
-  "Show all" link opens the offers page filtered to
-  `application_state=saved`, sorted by save time.
+  `include_hidden=true`; hiding only narrows the discovery list. The
+  incomplete page and its nav count, the company offers panel and the
+  merge-candidate picker also include hidden offers. The Saved "Show all"
+  link opens the offers page filtered to `application_state=saved`, sorted
+  by save time.
 - **Offers** (`#/offers`) — the full table with filters (application/offer
   state, remote policy, remote acceptance, minimum title/location affinity,
   a searchable company combobox, visibility, and debounced search), a column

@@ -134,6 +134,20 @@ describe('App connection banner', () => {
   })
 })
 
+describe('App incomplete count', () => {
+  it('counts hidden incomplete offers too', async () => {
+    render(<App />)
+
+    await waitFor(() =>
+      expect(api.listOffers).toHaveBeenCalledWith({
+        incomplete: true,
+        include_hidden: true,
+        limit: 1,
+      }),
+    )
+  })
+})
+
 describe('Toast actions', () => {
   it('renders an optional action and dismisses the toast when it is used', () => {
     const onDismiss = vi.fn()

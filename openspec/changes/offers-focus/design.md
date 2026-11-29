@@ -39,15 +39,18 @@ same information.
 The default list adds `hidden_at IS NULL`; `include_hidden=true` removes that
 predicate and `hidden_only=true` requires it. The dashboard is application-driven
 and stays unchanged: a hidden offer the user is still tracking must not disappear
-from the Applications table. The same applies to company and saved views. This is
-deliberate: "hidden" means "out of the discovery list", not "everywhere".
+from the Applications table. The same applies to company, saved, incomplete and
+merge-candidate views, which request `include_hidden=true`. This is deliberate:
+"hidden" means "out of the discovery list", not "everywhere".
 
 ### Hiding is a PATCH, and undo is another PATCH
 
 `offerPatch` accepts `hidden` and `UpdateOfferFields` writes `hidden_at = now` or
 NULL. No event, no state change, no snapshot. The row action optimistically
-removes the row; the toast's Undo sends the inverse PATCH. If either request
-fails, the row is restored and the existing error path reports it.
+removes the row; the toast's Undo sends the inverse PATCH. A failed hide
+restores the row. A failed Undo leaves the row hidden, matching the still-hidden
+server state, and the existing error path reports the failure; the Hidden filter
+is the durable fallback.
 
 The toast stack gains an optional action (`label` + callback) so the undo button
 is rendered inside the existing toast, dies with it after eight seconds, and

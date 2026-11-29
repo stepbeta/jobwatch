@@ -84,6 +84,9 @@ describe('IncompletePage', () => {
     render(<IncompletePage refreshToken={0} onDataChanged={vi.fn()} onNotice={vi.fn()} />)
 
     expect(await screen.findByText('1 item')).toBeTruthy()
+    expect(api.listOffers).toHaveBeenCalledWith(
+      expect.objectContaining({ incomplete: true, include_hidden: true }),
+    )
     expect(screen.getByText('Missing company')).toBeTruthy()
     expect(screen.getByText('Mystery Co')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Mystery Role' })).toBeTruthy()

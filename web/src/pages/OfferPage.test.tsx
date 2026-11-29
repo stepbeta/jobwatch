@@ -431,7 +431,13 @@ describe('OfferPage header and description editor', () => {
     expect(within(notice).getByText('Acme board · Manual import')).toBeTruthy()
 
     await user.click(within(notice).getByRole('button', { name: 'Merge…' }))
-    await waitFor(() => expect(api.listOffers).toHaveBeenCalledWith({ company_id: 2, limit: 200 }))
+    await waitFor(() =>
+      expect(api.listOffers).toHaveBeenCalledWith({
+        company_id: 2,
+        include_hidden: true,
+        limit: 200,
+      }),
+    )
     const select = (await screen.findByLabelText('Merge into')) as HTMLSelectElement
     await waitFor(() => expect(select.value).toBe('9'))
     expect(

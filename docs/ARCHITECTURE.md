@@ -390,8 +390,9 @@ to the FTS `title` column (`title : (query)`); `SearchIn = all` uses the
 raw query across title and description. The visibility filter
 (`HideDefault`, `HideInclude`, `HideOnly`) is applied in SQL; only the
 offers list uses the default exclusion. The company endpoint opts into
-`HideInclude`, and the dashboard's Applications/Saved requests pass
-`include_hidden=true`, so hidden offers stay visible outside discovery.
+`HideInclude`, and the dashboard Applications/Saved requests, incomplete
+page and count, and merge-candidate picker pass `include_hidden=true`, so
+hidden offers stay visible outside discovery.
 `recent_event` sorts by `MAX(events.occurred_at)` with `updated_at` as
 fallback. Detail responses join provenance with source names, events,
 application-state history, offer notes, the snapshot version history
