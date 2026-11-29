@@ -70,6 +70,7 @@ function makeOffer(overrides: Partial<Offer> = {}): Offer {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    hidden_at: null,
     staleness: { level: 'ok', days: 0, clock: '' },
     ...overrides,
   }
@@ -144,6 +145,7 @@ describe('CompanyPage offers table', () => {  it('loads offers server-side with 
         expect.objectContaining({
           company_id: 5,
           q: 'sre',
+          include_hidden: true,
           sort: 'title',
           order: 'asc',
           limit: 20,

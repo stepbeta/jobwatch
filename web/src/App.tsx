@@ -23,10 +23,16 @@ export interface BatchScanOutcome {
   error?: string
 }
 
-interface Toast {
+export interface NoticeAction {
+  label: string
+  onClick: () => void
+}
+
+export interface Toast {
   id: number
   kind: NoticeKind
   text: string
+  action?: NoticeAction
 }
 
 let toastSeq = 0
@@ -60,7 +66,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     api
-      .listOffers({ incomplete: true, limit: 1 })
+      .listOffers({ incomplete: true, include_hidden: true, limit: 1 })
       .then((r) => {
         if (!cancelled) setIncompleteCount(r.total)
       })
@@ -74,9 +80,9 @@ export default function App() {
 
   const refreshData = useCallback(() => setRefreshToken((t) => t + 1), [])
 
-  const notify = useCallback((kind: NoticeKind, text: string) => {
+  const notify = useCallback((kind: NoticeKind, text: string, action?: NoticeAction) => {
     const id = ++toastSeq
-    setToasts((prev) => [...prev, { id, kind, text }])
+    setToasts((prev) => [...prev, { id, kind, text, action }])
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id))
     }, toastTTL)
@@ -169,27 +175,55 @@ export default function App() {
         )}
       </Shell>
 
-      {toasts.length > 0 && (
-        <div className="toast-stack" aria-live="polite">
-          {toasts.map((t) => (
-            <div
-              key={t.id}
-              className={`toast toast-${t.kind}`}
-              role={t.kind === 'error' ? 'alert' : 'status'}
-            >
-              <span>{t.text}</span>
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))}
+      />
+    </>
+  )
+}
+
+export function ToastStack({
+  toasts,
+  onDismiss,
+}: {
+  toasts: Toast[]
+  onDismiss: (id: number) => void
+}) {
+  if (toasts.length === 0) return null
+  return (
+    <div className="toast-stack" aria-live="polite">
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          className={`toast toast-${t.kind}`}
+          role={t.kind === 'error' ? 'alert' : 'status'}
+        >
+          <span>{t.text}</span>
+          <div className="toast-actions">
+            {t.action && (
               <button
                 type="button"
                 className="link-button"
-                aria-label="Dismiss notification"
-                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+                onClick={() => {
+                  onDismiss(t.id)
+                  t.action?.onClick()
+                }}
               >
-                Dismiss
+                {t.action.label}
               </button>
-            </div>
-          ))}
+            )}
+            <button
+              type="button"
+              className="link-button"
+              aria-label="Dismiss notification"
+              onClick={() => onDismiss(t.id)}
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
-      )}
-    </>
+      ))}
+    </div>
   )
 }

@@ -67,6 +67,7 @@ export function Dashboard({
       .listOffers({
         has_application: true,
         ...queryFor(hideClosed),
+        include_hidden: true,
         sort: 'recent_event',
         limit: 20,
       })
@@ -86,6 +87,7 @@ export function Dashboard({
     api
       .listOffers({
         application_state: 'saved',
+        include_hidden: true,
         sort: 'saved',
         limit: 200,
       })
@@ -109,8 +111,13 @@ export function Dashboard({
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      api.listOffers({ has_application: true, limit: 1 }),
-      api.listOffers({ has_application: true, application_state: 'negative', limit: 1 }),
+      api.listOffers({ has_application: true, include_hidden: true, limit: 1 }),
+      api.listOffers({
+        has_application: true,
+        application_state: 'negative',
+        include_hidden: true,
+        limit: 1,
+      }),
     ])
       .then(([all, closed]) => {
         if (!cancelled) {
@@ -282,6 +289,7 @@ async function fetchAllApplications(hideClosed: boolean): Promise<Offer[]> {
     const page = await api.listOffers({
       has_application: true,
       ...queryFor(hideClosed),
+      include_hidden: true,
       sort: 'recent_event',
       limit: applicationPageSize,
       offset,

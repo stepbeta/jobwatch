@@ -69,7 +69,7 @@ func TestListOffers(t *testing.T) {
 		{"remote not accepted", "/api/offers?remote_accepted=false", 2, 2},
 		{"company", "/api/offers?company_id=2", 2, 2},
 		{"has application", "/api/offers?has_application=true&sort=recent_event", 2, 2},
-		{"full text", "/api/offers?q=kubernetes", 1, 1},
+		{"full text", "/api/offers?q=kubernetes&search_in=all", 1, 1},
 		{"pagination", "/api/offers?limit=2&offset=2", 4, 2},
 		{"affinity pagination", "/api/offers?sort=title_affinity&order=desc&limit=2&offset=1", 4, 2},
 		{"limit capped response", "/api/offers?limit=200", 4, 4},
@@ -1026,4 +1026,90 @@ func TestImportComputesAffinityAtReadTime(t *testing.T) {
 	if got.Offers[1].TitleAffinity < got.Offers[0].TitleAffinity {
 		t.Errorf("title affinity sort not ascending: %+v", got.Offers)
 	}
+}
+
+func TestPatchOfferHidden(t *testing.T) {
+	ts := newTestServer(t)
+	seedOfferSet(t, ts)
+
+	rec := ts.do(t, "PATCH", "/api/offers/1", map[string]any{"hidden": true})
+	wantCode(t, rec, 200)
+	offer := decodeBody[struct {
+		Offer offerJSON `json:"offer"`
+	}](t, rec).Offer
+	if offer.HiddenAt == nil {
+		t.Fatalf("hidden_at = nil after hide")
+	}
+	if offer.ApplicationState != "applied" {
+		t.Errorf("hiding changed application_state to %q", offer.ApplicationState)
+	}
+	var eventCount int
+	if err := ts.db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM events WHERE offer_id = 1`).Scan(&eventCount); err != nil {
+		t.Fatal(err)
+	}
+	if eventCount != 0 {
+		t.Errorf("hiding wrote %d events, want 0", eventCount)
+	}
+
+	list := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers", nil))
+	if list.Total != 3 {
+		t.Errorf("default total = %d, want 3", list.Total)
+	}
+	for _, o := range list.Offers {
+		if o.ID == 1 {
+			t.Errorf("hidden offer returned by default")
+		}
+	}
+	only := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers?hidden_only=true", nil))
+	if only.Total != 1 || len(only.Offers) != 1 || only.Offers[0].ID != 1 {
+		t.Errorf("hidden_only list = %+v", only)
+	}
+	all := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers?include_hidden=true", nil))
+	if all.Total != 4 {
+		t.Errorf("include_hidden total = %d, want 4", all.Total)
+	}
+
+	rec = ts.do(t, "PATCH", "/api/offers/1", map[string]any{"hidden": false})
+	wantCode(t, rec, 200)
+	offer = decodeBody[struct {
+		Offer offerJSON `json:"offer"`
+	}](t, rec).Offer
+	if offer.HiddenAt != nil {
+		t.Errorf("hidden_at = %v after undo, want nil", offer.HiddenAt)
+	}
+
+	// An empty patch is still a client error, and the two hidden modes
+	// cannot be requested together.
+	wantErrorCode(t, ts.do(t, "PATCH", "/api/offers/1", map[string]any{}), 400, "validation_failed")
+	wantErrorCode(t, ts.do(t, "GET", "/api/offers?include_hidden=true&hidden_only=true", nil),
+		400, "validation_failed")
+	wantErrorCode(t, ts.do(t, "GET", "/api/offers?hidden_only=maybe", nil), 400, "validation_failed")
+}
+
+func TestListOffersSearchScope(t *testing.T) {
+	ts := newTestServer(t)
+	acme := ts.seedCompany(t, "Acme")
+	titleHit := ts.seedOffer(t, acme, "DevOps Engineer", "Paris", model.AppNone, model.RemoteFull)
+	descHit := ts.seedOffer(t, acme, "Enterprise Account Executive", "Lyon", model.AppNone, model.RemoteFull)
+	if _, err := ts.db.ExecContext(context.Background(),
+		`UPDATE job_offers SET raw_text = 'Nice to have: DevOps collaboration' WHERE id = ?`, descHit.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	titleOnly := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers?q=devops", nil))
+	if titleOnly.Total != 1 || titleOnly.Offers[0].ID != titleHit.ID {
+		t.Errorf("default search = %+v, want only title hit", titleOnly.Offers)
+	}
+	explicitTitle := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers?q=devops&search_in=title", nil))
+	if explicitTitle.Total != 1 || explicitTitle.Offers[0].ID != titleHit.ID {
+		t.Errorf("search_in=title = %+v, want only title hit", explicitTitle.Offers)
+	}
+	all := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers?q=devops&search_in=all", nil))
+	if all.Total != 2 {
+		t.Errorf("search_in=all total = %d, want 2", all.Total)
+	}
+	wantErrorCode(t, ts.do(t, "GET", "/api/offers?search_in=bogus", nil), 400, "validation_failed")
+	wantErrorCode(t, ts.do(t, "GET", `/api/offers?q="unterminated`, nil), 400, "invalid_query")
+	wantErrorCode(t, ts.do(t, "GET", `/api/offers?q="unterminated&search_in=all`, nil), 400, "invalid_query")
 }

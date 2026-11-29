@@ -124,6 +124,7 @@ type offerJSON struct {
 	UpdatedAt            string           `json:"updated_at"`
 	LastEventAt          *string          `json:"last_event_at"`
 	SavedAt              *string          `json:"saved_at"`
+	HiddenAt             *string          `json:"hidden_at"`
 	Staleness            stalenessJSON    `json:"staleness"`
 	RawText              *string          `json:"raw_text,omitempty"`
 	IncompleteReason     string           `json:"incomplete_reason,omitempty"`
@@ -161,6 +162,7 @@ func offerModelToJSON(o model.JobOffer, companyName string, p model.SearchProfil
 		LastSeenAt:           model.FormatTime(o.LastSeenAt),
 		UpdatedAt:            model.FormatTime(o.UpdatedAt),
 		SavedAt:              timeStringPtr(o.SavedAt),
+		HiddenAt:             timeStringPtr(o.HiddenAt),
 		IncompleteReason:     string(o.IncompleteReason),
 		IncompleteRaw:        rawJSON(o.IncompleteRaw),
 	}

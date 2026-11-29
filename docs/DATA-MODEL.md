@@ -33,6 +33,7 @@ constraints for their small fixed vocabularies.
 | 0019 | `0019_offer_contacts.sql` | OpenSpec change `offer-contacts`: creates `offer_contacts` (one person per offer with required name, optional role and link) and an index on `offer_id`. Additive: no existing table, column, row or ID changes |
 | 0020 | `0020_application_timeline.sql` | OpenSpec change `application-timeline`: adds `job_offers.state_changed_at`, creates `state_changes` (append-only state history) and `application_age_rules`, and seeds one rule per application state. Additive: no existing row is rewritten; the Go backfill fills history and `state_changed_at` on the first open after the migration |
 | 0021 | `0021_backfill_source_company.sql` | OpenSpec change `source-company-attribution`: data-only, idempotent backfill of `sources.config_json.company` for sources without a declaration whose usable offers all resolve to exactly one company. The company's display name is copied with `json_set`; malformed config and existing declarations are skipped, and sources with no offers or several companies are unchanged. Every other config key is preserved |
+| 0022 | `0022_offer_visibility.sql` | OpenSpec change `offers-focus`: additive `ALTER TABLE job_offers ADD COLUMN hidden_at TEXT`. NULL means visible; a value is the UTC RFC3339 time the user hid the offer. Existing rows read as visible. The column is independent of `offer_state` and `application_state` |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -267,6 +268,7 @@ them or keeping a user-edited source is safe.
 | match_reasons_json | TEXT | **Deprecated since 0015, unused.** Legacy stored reason strings; reasons are computed from the current profile at read time |
 | saved_at | TEXT | NULL unless `application_state = 'saved'`; otherwise the UTC RFC3339 time the offer entered the saved state. Set when the state becomes `saved`, cleared when it leaves `saved` |
 | state_changed_at | TEXT | ADDED in 0020. Effective time the current application state was entered, written in the same transaction as the matching `state_changes` row. NULL when no transition is known (an offer that never left `none`); backfilled from the last known event, `saved_at` for an untouched saved offer, or the last update time for a reconciliation row |
+| hidden_at | TEXT | ADDED in 0022. NULL means visible; a value is the UTC RFC3339 time the user hid the offer. Independent of both state axes: hiding writes no event or history. Cleared by unhide. A merge keeps it only when both offers were hidden (earlier time); a split copies it to the new offer |
 | incomplete_reason | TEXT | NULL for a usable offer; otherwise `missing_company`, `missing_title` or `missing_company_title` (validated in Go) |
 | incomplete_raw | TEXT | JSON object with the values the source reported for an incomplete item. Kept after a repair as the durable marker that protects the user's title and location from later scans |
 | created_at, updated_at | TEXT | |
@@ -803,5 +805,7 @@ read-only and does not change either offer.
 
 ## Full-text search exposure
 
-`job_offers_fts` backs `GET /api/offers?q=`. `notes_fts` is maintained by
+`job_offers_fts` backs `GET /api/offers?q=`. The default query is scoped
+to the `title` column; `search_in=all` uses the raw query against both
+columns. `notes_fts` is maintained by
 the triggers but is not exposed through a search endpoint yet.

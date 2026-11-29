@@ -66,7 +66,7 @@ export function IncompletePage({
     let cancelled = false
     setLoading(true)
     api
-      .listOffers({ incomplete: true, sort: 'last_seen', limit: 200 })
+      .listOffers({ incomplete: true, include_hidden: true, sort: 'last_seen', limit: 200 })
       .then((r) => {
         if (!cancelled) {
           setOffers(r)

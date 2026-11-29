@@ -95,6 +95,7 @@ func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
 	}
 	offers, err := db.QueryOffers(ctx, s.DB, db.OfferQuery{
 		CompanyID: &c.ID,
+		Hidden:    db.HideInclude,
 		Sort:      db.SortLastSeen,
 		Limit:     maxOfferLimit,
 	})

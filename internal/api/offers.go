@@ -56,6 +56,13 @@ func parseOfferQuery(r *http.Request) (offerListQuery, error) {
 	var q offerListQuery
 	f := &q.Filter
 	f.Search = strings.TrimSpace(r.URL.Query().Get("q"))
+	f.SearchIn = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("search_in")))
+	if !db.ValidSearchIn(f.SearchIn) {
+		return q, fmt.Errorf("search_in must be title or all")
+	}
+	if f.SearchIn == "" {
+		f.SearchIn = db.SearchInTitle
+	}
 
 	apps, err := queryEnumList(r, "application_state", model.ApplicationState.Valid)
 	if err != nil {
@@ -98,6 +105,27 @@ func parseOfferQuery(r *http.Request) (offerListQuery, error) {
 			return q, fmt.Errorf("incomplete must be true or false")
 		}
 		f.IncompleteOnly = v
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("include_hidden")); raw != "" {
+		v, err := strconv.ParseBool(raw)
+		if err != nil {
+			return q, fmt.Errorf("include_hidden must be true or false")
+		}
+		if v {
+			f.Hidden = db.HideInclude
+		}
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("hidden_only")); raw != "" {
+		v, err := strconv.ParseBool(raw)
+		if err != nil {
+			return q, fmt.Errorf("hidden_only must be true or false")
+		}
+		if v {
+			if f.Hidden == db.HideInclude {
+				return q, fmt.Errorf("include_hidden and hidden_only cannot both be true")
+			}
+			f.Hidden = db.HideOnly
+		}
 	}
 
 	q.Sort = strings.TrimSpace(r.URL.Query().Get("sort"))
@@ -487,6 +515,7 @@ type offerPatch struct {
 	OfferState       *string         `json:"offer_state"`
 	Location         json.RawMessage `json:"location"`
 	Description      json.RawMessage `json:"description"`
+	Hidden           *bool           `json:"hidden"`
 }
 
 func (s *Server) patchOffer(w http.ResponseWriter, r *http.Request) {
@@ -542,9 +571,12 @@ func (s *Server) patchOffer(w http.ResponseWriter, r *http.Request) {
 		desc = strings.TrimSpace(desc)
 		u.Description = &desc
 	}
-	if u.ApplicationState == nil && u.OfferState == nil && u.Location == nil && u.Description == nil {
+	if in.Hidden != nil {
+		u.Hidden = in.Hidden
+	}
+	if u.ApplicationState == nil && u.OfferState == nil && u.Location == nil && u.Description == nil && u.Hidden == nil {
 		writeError(w, http.StatusBadRequest, "validation_failed",
-			"nothing to update: provide application_state, offer_state, location or description")
+			"nothing to update: provide application_state, offer_state, location, description or hidden")
 		return
 	}
 

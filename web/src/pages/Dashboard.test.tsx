@@ -34,6 +34,7 @@ function makeOffer(overrides: Partial<Offer> = {}): Offer {
     match_reasons: { title: [], location: [] },
     last_event_at: null,
     saved_at: null,
+    hidden_at: null,
     staleness: { level: 'ok', days: 0, clock: '' },
     ...overrides,
   }
@@ -175,7 +176,11 @@ describe('Dashboard', () => {
 
     await screen.findByText('Saved role')
     expect(api.listOffers).toHaveBeenCalledWith(
-      expect.objectContaining({ application_state: 'saved', sort: 'saved' }),
+      expect.objectContaining({
+        application_state: 'saved',
+        include_hidden: true,
+        sort: 'saved',
+      }),
     )
   })
 
@@ -188,6 +193,7 @@ describe('Dashboard', () => {
       .mock.calls.map(([query]) => query)
       .find((query) => query?.has_application)
     expect(applicationsCall?.application_state).toBeUndefined()
+    expect(applicationsCall?.include_hidden).toBe(true)
     expect(
       (screen.getByLabelText('Hide closed applications') as HTMLInputElement).checked,
     ).toBe(false)
@@ -233,6 +239,7 @@ describe('Dashboard', () => {
       .mock.calls.map(([query]) => query)
       .find((query) => query?.has_application)
     expect(applicationsCall?.application_state).toBeUndefined()
+    expect(applicationsCall?.include_hidden).toBe(true)
     expect(
       (screen.getByLabelText('Hide closed applications') as HTMLInputElement).checked,
     ).toBe(false)
