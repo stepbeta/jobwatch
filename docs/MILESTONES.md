@@ -1337,9 +1337,10 @@ Done criteria (all met):
 
 ## Offers focus — DONE
 
-OpenSpec change `offers-focus`, implemented through task group 5. The
-change is not archived yet; its `offer-lifecycle` delta is still under
-`openspec/changes/offers-focus/`.
+OpenSpec change `offers-focus`, implemented through task group 5 and
+archived. Its `offer-lifecycle` delta is synced into
+`openspec/specs/offer-lifecycle/spec.md`; the change lives under
+`openspec/changes/archive/2026-11-29-offers-focus/`.
 
 Done criteria (all met):
 - [x] The live database was backed up with
@@ -1360,7 +1361,7 @@ Done criteria (all met):
 - [x] The Hidden filter and Include descriptions checkbox round-trip in
   the offers URL.
 - [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
-  pass; `openspec validate offers-focus` passes.
+  pass; `openspec validate --specs` passes after the archive sync.
 
 ## Known gaps (current)
 
