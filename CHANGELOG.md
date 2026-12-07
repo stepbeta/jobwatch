@@ -24,6 +24,8 @@
   `Links & duplicates` panel. The summary always shows the link count and, while
   suggestions remain, the duplicate count; provenance cards, duplicate rows with
   their sources, split controls and the open/merge actions live inside.
+- Documents is now a collapsed panel whose summary shows the file count; the
+  list, kind filter, add-another action and upload form live inside.
 - The offer detail sections sit on a 12-column grid: description, links and
   documents span the full width, Timeline and State history share a row, Notes
   and Contacts share a row, and every section stacks in one column at 900px or

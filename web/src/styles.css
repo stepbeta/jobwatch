@@ -987,6 +987,22 @@ details.panel > summary {
 }
 
 /* offer documents */
+.documents-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.documents-summary .summary-count {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.documents-hint {
+  margin: 0;
+}
+
 .documents-list {
   display: flex;
   flex-direction: column;

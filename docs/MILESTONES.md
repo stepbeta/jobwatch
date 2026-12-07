@@ -1424,6 +1424,8 @@ Done criteria (all met):
   and stacks every section at 900px.
 - [x] Secondary actions are icon buttons with an accessible name and tooltip;
   primary and save actions keep their text labels.
+- [x] Documents is a collapsed panel whose summary shows the file count, with
+  the list, kind filter, add-another action and upload form inside.
 - [x] Long notes clamp to four lines with `Show more` / `Show less`; a note
   that fits shows no toggle.
 - [x] `go build ./...`, `go vet ./...`, `go test ./...`, `make test`,
@@ -1437,7 +1439,7 @@ Done criteria (all met):
 | Choice | Reason |
 |---|---|
 | Sections receive data and callbacks; the page keeps all state | a note pins to an event, a document reloads the detail and a merge changes the route, so lifting state into sections would split one source of truth |
-| Description and Links & duplicates start collapsed; working sections stay open | keeps the page short without hiding the timeline, notes or contacts |
+| Description, Links & duplicates and Documents start collapsed; timeline, state history, notes and contacts stay open | keeps the page short without hiding the working surfaces; each collapsed summary still reports its counts and a preview |
 | The summary carries no buttons | a control inside `<summary>` competes with the native toggle; the add/edit entry point lives in the expanded body |
 | Duplicate dismissal is browser-local | same pattern and limitation as the company page; the merge picker still lists every same-company offer |
 | Long notes use a 280-character fallback when layout cannot be measured | keeps the toggle deterministic in jsdom and other non-layout environments |

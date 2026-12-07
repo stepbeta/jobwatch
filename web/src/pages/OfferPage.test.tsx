@@ -935,6 +935,32 @@ describe('OfferPage documents', () => {
     expect(screen.getByText('Choose PDF…')).toBeTruthy()
   })
 
+  it('starts collapsed and keeps the file count in the summary', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        attachments: [
+          makeAttachment(),
+          makeAttachment({ id: 5, sha256: 'beef', filename: 'cv-2026-v2.pdf' }),
+        ],
+      }),
+    )
+    renderPage()
+
+    await screen.findByText('cv-2026.pdf')
+    const panel = document.getElementById('documents') as HTMLDetailsElement
+    expect(panel.tagName).toBe('DETAILS')
+    expect(panel.open).toBe(false)
+    const summary = panel.querySelector('summary') as HTMLElement
+    expect(summary.textContent).toContain('Documents')
+    expect(summary.textContent).toContain('2 files')
+    expect(within(summary).queryByRole('button')).toBeNull()
+
+    await user.click(summary)
+    expect(panel.open).toBe(true)
+    expect(within(panel).getByRole('button', { name: 'Add another document' })).toBeTruthy()
+  })
+
   it('reveals the upload row through Add another when documents exist', async () => {
     const user = userEvent.setup()
     vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ attachments: [makeAttachment()] }))
@@ -1011,7 +1037,7 @@ describe('OfferPage documents', () => {
     renderPage()
 
     await screen.findByText('cv-2026.pdf')
-    const section = document.querySelector('section.documents') as HTMLElement
+    const section = document.getElementById('documents') as HTMLElement
     expect(within(section).getByText('2 files')).toBeTruthy()
     const badges = Array.from(section.querySelectorAll('.kind-badge')).map((b) => b.textContent)
     expect(badges).toEqual(['CV', 'Cover letter'])
@@ -1056,7 +1082,7 @@ describe('OfferPage documents', () => {
     const { onNotice } = renderPage()
 
     await screen.findByText('cv-2026.pdf')
-    const section = document.querySelector('section.documents') as HTMLElement
+    const section = document.getElementById('documents') as HTMLElement
     await user.click(within(section).getByRole('button', { name: 'Detach cv-2026.pdf' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/The stored file is deleted only/)).toBeTruthy()

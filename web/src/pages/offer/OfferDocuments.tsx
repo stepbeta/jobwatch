@@ -54,31 +54,33 @@ export function OfferDocuments({
       : attachments.filter((a) => a.kind === activeDocFilter)
 
   return (
-    <section className="panel documents span-12" id="documents">
-      <div className="section-head">
-        <h2>Documents</h2>
-        <div className="documents-meta">
-          <span className="muted">
+    <details className="panel documents span-12" id="documents">
+      <summary>
+        <span className="documents-summary">
+          <span className="documents-summary-title">Documents</span>
+          <span className="muted summary-count">
             {attachments.length} file{attachments.length === 1 ? '' : 's'}
           </span>
-          {attachments.length > 0 && !uploadOpen && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Add another document"
-              title="Add another document"
-              onClick={() => setUploadOpen(true)}
-            >
-              <ActionIcon name="plus" />
-            </button>
-          )}
-        </div>
+        </span>
+      </summary>
+      <div className="section-head">
+        <p className="muted small documents-hint">
+          PDFs attached to this offer. The PDF creation and modification dates come from the file
+          itself; the first upload and attach times are recorded by JobWatch. The browser's file
+          modification time is never stored or shown.
+        </p>
+        {attachments.length > 0 && !uploadOpen && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Add another document"
+            title="Add another document"
+            onClick={() => setUploadOpen(true)}
+          >
+            <ActionIcon name="plus" />
+          </button>
+        )}
       </div>
-      <p className="muted small">
-        PDFs attached to this offer. The PDF creation and modification dates come from the file
-        itself; the first upload and attach times are recorded by JobWatch. The browser's file
-        modification time is never stored or shown.
-      </p>
       {attachments.length === 0 ? (
         <p className="empty">No document is attached.</p>
       ) : (
@@ -206,6 +208,6 @@ export function OfferDocuments({
           <span className="muted small">PDF only, up to 2 MiB.</span>
         </form>
       )}
-    </section>
+    </details>
   )
 }
