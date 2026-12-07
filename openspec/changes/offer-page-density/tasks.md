@@ -2,9 +2,9 @@
 
 ## 1. Extract offer sections
 
-- [ ] 1.1 Create `web/src/pages/offer/` and move Documents and Contacts into presentational components, keeping all handlers in `OfferPage.tsx`; verify the existing OfferPage tests pass after the move
-- [ ] 1.2 Move Timeline, State history and Notes into section components; verify the existing event, pin, state-history and note tests still pass
-- [ ] 1.3 Move Header, Description and Links into section components with the fixed IDs `description`, `links`, `timeline`, `state-history`, `notes`, `contacts`, `documents`; verify tests pass and update `docs/ARCHITECTURE.md` and the `AGENTS.md` layout note for the new folder
+- [x] 1.1 Create `web/src/pages/offer/` and move Documents and Contacts into presentational components, keeping all handlers in `OfferPage.tsx`; verify the existing OfferPage tests pass after the move
+- [x] 1.2 Move Timeline, State history and Notes into section components; verify the existing event, pin, state-history and note tests still pass
+- [x] 1.3 Move Header, Description and Links into section components with the fixed IDs `description`, `links`, `timeline`, `state-history`, `notes`, `contacts`, `documents`; verify tests pass and update `docs/ARCHITECTURE.md` and the `AGENTS.md` layout note for the new folder
 
 ## 2. Header and description
 

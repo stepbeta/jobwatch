@@ -1,34 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
 import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
-import { EditViewEditor } from '../components/EditViewEditor'
 import { Link } from '../components/Link'
-import { RemoteBadge, ScoreBadge } from '../components/ScoreBadge'
-import { StalenessBadge } from '../components/StalenessBadge'
-import { StatePill } from '../components/StatePill'
-import { ActionIcon, EventIcon } from '../components/icons'
 import { useOfferFavicon } from '../favicon'
 import { offerDocumentTitle, useDocumentTitle } from '../title'
-import {
-  APP_STATES,
-  ATTACHMENT_KINDS,
-  EVENT_TYPES,
-  OFFER_STATES,
-  appLabel,
-  attachmentKindLabel,
-  eventLabel,
-  eventTimestamp,
-  fmtBytes,
-  fmtDate,
-  fmtDateTime,
-  fmtDuration,
-  fmtPDFDate,
-  remoteLabel,
-  splitLocalInput,
-  stateChangeSourceLabel,
-  toLocalInput,
-} from '../format'
+import { appLabel, eventTimestamp, splitLocalInput, toLocalInput } from '../format'
 import type { NoticeAction, NoticeKind } from '../App'
+import { OfferContacts, type EditingContact } from './offer/OfferContacts'
+import { OfferDescription } from './offer/OfferDescription'
+import { OfferDocuments } from './offer/OfferDocuments'
+import { OfferHeader } from './offer/OfferHeader'
+import { OfferLinks } from './offer/OfferLinks'
+import { OfferNotes, type EditingNote } from './offer/OfferNotes'
+import { OfferStateHistory } from './offer/OfferStateHistory'
+import { OfferTimeline, type EditingEvent } from './offer/OfferTimeline'
+import { sourceSummary } from './offer/utils'
 import type {
   ApplicationState,
   Attachment,
@@ -39,30 +25,7 @@ import type {
   OfferDetail,
   OfferState,
   SnapshotDiff,
-  SnapshotOrigin,
 } from '../types'
-
-function hostname(url: string): string {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
-}
-
-function sourceSummary(sources: string[]): string {
-  return sources.length > 0 ? sources.join(' · ') : 'No source'
-}
-
-function diffPrefix(op: 'equal' | 'added' | 'removed'): string {
-  if (op === 'added') return '+'
-  if (op === 'removed') return '−'
-  return ' '
-}
-
-function originLabel(origin: SnapshotOrigin): string {
-  return origin === 'manual' ? 'Manual' : 'Scan'
-}
 
 export function OfferPage({
   id,
@@ -85,20 +48,14 @@ export function OfferPage({
   const [eventTime, setEventTime] = useState(() => splitLocalInput(toLocalInput(new Date())).time)
   const [eventDesc, setEventDesc] = useState('')
   const [rejectionShortcut, setRejectionShortcut] = useState(false)
-  const [editingEvent, setEditingEvent] = useState<{
-    id: number
-    type: EventType
-    description: string
-    date: string
-    time: string
-  } | null>(null)
+  const [editingEvent, setEditingEvent] = useState<EditingEvent | null>(null)
   const [savingEvent, setSavingEvent] = useState(false)
   const [expandedEventNotes, setExpandedEventNotes] = useState<number[]>([])
   const [highlightEventID, setHighlightEventID] = useState<number | null>(null)
 
   const [noteBody, setNoteBody] = useState('')
   const [notePin, setNotePin] = useState('')
-  const [editingNote, setEditingNote] = useState<{ id: number; body: string } | null>(null)
+  const [editingNote, setEditingNote] = useState<EditingNote | null>(null)
 
   const [splitMode, setSplitMode] = useState(false)
   const [splitIDs, setSplitIDs] = useState<number[]>([])
@@ -130,12 +87,7 @@ export function OfferPage({
   const [contactRole, setContactRole] = useState('')
   const [contactLink, setContactLink] = useState('')
   const [addingContact, setAddingContact] = useState(false)
-  const [editingContact, setEditingContact] = useState<{
-    id: number
-    name: string
-    role: string
-    link: string
-  } | null>(null)
+  const [editingContact, setEditingContact] = useState<EditingContact | null>(null)
   const [savingContact, setSavingContact] = useState(false)
 
   const [selectedSnapshotID, setSelectedSnapshotID] = useState<number | null>(null)
@@ -698,13 +650,6 @@ export function OfferPage({
     )
   }
 
-  const pinLabel = (eventId: number | null): string | null => {
-    if (eventId === null) return null
-    const ev = detail.events.find((e) => e.id === eventId)
-    if (!ev) return `event #${eventId}`
-    return `${eventLabel(ev.type)} · ${fmtDateTime(ev.occurred_at)}`
-  }
-
   // Both visual directions are derived from the detail payload: notes
   // carry pinned_event_id, so no extra request is needed.
   const notesByEvent = new Map<number, OfferDetail['notes']>()
@@ -714,19 +659,6 @@ export function OfferPage({
     list.push(n)
     notesByEvent.set(n.pinned_event_id, list)
   }
-
-  // Documents are grouped by kind only when more than one kind is attached,
-  // and the filter falls back to "all" when its kind is no longer present.
-  const documentKinds = ATTACHMENT_KINDS.filter((kind) =>
-    detail.attachments.some((a) => a.kind === kind),
-  )
-  const activeDocFilter = documentKinds.includes(docFilter as AttachmentKind)
-    ? (docFilter as AttachmentKind)
-    : 'all'
-  const visibleAttachments =
-    activeDocFilter === 'all'
-      ? detail.attachments
-      : detail.attachments.filter((a) => a.kind === activeDocFilter)
 
   const snapshots = detail.snapshots
   const selectedIndex = snapshots.findIndex((s) => s.id === selectedSnapshotID)
@@ -766,994 +698,143 @@ export function OfferPage({
       {error && <div className="error-box">{error}</div>}
 
       <section className="panel offer-header">
-        <div className="offer-identity">
-          <div className="offer-title">
-            <h1>{detail.offer.title || 'Untitled offer'}</h1>
-            <div className="muted">
-              {detail.offer.location ?? 'No location'} · {remoteLabel(detail.offer.remote_policy)} · first seen{' '}
-              {fmtDateTime(detail.offer.first_seen_at)} · {detail.snapshot_count} description{' '}
-              version{detail.snapshot_count === 1 ? '' : 's'}
-              {detail.offer.hidden_at && (
-                <> · <span className="hidden-flag">Hidden since {fmtDateTime(detail.offer.hidden_at)}</span></>
-              )}
-            </div>
-          </div>
-          <div className="badges">
-            <ScoreBadge
-              label="Title"
-              value={detail.offer.title_affinity}
-              reasons={detail.offer.match_reasons}
-              kind="title"
-            />
-            <ScoreBadge
-              label="Location"
-              value={detail.offer.location_affinity}
-              reasons={detail.offer.match_reasons}
-              kind="location"
-            />
-            <RemoteBadge
-              policy={detail.offer.remote_policy}
-              accepted={detail.offer.remote_policy_accepted}
-            />
-            <StalenessBadge
-              staleness={detail.offer.staleness}
-              state={detail.offer.application_state}
-            />
-          </div>
-          <form className="state-controls" onSubmit={(e) => void saveStates(e)}>
-            <label>
-              Application
-              <select value={appState} onChange={(e) => setAppState(e.target.value as ApplicationState)}>
-                {APP_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {appLabel(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Offer
-              <select value={offerState} onChange={(e) => setOfferState(e.target.value as OfferState)}>
-                {OFFER_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Location
-              <input
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="correct the location"
-              />
-            </label>
-            <button type="submit" className="primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          </form>
-          <div className="actions">
-            {detail.offer.hidden_at ? (
-              <button type="button" onClick={() => void setHidden(false)}>
-                Unhide offer
-              </button>
-            ) : (
-              <button type="button" onClick={() => void setHidden(true)}>
-                Hide offer
-              </button>
-            )}
-            <button type="button" onClick={() => void openMerge()} disabled={mergeLoading}>
-              Merge into another offer…
-            </button>
-            {detail.provenance.length > 1 &&
-              (splitMode ? (
-                <button type="button" onClick={cancelSplit}>
-                  Cancel split
-                </button>
-              ) : (
-                <button type="button" onClick={startSplit}>
-                  Split offer…
-                </button>
-              ))}
-          </div>
-          {detail.possible_duplicates.length > 0 && (
-            <div className="panel merge-prompt" role="status">
-              <div className="section-head">
-                <h2>Possible duplicate offers</h2>
-                <span className="muted small">Merging is never automatic</span>
-              </div>
-              <p className="muted small">
-                Same company and normalized title, but a different offer. Review the sources and choose a
-                target; the merge still asks for confirmation.
-              </p>
-              {detail.possible_duplicates.map((candidate) => (
-                <div className="merge-row" key={candidate.id}>
-                  <div>
-                    <strong>{candidate.title}</strong>{' '}
-                    <span className="muted small">
-                      {candidate.location ?? 'No location'} · {appLabel(candidate.application_state)} · seen{' '}
-                      {fmtDateTime(candidate.last_seen_at)}
-                    </span>
-                    <div className="muted small">{sourceSummary(candidate.sources)}</div>
-                  </div>
-                  <div className="actions">
-                    <Link to={`/offers/${candidate.id}`}>Open</Link>
-                    <button
-                      type="button"
-                      onClick={() => void openMerge(candidate.id)}
-                      disabled={mergeLoading}
-                    >
-                      Merge…
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="offer-provenance-panel">
-          <div className="section-head">
-            <h2>Provenance</h2>
-            <span className="muted">
-              {detail.provenance.length} link{detail.provenance.length === 1 ? '' : 's'}
-            </span>
-          </div>
-          <p className="muted small">
-            Every link where this offer was seen. Open them side by side to decide whether they are really
-            the same offer; otherwise split them into two offers.
-          </p>
-          {detail.provenance.length === 0 ? (
-            <p className="empty">No provenance rows.</p>
-          ) : (
-            <div className="provenance provenance-compact">
-              {detail.provenance.map((p) => (
-                <div className={`prov-card${splitIDs.includes(p.id) ? ' prov-selected' : ''}`} key={p.id}>
-                  {splitMode && (
-                    <label className="prov-select">
-                      <input
-                        type="checkbox"
-                        checked={splitIDs.includes(p.id)}
-                        onChange={() => toggleSplitID(p.id)}
-                      />
-                      Move to a new offer
-                    </label>
-                  )}
-                  <div className="prov-head">
-                    <a href={p.url} target="_blank" rel="noreferrer">
-                      {hostname(p.url)}
-                    </a>
-                  </div>
-                  <div className="muted small">
-                    {p.source_name ?? 'Manual import'}
-                    {p.external_uid ? ` · uid ${p.external_uid}` : ''}
-                  </div>
-                  <div className="small">
-                    first seen {fmtDateTime(p.first_seen_at)}
-                    <br />
-                    last seen {fmtDateTime(p.last_seen_at)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {splitMode && (
-            <div className="split-bar">
-              <div className="section-head">
-                <h3>Split selected links</h3>
-                <span className="muted small">
-                  {splitIDs.length} selected · at least one link must stay on this offer
-                </span>
-              </div>
-              <div className="form-grid">
-                <label>
-                  New offer title
-                  <input value={splitTitle} onChange={(e) => setSplitTitle(e.target.value)} />
-                </label>
-                <label>
-                  New offer location
-                  <input
-                    value={splitLocation}
-                    onChange={(e) => setSplitLocation(e.target.value)}
-                    placeholder="e.g. Lyon, France"
-                  />
-                </label>
-              </div>
-              <p className="muted small">
-                Events, notes and snapshots stay with this offer. Change the title or location if the new
-                offer would otherwise have the same company, title and location.
-              </p>
-              <button
-                type="button"
-                className="primary"
-                disabled={splitting || splitIDs.length === 0}
-                onClick={() => void splitSelected()}
-              >
-                {splitting ? 'Splitting…' : 'Create offer from selected links'}
-              </button>
-            </div>
-          )}
-        </div>
+        <OfferHeader
+          offer={detail.offer}
+          snapshotCount={detail.snapshot_count}
+          possibleDuplicates={detail.possible_duplicates}
+          appState={appState}
+          setAppState={setAppState}
+          offerState={offerState}
+          setOfferState={setOfferState}
+          location={location}
+          setLocation={setLocation}
+          saving={saving}
+          saveStates={saveStates}
+          setHidden={(hidden) => void setHidden(hidden)}
+          openMerge={(preferredID) => void openMerge(preferredID)}
+          mergeLoading={mergeLoading}
+          canSplit={detail.provenance.length > 1}
+          splitMode={splitMode}
+          startSplit={startSplit}
+          cancelSplit={cancelSplit}
+        />
+        <OfferLinks
+          provenance={detail.provenance}
+          splitMode={splitMode}
+          splitIDs={splitIDs}
+          toggleSplitID={toggleSplitID}
+          splitTitle={splitTitle}
+          setSplitTitle={setSplitTitle}
+          splitLocation={splitLocation}
+          setSplitLocation={setSplitLocation}
+          splitting={splitting}
+          splitSelected={() => void splitSelected()}
+        />
       </section>
 
-      <section className="panel documents">
-        <div className="section-head">
-          <h2>Documents</h2>
-          <div className="documents-meta">
-            <span className="muted">
-              {detail.attachments.length} file{detail.attachments.length === 1 ? '' : 's'}
-            </span>
-            {detail.attachments.length > 0 && !uploadOpen && (
-              <button type="button" className="link-button" onClick={() => setUploadOpen(true)}>
-                + Add another
-              </button>
-            )}
-          </div>
-        </div>
-        <p className="muted small">
-          PDFs attached to this offer. The PDF creation and modification dates come from the file
-          itself; the first upload and attach times are recorded by JobWatch. The browser's file
-          modification time is never stored or shown.
-        </p>
-        {detail.attachments.length === 0 ? (
-          <p className="empty">No document is attached.</p>
-        ) : (
-          <>
-            {documentKinds.length > 1 && (
-              <div className="kind-filters" role="group" aria-label="Filter documents by kind">
-                <button
-                  type="button"
-                  className="kind-filter"
-                  aria-pressed={activeDocFilter === 'all'}
-                  onClick={() => setDocFilter('all')}
-                >
-                  All {detail.attachments.length}
-                </button>
-                {documentKinds.map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className="kind-filter"
-                    aria-pressed={activeDocFilter === kind}
-                    onClick={() => setDocFilter(kind)}
-                  >
-                    {attachmentKindLabel(kind)}{' '}
-                    {detail.attachments.filter((a) => a.kind === kind).length}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="documents-list">
-              {visibleAttachments.map((a) => (
-                <article className="document" key={a.id}>
-                  <div className="document-head">
-                    <span className={`kind-badge kind-${a.kind}`}>{attachmentKindLabel(a.kind)}</span>
-                    <strong>{a.filename}</strong>
-                    <span className="muted small">{fmtBytes(a.size)}</span>
-                    {a.pdf.page_count !== null && (
-                      <span className="muted small">
-                        {a.pdf.page_count} page{a.pdf.page_count === 1 ? '' : 's'}
-                      </span>
-                    )}
-                  </div>
-                  {a.pdf.title && <div className="muted small">PDF title: {a.pdf.title}</div>}
-                  <div className="document-dates small">
-                    <span>PDF creation: {fmtPDFDate(a.pdf.creation_date)}</span>
-                    <span>PDF modified: {fmtPDFDate(a.pdf.modification_date)}</span>
-                    <span>First uploaded: {fmtDateTime(a.first_uploaded_at)}</span>
-                    <span>Attached: {fmtDateTime(a.attached_at)}</span>
-                  </div>
-                  <div className="actions">
-                    <a href={a.download_url} download={a.filename}>
-                      Download
-                    </a>
-                    <button type="button" onClick={() => detachDocument(a)}>
-                      Detach
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
-        {(detail.attachments.length === 0 || uploadOpen) && (
-          <form className="document-upload" onSubmit={(e) => void uploadDocument(e)}>
-            <label className="document-kind">
-              Kind
-              <select
-                value={uploadKind}
-                onChange={(e) => setUploadKind(e.target.value as AttachmentKind)}
-              >
-                {ATTACHMENT_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {attachmentKindLabel(kind)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={`file-picker${uploadFile ? ' file-picker-chosen' : ''}`}>
-              <input
-                ref={uploadInput}
-                type="file"
-                accept="application/pdf,.pdf"
-                aria-label="PDF file"
-                onChange={chooseUploadFile}
-              />
-              {!uploadFile && <span className="file-picker-button">Choose PDF…</span>}
-              {uploadFile && (
-                <span className="file-chip" aria-live="polite" title={uploadFile.name}>
-                  <span className="file-chip-name">{uploadFile.name}</span>
-                  <span className="file-chip-size">
-                    {fmtBytes(uploadFile.size)}
-                  </span>
-                </span>
-              )}
-              {uploadFile && (
-                <button
-                  type="button"
-                  className="file-chip-remove"
-                  aria-label="Remove chosen file"
-                  title="Remove chosen file"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    clearUploadFile()
-                  }}
-                >
-                  ×
-                </button>
-              )}
-            </label>
-            <button type="submit" className="primary" disabled={uploading || !uploadFile}>
-              {uploading ? 'Uploading…' : 'Upload'}
-            </button>
-            <span className="muted small">PDF only, up to 2 MiB.</span>
-          </form>
-        )}
-      </section>
+      <OfferDocuments
+        attachments={detail.attachments}
+        docFilter={docFilter}
+        setDocFilter={setDocFilter}
+        uploadOpen={uploadOpen}
+        setUploadOpen={setUploadOpen}
+        uploadKind={uploadKind}
+        setUploadKind={setUploadKind}
+        uploading={uploading}
+        uploadFile={uploadFile}
+        uploadInput={uploadInput}
+        uploadDocument={uploadDocument}
+        chooseUploadFile={chooseUploadFile}
+        clearUploadFile={clearUploadFile}
+        detachDocument={detachDocument}
+      />
 
-      <section className="panel contacts">
-        <div className="section-head">
-          <h2>Contacts</h2>
-          <div className="documents-meta">
-            <span className="muted">
-              {detail.contacts.length} contact{detail.contacts.length === 1 ? '' : 's'}
-            </span>
-            {detail.contacts.length > 0 && !contactOpen && (
-              <button type="button" className="link-button" onClick={() => setContactOpen(true)}>
-                + Add contact
-              </button>
-            )}
-          </div>
-        </div>
-        <p className="muted small">
-          People you talk to about this offer. The link must be an absolute http, https, mailto or
-          tel address; it is shown as a link and never fetched by JobWatch.
-        </p>
-        {detail.contacts.length === 0 ? (
-          <p className="empty">No contact yet.</p>
-        ) : (
-          <div className="contacts-list">
-            {detail.contacts.map((c) => (
-              <article className="contact" key={c.id}>
-                {editingContact?.id === c.id ? (
-                  <form className="contact-edit" onSubmit={(e) => void saveContact(e)}>
-                    <label>
-                      Contact name
-                      <input
-                        aria-label="Edit contact name"
-                        value={editingContact.name}
-                        onChange={(e) =>
-                          setEditingContact({ ...editingContact, name: e.target.value })
-                        }
-                        required
-                      />
-                    </label>
-                    <label>
-                      Contact role
-                      <input
-                        aria-label="Edit contact role"
-                        value={editingContact.role}
-                        onChange={(e) =>
-                          setEditingContact({ ...editingContact, role: e.target.value })
-                        }
-                        placeholder="Recruiter, hiring manager…"
-                      />
-                    </label>
-                    <label>
-                      Contact link
-                      <input
-                        aria-label="Edit contact link"
-                        value={editingContact.link}
-                        onChange={(e) =>
-                          setEditingContact({ ...editingContact, link: e.target.value })
-                        }
-                        placeholder="https://, mailto: or tel:"
-                      />
-                    </label>
-                    <div className="actions">
-                      <button type="submit" className="primary" disabled={savingContact}>
-                        {savingContact ? 'Saving…' : 'Save contact'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingContact(null)}
-                        disabled={savingContact}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <>
-                    <div className="contact-head">
-                      <strong>{c.name}</strong>
-                      {c.role && <span className="muted small">{c.role}</span>}
-                    </div>
-                    {c.link && (
-                      <a className="contact-link" href={c.link} rel="noreferrer">
-                        {c.link}
-                      </a>
-                    )}
-                    <div className="actions">
-                      <button
-                        type="button"
-                        aria-label={`Edit ${c.name}`}
-                        onClick={() => startContactEdit(c)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${c.name}`}
-                        onClick={() => deleteContact(c)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
-        {(detail.contacts.length === 0 || contactOpen) && (
-          <form className="contact-add" onSubmit={(e) => void addContact(e)}>
-            <label>
-              Contact name
-              <input
-                aria-label="New contact name"
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Contact role
-              <input
-                aria-label="New contact role"
-                value={contactRole}
-                onChange={(e) => setContactRole(e.target.value)}
-                placeholder="Recruiter, hiring manager…"
-              />
-            </label>
-            <label>
-              Contact link
-              <input
-                aria-label="New contact link"
-                value={contactLink}
-                onChange={(e) => setContactLink(e.target.value)}
-                placeholder="https://, mailto: or tel:"
-              />
-            </label>
-            <button type="submit" className="primary" disabled={addingContact}>
-              {addingContact ? 'Adding…' : 'Add contact'}
-            </button>
-          </form>
-        )}
-      </section>
+      <OfferContacts
+        contacts={detail.contacts}
+        contactOpen={contactOpen}
+        setContactOpen={setContactOpen}
+        contactName={contactName}
+        setContactName={setContactName}
+        contactRole={contactRole}
+        setContactRole={setContactRole}
+        contactLink={contactLink}
+        setContactLink={setContactLink}
+        addingContact={addingContact}
+        addContact={addContact}
+        editingContact={editingContact}
+        setEditingContact={setEditingContact}
+        savingContact={savingContact}
+        saveContact={saveContact}
+        startContactEdit={startContactEdit}
+        deleteContact={deleteContact}
+      />
 
       <div className="detail-columns">
-        <section className="panel">
-          <div className="section-head">
-            <h2>Timeline</h2>
-            <span className="muted">{detail.events.length} event(s)</span>
-          </div>
-          {detail.events.length === 0 ? (
-            <p className="empty">No events yet.</p>
-          ) : (
-            <ol className="timeline">
-              {detail.events.map((ev) => {
-                const pinnedNotes = notesByEvent.get(ev.id) ?? []
-                const notesOpen = expandedEventNotes.includes(ev.id)
-                return (
-                  <li
-                    key={ev.id}
-                    id={`event-${ev.id}`}
-                    tabIndex={-1}
-                    className={highlightEventID === ev.id ? 'timeline-highlight' : undefined}
-                  >
-                    <span className="timeline-dot" />
-                    <div className="timeline-body">
-                      {editingEvent?.id === ev.id ? (
-                        <form className="stack event-edit" onSubmit={(e) => void saveEvent(e)}>
-                          <div className="row">
-                            <label>
-                              Type
-                              <select
-                                value={editingEvent.type}
-                                onChange={(e) =>
-                                  setEditingEvent({
-                                    ...editingEvent,
-                                    type: e.target.value as EventType,
-                                  })
-                                }
-                              >
-                                {EVENT_TYPES.map((t) => (
-                                  <option key={t} value={t}>
-                                    {eventLabel(t)}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label>
-                              Occurred at
-                              <span className="date-time">
-                                <input
-                                  type="date"
-                                  required
-                                  aria-label="Occurred at date"
-                                  value={editingEvent.date}
-                                  onChange={(e) =>
-                                    setEditingEvent({ ...editingEvent, date: e.target.value })
-                                  }
-                                />
-                                <input
-                                  type="time"
-                                  aria-label="Occurred at time (optional)"
-                                  value={editingEvent.time}
-                                  onChange={(e) =>
-                                    setEditingEvent({ ...editingEvent, time: e.target.value })
-                                  }
-                                />
-                              </span>
-                            </label>
-                          </div>
-                          <label>
-                            Description
-                            <textarea
-                              rows={2}
-                              value={editingEvent.description}
-                              onChange={(e) =>
-                                setEditingEvent({ ...editingEvent, description: e.target.value })
-                              }
-                              placeholder="optional"
-                            />
-                          </label>
-                          <div className="actions">
-                            <button type="submit" className="primary" disabled={savingEvent}>
-                              {savingEvent ? 'Saving…' : 'Save'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={savingEvent}
-                              onClick={() => setEditingEvent(null)}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </form>
-                      ) : (
-                        <>
-                          <div className="timeline-head">
-                            <div className="timeline-title">
-                              <EventIcon type={ev.type} />
-                              <strong>{eventLabel(ev.type)}</strong>{' '}
-                              <span className="muted small">{fmtDateTime(ev.occurred_at)}</span>
-                            </div>
-                            <div className="timeline-actions">
-                              {pinnedNotes.length > 0 && (
-                                <button
-                                  type="button"
-                                  className="note-count"
-                                  aria-expanded={notesOpen}
-                                  aria-label={`${pinnedNotes.length} pinned note${pinnedNotes.length === 1 ? '' : 's'}`}
-                                  title={`${pinnedNotes.length} pinned note${pinnedNotes.length === 1 ? '' : 's'}`}
-                                  onClick={() => toggleEventNotes(ev.id)}
-                                >
-                                  <ActionIcon name="note" />
-                                  {pinnedNotes.length}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="icon-button"
-                                aria-label="Edit event"
-                                title="Edit event"
-                                onClick={() => startEventEdit(ev)}
-                              >
-                                <ActionIcon name="edit" />
-                              </button>
-                              <button
-                                type="button"
-                                className="icon-button danger"
-                                aria-label="Delete event"
-                                title="Delete event"
-                                onClick={() => void deleteEvent(ev.id)}
-                              >
-                                <ActionIcon name="trash" />
-                              </button>
-                            </div>
-                          </div>
-                          {ev.description && <div>{ev.description}</div>}
-                          {notesOpen && (
-                            <div className="event-notes">
-                              {pinnedNotes.map((n) => (
-                                <div className="event-note" key={n.id}>
-                                  <p>{n.body}</p>
-                                  <span className="muted small">{fmtDateTime(n.created_at)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
-          <form className="stack" onSubmit={(e) => void addEvent(e)}>
-            <div className="row">
-              <label>
-                Type
-                <select value={eventType} onChange={(e) => setEventType(e.target.value as EventType)}>
-                  {EVENT_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {eventLabel(t)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Occurred at
-                <span className="date-time">
-                  <input
-                    type="date"
-                    required
-                    aria-label="Occurred at date"
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                  />
-                  <input
-                    type="time"
-                    aria-label="Occurred at time (optional)"
-                    value={eventTime}
-                    onChange={(e) => setEventTime(e.target.value)}
-                  />
-                </span>
-              </label>
-            </div>
-            <label>
-              Description
-              <input
-                value={eventDesc}
-                onChange={(e) => setEventDesc(e.target.value)}
-                placeholder="optional"
-              />
-            </label>
-            {eventType === 'message_received' && (
-              <label className="checkbox-inline">
-                <input
-                  type="checkbox"
-                  checked={rejectionShortcut}
-                  onChange={(e) => setRejectionShortcut(e.target.checked)}
-                />
-                This is a rejection
-              </label>
-            )}
-            <button type="submit" className="primary">
-              Add event
-            </button>
-          </form>
-        </section>
-
-        <section className="panel">
-          <div className="section-head">
-            <h2>Notes</h2>
-            <span className="muted">{detail.notes.length} note(s)</span>
-          </div>
-          {detail.notes.length === 0 ? (
-            <p className="empty">No notes yet.</p>
-          ) : (
-            <div className="notes">
-              {detail.notes.map((n) => {
-                const pinnedEvent =
-                  n.pinned_event_id === null
-                    ? undefined
-                    : detail.events.find((e) => e.id === n.pinned_event_id)
-                return (
-                  <article className={`note${pinnedEvent ? ' note-pinned' : ''}`} key={n.id}>
-                    {editingNote?.id === n.id ? (
-                      <>
-                        <textarea
-                          value={editingNote.body}
-                          onChange={(e) => setEditingNote({ id: n.id, body: e.target.value })}
-                          rows={4}
-                        />
-                        <div className="actions">
-                          <button type="button" className="primary" onClick={() => void saveNote()}>
-                            Save
-                          </button>
-                          <button type="button" onClick={() => setEditingNote(null)}>
-                            Cancel
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <p>{n.body}</p>
-                        <div className="note-meta">
-                          <span className="muted small">{fmtDateTime(n.created_at)}</span>
-                          {pinnedEvent ? (
-                            <button
-                              type="button"
-                              className="note-pin-cue"
-                              title="Show this event in the timeline"
-                              onClick={() => focusEvent(pinnedEvent.id)}
-                            >
-                              <EventIcon type={pinnedEvent.type} />
-                              <span>
-                                {eventLabel(pinnedEvent.type)} · {fmtDate(pinnedEvent.occurred_at)}
-                              </span>
-                            </button>
-                          ) : (
-                            n.pinned_event_id !== null && (
-                              <span className="muted small">pinned to {pinLabel(n.pinned_event_id)}</span>
-                            )
-                          )}
-                        </div>
-                        <div className="actions">
-                          <button type="button" onClick={() => setEditingNote({ id: n.id, body: n.body })}>
-                            Edit
-                          </button>
-                          <button type="button" onClick={() => void deleteNote(n.id)}>
-                            Delete
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </article>
-                )
-              })}
-            </div>
-          )}
-          <form className="stack" onSubmit={(e) => void addNote(e)}>
-            <label>
-              New note
-              <textarea
-                value={noteBody}
-                onChange={(e) => setNoteBody(e.target.value)}
-                rows={3}
-                placeholder="what to remember"
-              />
-            </label>
-            <label>
-              Pin to event
-              <select value={notePin} onChange={(e) => setNotePin(e.target.value)}>
-                <option value="">Not pinned</option>
-                {detail.events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {eventLabel(ev.type)} · {fmtDateTime(ev.occurred_at)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="primary" disabled={!noteBody.trim()}>
-              Add note
-            </button>
-          </form>
-        </section>
+        <OfferTimeline
+          events={detail.events}
+          notesByEvent={notesByEvent}
+          editingEvent={editingEvent}
+          setEditingEvent={setEditingEvent}
+          savingEvent={savingEvent}
+          saveEvent={saveEvent}
+          startEventEdit={startEventEdit}
+          deleteEvent={deleteEvent}
+          expandedEventNotes={expandedEventNotes}
+          toggleEventNotes={toggleEventNotes}
+          highlightEventID={highlightEventID}
+          eventType={eventType}
+          setEventType={setEventType}
+          eventDate={eventDate}
+          setEventDate={setEventDate}
+          eventTime={eventTime}
+          setEventTime={setEventTime}
+          eventDesc={eventDesc}
+          setEventDesc={setEventDesc}
+          rejectionShortcut={rejectionShortcut}
+          setRejectionShortcut={setRejectionShortcut}
+          addEvent={addEvent}
+        />
+        <OfferNotes
+          notes={detail.notes}
+          events={detail.events}
+          editingNote={editingNote}
+          setEditingNote={setEditingNote}
+          saveNote={saveNote}
+          deleteNote={deleteNote}
+          focusEvent={focusEvent}
+          noteBody={noteBody}
+          setNoteBody={setNoteBody}
+          notePin={notePin}
+          setNotePin={setNotePin}
+          addNote={addNote}
+        />
       </div>
 
-      <section className="panel state-history">
-        <div className="section-head">
-          <div>
-            <h2>State history</h2>
-            <span className="muted">
-              Application-stage transitions, separate from timeline events
-            </span>
-          </div>
-          <span className="muted">{detail.state_changes.length} change(s)</span>
-        </div>
-        {detail.state_changes.length === 0 ? (
-          <p className="empty">No application-state changes recorded yet.</p>
-        ) : (
-          <>
-            <ol className="timeline state-timeline">
-              {detail.state_changes.map((change) => (
-                <li key={change.id}>
-                  <span className="timeline-dot" />
-                  <div className="timeline-body">
-                    <div className="timeline-head">
-                      <div className="timeline-title state-change-title">
-                        <StatePill kind={`app-${change.from_state}`}>
-                          {appLabel(change.from_state)}
-                        </StatePill>
-                        <span className="state-arrow" aria-hidden="true">
-                          →
-                        </span>
-                        <StatePill kind={`app-${change.to_state}`}>
-                          {appLabel(change.to_state)}
-                        </StatePill>
-                        <span className="muted small">
-                          {stateChangeSourceLabel(change.source)}
-                        </span>
-                      </div>
-                      <span className="muted small">{fmtDateTime(change.occurred_at)}</span>
-                    </div>
-                    {change.recorded_at !== change.occurred_at && (
-                      <div className="muted small">
-                        Recorded {fmtDateTime(change.recorded_at)}
-                      </div>
-                    )}
-                    {change.duration_seconds !== null && (
-                      <div className="muted small">
-                        After {fmtDuration(change.duration_seconds)} in{' '}
-                        {appLabel(change.from_state)}
-                      </div>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {lastStateChange && (
-              <p className="muted small state-history-current">
-                Current stage: {appLabel(lastStateChange.to_state)} for{' '}
-                {fmtDuration(currentStageSeconds)}
-              </p>
-            )}
-          </>
-        )}
-      </section>
+      <OfferStateHistory
+        stateChanges={detail.state_changes}
+        currentStageSeconds={currentStageSeconds}
+      />
 
-      <details className="panel snapshot">
-        <summary>
-          Description ({detail.snapshot_count} version{detail.snapshot_count === 1 ? '' : 's'})
-        </summary>
-        {snapshots.length > 0 && activeSnapshot ? (
-          <div className="snapshot-viewer">
-            <div className="snapshot-head">
-              <div className="snapshot-title">
-                <strong>
-                  Version {activeIndex + 1} of {snapshots.length}
-                </strong>
-                <span className="muted small">{fmtDateTime(activeSnapshot.captured_at)}</span>
-                <span className={`origin-badge origin-${activeSnapshot.origin}`}>
-                  {originLabel(activeSnapshot.origin)}
-                </span>
-              </div>
-              <div className="snapshot-nav">
-                <button
-                  type="button"
-                  aria-label="Older version"
-                  title="Older version"
-                  disabled={activeIndex <= 0}
-                  onClick={() => setSelectedSnapshotID(snapshots[activeIndex - 1].id)}
-                >
-                  «
-                </button>
-                <select
-                  aria-label="Version"
-                  value={activeSnapshot.id}
-                  onChange={(e) => setSelectedSnapshotID(Number(e.target.value))}
-                >
-                  {snapshots.map((s, i) => (
-                    <option key={s.id} value={s.id}>
-                      Version {i + 1} / {snapshots.length} — {originLabel(s.origin)}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  aria-label="Newer version"
-                  title="Newer version"
-                  disabled={activeIndex >= snapshots.length - 1}
-                  onClick={() => setSelectedSnapshotID(snapshots[activeIndex + 1].id)}
-                >
-                  ›
-                </button>
-              </div>
-            </div>
-
-            {editingDescription ? (
-              <div className="stack">
-                <EditViewEditor
-                  value={descriptionDraft}
-                  onChange={setDescriptionDraft}
-                  editLabel="Description"
-                  placeholder="paste or edit the description"
-                  rows={12}
-                  viewEmptyText="No description yet."
-                  renderView={(text) => <pre>{text}</pre>}
-                />
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={savingDescription}
-                    onClick={() => void saveDescription()}
-                  >
-                    {savingDescription ? 'Saving…' : 'Save'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingDescription}
-                    onClick={() => setEditingDescription(false)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-                <p className="muted small">
-                  Saving appends a manual snapshot and selects it. Clearing the text stores an empty
-                  description.
-                </p>
-              </div>
-            ) : (
-              <>
-                {textLoading || !selectedTextReady ? (
-                  <p className="muted" aria-busy="true">
-                    Loading version…
-                  </p>
-                ) : selectedText.trim() !== '' ? (
-                  <pre>{selectedText}</pre>
-                ) : (
-                  <p className="muted">No description yet.</p>
-                )}
-                <button type="button" onClick={startDescriptionEdit} disabled={!selectedTextReady}>
-                  {selectedText.trim() === '' ? 'Add description' : 'Edit description'}
-                </button>
-              </>
-            )}
-
-            {!editingDescription &&
-              (previousSnapshot ? (
-                <div className="diff-wrap">
-                  <div className="muted small">
-                    Changes from version {activeIndex} ({originLabel(previousSnapshot.origin)},{' '}
-                    {fmtDateTime(previousSnapshot.captured_at)}) to version {activeIndex + 1} (
-                    {originLabel(activeSnapshot.origin)}, {fmtDateTime(activeSnapshot.captured_at)})
-                  </div>
-                  {diffLoading && !selectedDiff ? (
-                    <p className="muted small" aria-busy="true">
-                      Loading diff…
-                    </p>
-                  ) : selectedDiff ? (
-                    <div className="diff">
-                      {selectedDiff.lines.map((line, i) => (
-                        <div key={i} className={`diff-line diff-${line.op}`}>
-                          <span className="diff-mark">{diffPrefix(line.op)}</span>
-                          {line.text || ' '}
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <p className="muted small">First captured version — no earlier version to diff against.</p>
-              ))}
-          </div>
-        ) : (
-          <>
-            <p className="muted">No description captured.</p>
-            <button type="button" onClick={startDescriptionEdit}>
-              Add description
-            </button>
-          </>
-        )}
-      </details>
+      <OfferDescription
+        snapshotCount={detail.snapshot_count}
+        snapshots={snapshots}
+        activeSnapshot={activeSnapshot}
+        activeIndex={activeIndex}
+        previousSnapshot={previousSnapshot}
+        selectedText={selectedText}
+        selectedTextReady={selectedTextReady}
+        textLoading={textLoading}
+        diffLoading={diffLoading}
+        selectedDiff={selectedDiff}
+        editingDescription={editingDescription}
+        setEditingDescription={setEditingDescription}
+        descriptionDraft={descriptionDraft}
+        setDescriptionDraft={setDescriptionDraft}
+        savingDescription={savingDescription}
+        saveDescription={() => void saveDescription()}
+        startDescriptionEdit={startDescriptionEdit}
+        setSelectedSnapshotID={setSelectedSnapshotID}
+      />
 
       {confirm && <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />}
 
