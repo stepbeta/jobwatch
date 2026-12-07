@@ -61,9 +61,9 @@ implemented: the API allowlist follows the addresses the server actually
 serves, `--allow-host` covers proxies and tunnels, a startup or
 cache-restore hash change is applied, and a refused API is reported in one
 shell banner. The OpenSpec change `dashboard-application-pagination` is
-implemented: the dashboard Applications table is paged at 20 rows, pages
-above 1 are URL-backed as `page=N` (page 1 is the bare dashboard URL), the
-pager shows `start–end of total`, a filter
+implemented and archived: the dashboard Applications table is paged at 20
+rows, pages above 1 are URL-backed as `page=N` (page 1 is the bare dashboard
+URL), the pager shows `start–end of total`, a filter
 change returns to page 1, an out-of-range page clamps to the last page, and
 Refresh still scans every filtered application. No API, schema or migration
 changed. Open items and deliberate limitations remain in the known-gaps table
@@ -1372,11 +1372,13 @@ Done criteria (all met):
 ## Dashboard application pagination — DONE
 
 OpenSpec change `dashboard-application-pagination`, implemented through task
-group 4. The Applications section is paged at 20 rows and the page is
-URL-backed; Refresh keeps paging through the whole filtered set. It is not
-archived yet; syncing the `application-lifecycle` delta and replacing the
-matching `docs/SPEC.md` section with a pointer are the remaining workflow
-steps.
+group 4 and archived. The Applications section is paged at 20 rows and the
+page is URL-backed; Refresh keeps paging through the whole filtered set. Its
+`application-lifecycle` delta is synced into
+`openspec/specs/application-lifecycle/spec.md`; the change lives under
+`openspec/changes/archive/2026-12-07-dashboard-application-pagination/`.
+`docs/SPEC.md` §9 already pointed at that capability, so no section was
+replaced.
 
 Done criteria (all met):
 - [x] The Applications table requests `limit: 20` and
