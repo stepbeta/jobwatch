@@ -462,6 +462,62 @@ describe('Dashboard', () => {
     expect(targets.map((s) => s.id)).toEqual([1, 2])
   })
 
+  it('refreshes every filtered page while hiding closed applications', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/?closed=1&page=2'
+    const visibleStates = 'applied,interview,offer,accepted,turned_down'
+    const pageOne = makeOffer({ id: 60, title: 'Page one role', application_state: 'applied' })
+    const pageTwo = makeOffer({ id: 61, title: 'Page two role', application_state: 'applied' })
+    const negative = makeOffer({ id: 62, title: 'Closed role', application_state: 'negative' })
+    vi.mocked(api.listOffers).mockImplementation(async (query = {}) => {
+      if (query.application_state === 'saved') {
+        return { offers: [], total: 0, limit: 200, offset: 0 }
+      }
+      if (query.has_application && query.application_state === 'negative') {
+        return { offers: [], total: 1, limit: 1, offset: 0 }
+      }
+      if (query.has_application && query.limit === 1) {
+        return { offers: [], total: 57, limit: 1, offset: 0 }
+      }
+      if (query.has_application && query.limit === 200) {
+        // The refresh query carries the hide-closed filter, so the negative
+        // offer is not part of the set even though it meets has_application.
+        const offers =
+          query.application_state === visibleStates
+            ? [pageOne, pageTwo]
+            : [pageOne, pageTwo, negative]
+        return { offers, total: offers.length, limit: 200, offset: query.offset ?? 0 }
+      }
+      if (query.has_application) {
+        return { offers: [pageTwo], total: 57, limit: 20, offset: query.offset ?? 0 }
+      }
+      return { offers: [], total: 0, limit: 50, offset: 0 }
+    })
+    vi.mocked(api.getOffer).mockImplementation(async (id) => {
+      if (id === pageOne.id) return makeDetail(pageOne, [1])
+      if (id === pageTwo.id) return makeDetail(pageTwo, [2])
+      return makeDetail(negative, [3])
+    })
+    const { onScanBatch } = renderDashboard([
+      makeSource({ id: 1, name: 'Page one source' }),
+      makeSource({ id: 2, name: 'Page two source' }),
+      makeSource({ id: 3, name: 'Closed source' }),
+    ])
+    expect(await screen.findByText('Page two role')).toBeTruthy()
+    expect(window.location.hash).toBe('#/?closed=1&page=2')
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    await waitFor(() => expect(onScanBatch).toHaveBeenCalledTimes(1))
+    const targets = vi.mocked(onScanBatch).mock.calls[0][0] as Source[]
+    expect(targets.map((s) => s.id)).toEqual([1, 2])
+    const refreshCall = vi
+      .mocked(api.listOffers)
+      .mock.calls.map(([query]) => query)
+      .find((query) => query?.has_application && query.limit === 200)
+    expect(refreshCall?.application_state).toBe(visibleStates)
+  })
+
   it('refreshes only the sources behind the visible applications', async () => {
     const user = userEvent.setup()
     window.location.hash = '#/?closed=1'
