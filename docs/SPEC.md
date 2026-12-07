@@ -526,14 +526,11 @@ Page-level behavior, endpoints, components and procedures remain in
   endpoints and operational procedures remain in `docs/DATA-MODEL.md`,
   `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md` and
   `README.md`.
-- 2026-12-08 (OpenSpec change `offer-page-density`, implemented; archive
-  pending): the offer detail page is composed for density. The provenance
-  list is no longer always visible in the header's right column;
-  provenance and possible duplicates share one collapsed
-  `Links & duplicates` panel, the description and documents panels start
-  collapsed, the working sections share a 12-column grid that stacks at
-  900px, secondary actions are labelled icons and long notes clamp to four
-  lines. Duplicate suggestions can be dismissed per browser without
-  changing either offer. The section composition is specified by the
-  `offer-page-layout` capability delta and documented in
-  `docs/ARCHITECTURE.md`; no API or schema change.
+- 2026-12-08 (OpenSpec change `offer-page-density`, archived): the offer
+  detail page composition, density layout, icon actions, note clamping and
+  browser-local duplicate dismissal are now owned by
+  `openspec/specs/offer-page-layout` and
+  `openspec/specs/offer-lifecycle`. This supersedes the earlier
+  "provenance always visible in the header's right column" rule. Components
+  and the section grid remain documented in `docs/ARCHITECTURE.md`; no API
+  or schema change.
