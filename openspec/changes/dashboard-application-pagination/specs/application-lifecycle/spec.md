@@ -1,15 +1,54 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: Dashboard sections and application toggle
+
+The dashboard SHALL show `saved` offers in a Saved section and all other
+non-`none` offers in an Applications section. Both sections SHALL show offers
+regardless of listing state. Applications SHALL provide one
+`Hide closed applications` toggle, off by default, that hides `negative` offers
+while keeping `accepted` and `turned_down` visible. Refresh SHALL scan only the
+enabled sources behind all applications matching the filter. The toggle SHALL
+persist in the dashboard URL as `closed=1`.
+
+#### Scenario: Default shows every application
+
+- **WHEN** the dashboard opens without a filter query
+- **THEN** `negative` applications are visible alongside the other states
+
+#### Scenario: Hide closed keeps accepted applications
+
+- **WHEN** the `Hide closed applications` toggle is on
+- **THEN** `negative` offers are hidden while `accepted` and `turned_down` remain visible
+
+#### Scenario: Disappeared listings remain visible
+
+- **WHEN** an offer's listing state is `disappeared`
+- **THEN** it remains in its dashboard section
+- **AND** its listing state is readable from the section table
+
+#### Scenario: Refresh follows the visible applications
+
+- **WHEN** the user refreshes with the hide-closed toggle on while page 2 is visible
+- **THEN** only sources behind the applications matching the filter are scanned
+- **AND** rows on page 1 and page 2 are both included
+- **AND** sources behind hidden applications are not scanned
+
+#### Scenario: Toggle survives a reload
+
+- **WHEN** the dashboard URL contains `closed=1`
+- **THEN** the hide-closed toggle is restored on load
+
 ## ADDED Requirements
 
 ### Requirement: Dashboard applications are paginated
 
 The dashboard Applications section SHALL show 20 rows per page and provide
-Previous and Next controls with a visible `start–end of total` range. The
-current page SHALL persist in the dashboard URL as `page=N`. Changing the
-hide-closed toggle SHALL reset the page to 1. A page beyond the available range
-SHALL be clamped to the last page. Refresh SHALL keep its existing scope: every
-source behind the visible applications, not only the rows on the current page.
+Previous and Next controls with a visible `start–end of total` range. A page
+above 1 SHALL persist in the dashboard URL as `page=N`; page 1 SHALL be the
+bare dashboard URL. Changing the hide-closed toggle SHALL reset the page to 1.
+A page beyond the available range SHALL be clamped to the last page.
 
 #### Scenario: Next page shows older applications
 
@@ -40,11 +79,6 @@ source behind the visible applications, not only the rows on the current page.
 
 - **WHEN** the stored page is greater than the last page after the filter or data changes
 - **THEN** the last available page is shown
-
-#### Scenario: Refresh ignores the current page
-
-- **WHEN** the user refreshes while page 2 is visible
-- **THEN** sources behind every application matching the filter are scanned, not only those on page 2
 
 #### Scenario: Single page hides the pager
 

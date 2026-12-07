@@ -13,7 +13,8 @@ is presentation only.
 - Add Previous/Next pagination to the Applications table with a visible
   `start–end of total` range.
 - Keep 20 rows per page and store the current page in the dashboard URL as
-  `page=N`, alongside the existing `closed=1` filter.
+  `page=N` for pages above 1 (page 1 is the bare URL), alongside the existing
+  `closed=1` filter.
 - Reset to page 1 when the hide-closed toggle changes, and clamp a page that
   falls out of range after the data changes.
 - Keep Refresh scoped to every source behind the visible applications

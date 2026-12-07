@@ -61,8 +61,9 @@ implemented: the API allowlist follows the addresses the server actually
 serves, `--allow-host` covers proxies and tunnels, a startup or
 cache-restore hash change is applied, and a refused API is reported in one
 shell banner. The OpenSpec change `dashboard-application-pagination` is
-implemented: the dashboard Applications table is paged at 20 rows, the page
-is URL-backed as `page=N`, the pager shows `start–end of total`, a filter
+implemented: the dashboard Applications table is paged at 20 rows, pages
+above 1 are URL-backed as `page=N` (page 1 is the bare dashboard URL), the
+pager shows `start–end of total`, a filter
 change returns to page 1, an out-of-range page clamps to the last page, and
 Refresh still scans every filtered application. No API, schema or migration
 changed. Open items and deliberate limitations remain in the known-gaps table

@@ -8,10 +8,10 @@
 - The dashboard Applications section is paged at 20 rows with Previous/Next
   controls and a visible `start–end of total` range (for example `21–40 of 57`).
   The pager is hidden when the filter matches 20 or fewer applications.
-- The current page is stored in the dashboard URL as `page=N`, next to the
-  existing `closed=1` filter. Opening or reloading the URL restores the page,
-  changing the hide-closed toggle returns to page 1, and a page past the end
-  is clamped to the last page.
+- Pages above 1 are stored in the dashboard URL as `page=N` (page 1 is the
+  bare dashboard URL), next to the existing `closed=1` filter. Opening or
+  reloading the URL restores the page, changing the hide-closed toggle returns
+  to page 1, and a page past the end is clamped to the last page.
 
 #### Changed
 - Refresh keeps its scope: it scans every source behind the filtered
