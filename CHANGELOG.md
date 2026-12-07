@@ -27,7 +27,7 @@
 - The offer detail sections sit on a 12-column grid: description, links and
   documents span the full width, Timeline and State history share a row, Notes
   and Contacts share a row, and every section stacks in one column at 900px or
-  narrower.
+  narrower. Paired sections stretch to the same row height.
 - Secondary offer actions are icon buttons with an accessible name and a
   tooltip: note edit/delete, contact edit/delete, document download/detach/add,
   duplicate open/merge/dismiss-all, and the header hide/unhide, merge and split

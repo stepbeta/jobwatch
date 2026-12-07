@@ -1388,7 +1388,6 @@ details.panel > summary {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 12px;
   grid-auto-flow: row;
-  align-items: start;
 }
 
 .section-grid > * {
