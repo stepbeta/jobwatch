@@ -1368,6 +1368,9 @@ describe('OfferPage section layout', () => {
     // Sections keep their natural height and align at the top of their row, so
     // a short panel (State history) is not stretched to the Timeline height.
     expect(styles).toMatch(/\.section-grid\s*\{[^}]*align-items:\s*start;/)
+    // No section may add its own outer margin: the old full-width
+    // `.state-history { margin-top: 16px }` offset the grid item.
+    expect(styles).not.toMatch(/\.state-history\s*\{[^}]*margin-top:/)
     expect(styles).toMatch(/\.section-grid > \.span-6\s*\{[^}]*grid-column:\s*span 6;/)
     expect(styles).toMatch(
       /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,

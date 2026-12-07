@@ -39,6 +39,9 @@
 #### Fixed
 - An offer with no captured description could not open the description editor:
   the Add description button now opens the editor inside the empty panel.
+- State history no longer carries the 16px top margin left over from its old
+  full-width placement, so the Timeline/State history pair starts on the same
+  line.
 
 ### Dashboard application pagination (OpenSpec change `dashboard-application-pagination`)
 

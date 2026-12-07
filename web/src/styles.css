@@ -1484,10 +1484,6 @@ details.panel > summary {
 }
 
 /* second, compact timeline for application-state changes */
-.state-history {
-  margin-top: 16px;
-}
-
 .state-change-title {
   flex-wrap: wrap;
 }
