@@ -1365,9 +1365,9 @@ describe('OfferPage section layout', () => {
     expect(styles).toMatch(
       /\.section-grid\s*\{[^}]*grid-template-columns:\s*repeat\(12,\s*minmax\(0,\s*1fr\)\);/,
     )
-    // Grid items keep the default stretch, so a paired panel (State history)
-    // fills the row height next to a taller one (Timeline).
-    expect(styles).not.toMatch(/\.section-grid\s*\{[^}]*align-items:/)
+    // Sections keep their natural height and align at the top of their row, so
+    // a short panel (State history) is not stretched to the Timeline height.
+    expect(styles).toMatch(/\.section-grid\s*\{[^}]*align-items:\s*start;/)
     expect(styles).toMatch(/\.section-grid > \.span-6\s*\{[^}]*grid-column:\s*span 6;/)
     expect(styles).toMatch(
       /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
