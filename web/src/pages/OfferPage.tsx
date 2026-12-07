@@ -718,19 +718,42 @@ export function OfferPage({
           startSplit={startSplit}
           cancelSplit={cancelSplit}
         />
-        <OfferLinks
-          provenance={detail.provenance}
-          splitMode={splitMode}
-          splitIDs={splitIDs}
-          toggleSplitID={toggleSplitID}
-          splitTitle={splitTitle}
-          setSplitTitle={setSplitTitle}
-          splitLocation={splitLocation}
-          setSplitLocation={setSplitLocation}
-          splitting={splitting}
-          splitSelected={() => void splitSelected()}
-        />
       </section>
+
+      <OfferDescription
+        snapshotCount={detail.snapshot_count}
+        latestSnapshot={detail.latest_snapshot}
+        snapshots={snapshots}
+        activeSnapshot={activeSnapshot}
+        activeIndex={activeIndex}
+        previousSnapshot={previousSnapshot}
+        selectedText={selectedText}
+        selectedTextReady={selectedTextReady}
+        textLoading={textLoading}
+        diffLoading={diffLoading}
+        selectedDiff={selectedDiff}
+        editingDescription={editingDescription}
+        setEditingDescription={setEditingDescription}
+        descriptionDraft={descriptionDraft}
+        setDescriptionDraft={setDescriptionDraft}
+        savingDescription={savingDescription}
+        saveDescription={() => void saveDescription()}
+        startDescriptionEdit={startDescriptionEdit}
+        setSelectedSnapshotID={setSelectedSnapshotID}
+      />
+
+      <OfferLinks
+        provenance={detail.provenance}
+        splitMode={splitMode}
+        splitIDs={splitIDs}
+        toggleSplitID={toggleSplitID}
+        splitTitle={splitTitle}
+        setSplitTitle={setSplitTitle}
+        splitLocation={splitLocation}
+        setSplitLocation={setSplitLocation}
+        splitting={splitting}
+        splitSelected={() => void splitSelected()}
+      />
 
       <OfferDocuments
         attachments={detail.attachments}
@@ -813,27 +836,6 @@ export function OfferPage({
       <OfferStateHistory
         stateChanges={detail.state_changes}
         currentStageSeconds={currentStageSeconds}
-      />
-
-      <OfferDescription
-        snapshotCount={detail.snapshot_count}
-        snapshots={snapshots}
-        activeSnapshot={activeSnapshot}
-        activeIndex={activeIndex}
-        previousSnapshot={previousSnapshot}
-        selectedText={selectedText}
-        selectedTextReady={selectedTextReady}
-        textLoading={textLoading}
-        diffLoading={diffLoading}
-        selectedDiff={selectedDiff}
-        editingDescription={editingDescription}
-        setEditingDescription={setEditingDescription}
-        descriptionDraft={descriptionDraft}
-        setDescriptionDraft={setDescriptionDraft}
-        savingDescription={savingDescription}
-        saveDescription={() => void saveDescription()}
-        startDescriptionEdit={startDescriptionEdit}
-        setSelectedSnapshotID={setSelectedSnapshotID}
       />
 
       {confirm && <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />}

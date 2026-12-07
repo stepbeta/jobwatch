@@ -1,6 +1,6 @@
 import { fmtDateTime } from '../../format'
 import { EditViewEditor } from '../../components/EditViewEditor'
-import type { SnapshotDiff, SnapshotOrigin, SnapshotSummary } from '../../types'
+import type { Snapshot, SnapshotDiff, SnapshotOrigin, SnapshotSummary } from '../../types'
 
 function diffPrefix(op: 'equal' | 'added' | 'removed'): string {
   if (op === 'added') return '+'
@@ -12,11 +12,22 @@ function originLabel(origin: SnapshotOrigin): string {
   return origin === 'manual' ? 'Manual' : 'Scan'
 }
 
+// One-line preview of the newest description for the collapsed summary.
+function oneLinePreview(text: string): string {
+  const line = text
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l !== '')
+  if (!line) return ''
+  return line.length > 160 ? `${line.slice(0, 157)}…` : line
+}
+
 // Presentational section: the collapsible description with its version
 // navigation, diff and edit flow. Every handler and the selected version live
 // in OfferPage.
 export function OfferDescription({
   snapshotCount,
+  latestSnapshot,
   snapshots,
   activeSnapshot,
   activeIndex,
@@ -36,6 +47,7 @@ export function OfferDescription({
   setSelectedSnapshotID,
 }: {
   snapshotCount: number
+  latestSnapshot: Snapshot | null
   snapshots: SnapshotSummary[]
   activeSnapshot: SnapshotSummary | undefined
   activeIndex: number
@@ -54,10 +66,57 @@ export function OfferDescription({
   startDescriptionEdit: () => void
   setSelectedSnapshotID: (id: number) => void
 }) {
+  const summaryTitle =
+    snapshotCount > 0
+      ? `Description · ${snapshotCount} version${snapshotCount === 1 ? '' : 's'}${
+          latestSnapshot ? ` · last updated ${fmtDateTime(latestSnapshot.captured_at)}` : ''
+        }`
+      : 'Description · not captured yet'
+  const preview = latestSnapshot ? oneLinePreview(latestSnapshot.raw_text) : ''
+
+  // The editor is shared by the versioned view and the empty "add one" path.
+  const editor = (
+    <div className="stack">
+      <EditViewEditor
+        value={descriptionDraft}
+        onChange={setDescriptionDraft}
+        editLabel="Description"
+        placeholder="paste or edit the description"
+        rows={12}
+        viewEmptyText="No description yet."
+        renderView={(text) => <pre>{text}</pre>}
+      />
+      <div className="actions">
+        <button
+          type="button"
+          className="primary"
+          disabled={savingDescription}
+          onClick={() => saveDescription()}
+        >
+          {savingDescription ? 'Saving…' : 'Save'}
+        </button>
+        <button
+          type="button"
+          disabled={savingDescription}
+          onClick={() => setEditingDescription(false)}
+        >
+          Cancel
+        </button>
+      </div>
+      <p className="muted small">
+        Saving appends a manual snapshot and selects it. Clearing the text stores an empty
+        description.
+      </p>
+    </div>
+  )
+
   return (
     <details className="panel snapshot" id="description">
       <summary>
-        Description ({snapshotCount} version{snapshotCount === 1 ? '' : 's'})
+        <span className="description-summary">
+          <span className="description-summary-title">{summaryTitle}</span>
+          {preview !== '' && <span className="muted summary-preview">{preview}</span>}
+        </span>
       </summary>
       {snapshots.length > 0 && activeSnapshot ? (
         <div className="snapshot-viewer">
@@ -105,38 +164,7 @@ export function OfferDescription({
           </div>
 
           {editingDescription ? (
-            <div className="stack">
-              <EditViewEditor
-                value={descriptionDraft}
-                onChange={setDescriptionDraft}
-                editLabel="Description"
-                placeholder="paste or edit the description"
-                rows={12}
-                viewEmptyText="No description yet."
-                renderView={(text) => <pre>{text}</pre>}
-              />
-              <div className="actions">
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={savingDescription}
-                  onClick={() => saveDescription()}
-                >
-                  {savingDescription ? 'Saving…' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  disabled={savingDescription}
-                  onClick={() => setEditingDescription(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-              <p className="muted small">
-                Saving appends a manual snapshot and selects it. Clearing the text stores an empty
-                description.
-              </p>
-            </div>
+            editor
           ) : (
             <>
               {textLoading || !selectedTextReady ? (
@@ -181,6 +209,8 @@ export function OfferDescription({
               <p className="muted small">First captured version — no earlier version to diff against.</p>
             ))}
         </div>
+      ) : editingDescription ? (
+        editor
       ) : (
         <>
           <p className="muted">No description captured.</p>

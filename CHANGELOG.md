@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Offer page density (OpenSpec change `offer-page-density`)
+
+#### Changed
+- The offer detail header is a full-width panel: the title and its score,
+  remote and staleness badges share one row that wraps on narrow screens, and
+  location, remote policy, first-seen time and description version count moved
+  to a secondary metadata line. The Application/Offer/Location/Save controls
+  stay textual.
+- The description now sits directly below the header as a collapsed panel whose
+  summary reports the version count, the last update time and a one-line
+  preview of the newest version. Expanding keeps the version navigation, the
+  diff against the previous version and the Edit/Add controls.
+
+#### Fixed
+- An offer with no captured description could not open the description editor:
+  the Add description button now opens the editor inside the empty panel.
+
 ### Dashboard application pagination (OpenSpec change `dashboard-application-pagination`)
 
 #### Added

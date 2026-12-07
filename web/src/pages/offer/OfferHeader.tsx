@@ -50,38 +50,38 @@ export function OfferHeader({
 }) {
   return (
     <div className="offer-identity">
-      <div className="offer-title">
+      <div className="offer-title-row">
         <h1>{offer.title || 'Untitled offer'}</h1>
-        <div className="muted">
-          {offer.location ?? 'No location'} · {remoteLabel(offer.remote_policy)} · first seen{' '}
-          {fmtDateTime(offer.first_seen_at)} · {snapshotCount} description{' '}
-          version{snapshotCount === 1 ? '' : 's'}
-          {offer.hidden_at && (
-            <> · <span className="hidden-flag">Hidden since {fmtDateTime(offer.hidden_at)}</span></>
-          )}
+        <div className="badges">
+          <ScoreBadge
+            label="Title"
+            value={offer.title_affinity}
+            reasons={offer.match_reasons}
+            kind="title"
+          />
+          <ScoreBadge
+            label="Location"
+            value={offer.location_affinity}
+            reasons={offer.match_reasons}
+            kind="location"
+          />
+          <RemoteBadge
+            policy={offer.remote_policy}
+            accepted={offer.remote_policy_accepted}
+          />
+          <StalenessBadge
+            staleness={offer.staleness}
+            state={offer.application_state}
+          />
         </div>
       </div>
-      <div className="badges">
-        <ScoreBadge
-          label="Title"
-          value={offer.title_affinity}
-          reasons={offer.match_reasons}
-          kind="title"
-        />
-        <ScoreBadge
-          label="Location"
-          value={offer.location_affinity}
-          reasons={offer.match_reasons}
-          kind="location"
-        />
-        <RemoteBadge
-          policy={offer.remote_policy}
-          accepted={offer.remote_policy_accepted}
-        />
-        <StalenessBadge
-          staleness={offer.staleness}
-          state={offer.application_state}
-        />
+      <div className="muted offer-meta">
+        {offer.location ?? 'No location'} · {remoteLabel(offer.remote_policy)} · first seen{' '}
+        {fmtDateTime(offer.first_seen_at)} · {snapshotCount} description{' '}
+        version{snapshotCount === 1 ? '' : 's'}
+        {offer.hidden_at && (
+          <> · <span className="hidden-flag">Hidden since {fmtDateTime(offer.hidden_at)}</span></>
+        )}
       </div>
       <form className="state-controls" onSubmit={(e) => saveStates(e)}>
         <label>

@@ -962,14 +962,8 @@ details.panel > summary {
   color: var(--muted);
 }
 
-/* offer detail header: identity (left) and compact provenance (right) */
-.offer-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 16px;
-  align-items: start;
-}
-
+/* offer detail header: one full-width panel. The title and its badges share a
+   row that wraps on narrow screens; the metadata keeps its own line. */
 .offer-identity {
   display: flex;
   flex-direction: column;
@@ -977,27 +971,19 @@ details.panel > summary {
   min-width: 0;
 }
 
-.offer-provenance-panel {
+.offer-title-row {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  border-left: 1px solid var(--border);
-  padding-left: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
-/* Same 900px breakpoint as .company-header and .detail-columns. */
-@media (max-width: 900px) {
-  .offer-header {
-    grid-template-columns: 1fr;
-  }
+.offer-title-row h1 {
+  margin: 0;
+}
 
-  .offer-provenance-panel {
-    border-left: none;
-    border-top: 1px solid var(--border);
-    padding-left: 0;
-    padding-top: 12px;
-  }
+.offer-meta {
+  font-size: 13px;
 }
 
 /* offer documents */
@@ -1316,6 +1302,7 @@ details.panel > summary {
 
 .badges {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -1615,6 +1602,20 @@ details.panel > summary {
 }
 
 /* snapshot */
+.description-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-preview {
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .snapshot pre {
   max-height: 420px;
   overflow: auto;

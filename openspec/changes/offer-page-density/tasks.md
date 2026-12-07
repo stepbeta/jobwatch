@@ -8,8 +8,8 @@
 
 ## 2. Header and description
 
-- [ ] 2.1 Make the identity header full width with the title and badges in one wrapping row, metadata on a secondary line, and the Application/Offer/Location/Save controls still textual; verify tests assert badge placement, metadata and control labels
-- [ ] 2.2 Move the description directly below the header as a collapsed `<details>` whose summary shows version count, last update and a one-line preview, with the existing version navigation, diff and edit flow inside; verify tests cover collapsed-by-default, summary metadata, edit-and-save snapshot and the empty add path, and add the `CHANGELOG.md` bullet for this section
+- [x] 2.1 Make the identity header full width with the title and badges in one wrapping row, metadata on a secondary line, and the Application/Offer/Location/Save controls still textual; verify tests assert badge placement, metadata and control labels
+- [x] 2.2 Move the description directly below the header as a collapsed `<details>` whose summary shows version count, last update and a one-line preview, with the existing version navigation, diff and edit flow inside; verify tests cover collapsed-by-default, summary metadata, edit-and-save snapshot and the empty add path, and add the `CHANGELOG.md` bullet for this section
 
 ## 3. Links and duplicates
 

@@ -28,7 +28,7 @@ export function OfferLinks({
   splitSelected: () => void
 }) {
   return (
-    <div className="offer-provenance-panel" id="links">
+    <section className="panel" id="links">
       <div className="section-head">
         <h2>Provenance</h2>
         <span className="muted">
@@ -109,6 +109,6 @@ export function OfferLinks({
           </button>
         </div>
       )}
-    </div>
+    </section>
   )
 }

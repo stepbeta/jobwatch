@@ -82,6 +82,15 @@ function makeNote(overrides: Partial<Note> = {}): Note {
   }
 }
 
+function makeSnapshot(
+  id: number,
+  origin: 'scan' | 'manual',
+  capturedAt: string,
+  rawText: string,
+) {
+  return { id, origin, captured_at: capturedAt, text_length: rawText.length, raw_text: rawText }
+}
+
 function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
   return {
     offer: {
@@ -165,6 +174,13 @@ beforeEach(() => {
   vi.mocked(api.getOffer).mockResolvedValue(makeDetail())
   vi.mocked(api.uploadAttachment).mockResolvedValue({ attachment: makeAttachment() })
   vi.mocked(api.deleteAttachment).mockResolvedValue(undefined)
+  vi.mocked(api.getSnapshotDiff).mockResolvedValue({
+    snapshot_diff: {
+      from: { id: 1, captured_at: '2026-11-01T00:00:00Z' },
+      to: { id: 2, captured_at: '2026-11-02T00:00:00Z' },
+      lines: [],
+    },
+  })
   vi.mocked(api.createContact).mockResolvedValue({ contact: makeContact() })
   vi.mocked(api.updateContact).mockResolvedValue({ contact: makeContact() })
   vi.mocked(api.deleteContact).mockResolvedValue(undefined)
@@ -328,8 +344,8 @@ describe('OfferPage timeline events', () => {
   })
 })
 
-describe('OfferPage header and description editor', () => {
-  it('keeps identity and provenance side by side in the header panel', async () => {
+describe('OfferPage header', () => {
+  it('keeps the title and badges in one header row with metadata below', async () => {
     vi.mocked(api.getOffer).mockResolvedValue(
       makeDetail({
         provenance: [
@@ -357,30 +373,47 @@ describe('OfferPage header and description editor', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
-    const header = document.querySelector('.offer-header') as HTMLElement
+    const header = document.querySelector('section.offer-header') as HTMLElement
     expect(header).toBeTruthy()
-    const identity = header.querySelector('.offer-identity') as HTMLElement
-    const provenance = header.querySelector('.offer-provenance-panel') as HTMLElement
-    expect(identity).toBeTruthy()
-    expect(provenance).toBeTruthy()
-
-    expect(within(identity).getByRole('heading', { name: 'Site Reliability Engineer' })).toBeTruthy()
-    expect(within(identity).getByRole('button', { name: 'Merge into another offer…' })).toBeTruthy()
-    expect(within(identity).getByRole('button', { name: 'Split offer…' })).toBeTruthy()
-
-    expect(within(provenance).getByRole('heading', { name: 'Provenance' })).toBeTruthy()
-    expect(within(provenance).getByText('boards.greenhouse.io')).toBeTruthy()
-    expect(within(provenance).getByText(/Acme board/)).toBeTruthy()
-    expect(within(provenance).getByText(/uid-1/)).toBeTruthy()
     expect(document.querySelector('details.panel.offer-header')).toBeNull()
-    expect(styles).toMatch(
-      /\.offer-header\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1\.1fr\);/,
-    )
-    expect(styles).toMatch(
-      /@media \(max-width: 900px\) \{[\s\S]*?\.offer-header\s*\{\s*grid-template-columns: 1fr;/,
-    )
-  })
 
+    const titleRow = header.querySelector('.offer-title-row') as HTMLElement
+    expect(
+      within(titleRow).getByRole('heading', { name: 'Site Reliability Engineer' }),
+    ).toBeTruthy()
+    expect(within(titleRow).getByText('Title 80')).toBeTruthy()
+    expect(within(titleRow).getByText('Location 80')).toBeTruthy()
+    expect(within(titleRow).getByTitle(/Full remote — accepted/)).toBeTruthy()
+
+    const meta = header.querySelector('.offer-meta') as HTMLElement
+    expect(meta.textContent).toContain('Paris, France')
+    expect(meta.textContent).toContain('Full remote')
+    expect(meta.textContent).toContain('first seen')
+    expect(meta.textContent).toContain('0 description versions')
+    expect(meta.querySelector('.badges')).toBeNull()
+
+    expect(within(header).getByLabelText('Application')).toBeTruthy()
+    expect(within(header).getByLabelText('Offer')).toBeTruthy()
+    expect(within(header).getByLabelText('Location')).toBeTruthy()
+    expect(within(header).getByRole('button', { name: 'Save' })).toBeTruthy()
+    expect(within(header).getByRole('button', { name: 'Merge into another offer…' })).toBeTruthy()
+    expect(within(header).getByRole('button', { name: 'Split offer…' })).toBeTruthy()
+
+    // Provenance moved out of the header into its own panel.
+    const links = document.querySelector('section#links') as HTMLElement
+    expect(links).toBeTruthy()
+    expect(header.contains(links)).toBe(false)
+    expect(within(links).getByText('boards.greenhouse.io')).toBeTruthy()
+    expect(within(links).getByText(/Acme board/)).toBeTruthy()
+    expect(within(links).getByText(/uid-1/)).toBeTruthy()
+
+    // Full width: no header grid, and the title row wraps on narrow screens.
+    expect(styles).not.toMatch(/\.offer-header\s*\{/)
+    expect(styles).toMatch(/\.offer-title-row\s*\{[^}]*flex-wrap:\s*wrap;/)
+  })
+})
+
+describe('OfferPage possible duplicates', () => {
   it('shows possible duplicate offers with sources and preselects a merge candidate', async () => {
     const user = userEvent.setup()
     const candidate: OfferDuplicate = {
@@ -455,6 +488,72 @@ describe('OfferPage header and description editor', () => {
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     expect(screen.queryByText('Possible duplicate offers')).toBeNull()
   })
+})
+
+describe('OfferPage description panel', () => {
+  it('starts collapsed under the header with versions, recency and a one-line preview', async () => {
+    const first = makeSnapshot(1, 'scan', '2026-11-01T00:00:00Z', 'first description')
+    const second = makeSnapshot(2, 'scan', '2026-11-10T00:00:00Z', 'second description')
+    const latest = makeSnapshot(3, 'manual', '2026-11-20T00:00:00Z', 'Platform work\nsecond line')
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        snapshots: [first, second, latest],
+        latest_snapshot: {
+          id: 3,
+          origin: 'manual',
+          raw_text: 'Platform work\nsecond line',
+          captured_at: '2026-11-20T00:00:00Z',
+        },
+        snapshot_count: 3,
+      }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = document.querySelector('details#description') as HTMLDetailsElement
+    expect(panel).toBeTruthy()
+    expect(panel.open).toBe(false)
+    const header = document.querySelector('section.offer-header') as HTMLElement
+    expect(header.nextElementSibling).toBe(panel)
+
+    const summary = panel.querySelector('summary') as HTMLElement
+    expect(summary.textContent).toContain('3 versions')
+    expect(summary.textContent).toContain('last updated')
+    expect(summary.textContent).toContain('Platform work')
+    expect(summary.textContent).not.toContain('second line')
+    expect(within(summary).queryByRole('button')).toBeNull()
+  })
+
+  it('expands to the version navigation, text, diff and edit control', async () => {
+    const user = userEvent.setup()
+    const first = makeSnapshot(1, 'scan', '2026-11-01T00:00:00Z', 'first description')
+    const latest = makeSnapshot(2, 'manual', '2026-11-02T00:00:00Z', 'latest description')
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        snapshots: [first, latest],
+        latest_snapshot: {
+          id: 2,
+          origin: 'manual',
+          raw_text: 'latest description',
+          captured_at: '2026-11-02T00:00:00Z',
+        },
+        snapshot_count: 2,
+      }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = document.querySelector('details#description') as HTMLDetailsElement
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(panel.open).toBe(true)
+    expect(within(panel).getByText('Version 2 of 2')).toBeTruthy()
+    expect(within(panel).getByLabelText('Version')).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Older version' })).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Newer version' })).toBeTruthy()
+    expect(panel.querySelector('.snapshot-viewer pre')?.textContent).toBe('latest description')
+    expect(within(panel).getByText(/Changes from version 1/)).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Edit description' })).toBeTruthy()
+  })
 
   it('edits the description through the shared Edit/View toggle and saves a manual snapshot', async () => {
     const user = userEvent.setup()
@@ -473,8 +572,10 @@ describe('OfferPage header and description editor', () => {
     vi.mocked(api.patchOffer).mockResolvedValue({ offer: withSnapshot.offer })
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Edit description' }))
-    const snapshotPanel = document.querySelector('details.snapshot') as HTMLElement
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const snapshotPanel = document.querySelector('details#description') as HTMLElement
+    await user.click(snapshotPanel.querySelector('summary') as HTMLElement)
+    await user.click(within(snapshotPanel).getByRole('button', { name: 'Edit description' }))
     expect(within(snapshotPanel).getByRole('tab', { name: 'Edit' })).toBeTruthy()
     expect(within(snapshotPanel).getByRole('tab', { name: 'View' })).toBeTruthy()
 
@@ -488,6 +589,31 @@ describe('OfferPage header and description editor', () => {
     await user.click(within(snapshotPanel).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(api.patchOffer).toHaveBeenCalledWith(7, { description: 'new description' }),
+    )
+  })
+
+  it('offers an add entry point when no description was captured', async () => {
+    const user = userEvent.setup()
+    const base = makeDetail()
+    vi.mocked(api.patchOffer).mockResolvedValue({ offer: base.offer })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = document.querySelector('details#description') as HTMLDetailsElement
+    expect(panel.open).toBe(false)
+    expect(panel.querySelector('summary')?.textContent).toContain('not captured yet')
+
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    const add = within(panel).getByRole('button', { name: 'Add description' })
+    expect(add).toBeTruthy()
+    await user.click(add)
+    const textarea = within(panel).getByLabelText('Description') as HTMLTextAreaElement
+    expect(textarea.value).toBe('')
+    await user.type(textarea, 'fresh description')
+    await user.click(within(panel).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(api.patchOffer).toHaveBeenCalledWith(7, { description: 'fresh description' }),
     )
   })
 })
