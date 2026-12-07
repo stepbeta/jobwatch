@@ -38,8 +38,9 @@ requested.
 `writeHideClosed` currently replaces the whole query with only `closed=1`. A
 second writer for `page` would clobber it (and vice versa), so the page uses one
 helper that writes both keys from current state. Changing the toggle sets the
-page to 1 in the same update. `replaceRouteQuery` keeps history clean, matching
-the existing filter behavior.
+page to 1 in the same update. Page 1 is canonicalized to the bare URL
+(`page=1` is not written), matching the Offers page. `replaceRouteQuery` keeps
+history clean, matching the existing filter behavior.
 
 ### Fixed page size of 20
 
