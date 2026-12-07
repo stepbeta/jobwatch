@@ -24,8 +24,8 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Run `make test`, `cd web && npm run build` and `openspec validate offer-page-density`; verify all pass
-- [ ] 5.2 Update `docs/MILESTONES.md` with the offer-page density outcome and verify the known-gaps table is current
+- [x] 5.1 Run `make test`, `cd web && npm run build` and `openspec validate offer-page-density`; verify all pass
+- [x] 5.2 Update `docs/MILESTONES.md` with the offer-page density outcome and verify the known-gaps table is current
 
 ## Workflow follow-up
 
