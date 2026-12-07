@@ -14,7 +14,7 @@ import { OfferLinks } from './offer/OfferLinks'
 import { OfferNotes, type EditingNote } from './offer/OfferNotes'
 import { OfferStateHistory } from './offer/OfferStateHistory'
 import { OfferTimeline, type EditingEvent } from './offer/OfferTimeline'
-import { sourceSummary } from './offer/utils'
+import { sourceSummary, readDismissedDuplicates, writeDismissedDuplicates } from './offer/utils'
 import type {
   ApplicationState,
   Attachment,
@@ -70,6 +70,7 @@ export function OfferPage({
   const [mergeBusy, setMergeBusy] = useState(false)
   const [mergeError, setMergeError] = useState('')
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
+  const [dismissedDuplicates, setDismissedDuplicates] = useState<number[]>([])
 
   const [editingDescription, setEditingDescription] = useState(false)
   const [descriptionDraft, setDescriptionDraft] = useState('')
@@ -144,6 +145,7 @@ export function OfferPage({
     setLoadingSnapshotDiffKey(null)
     setContactOpen(false)
     setEditingContact(null)
+    setDismissedDuplicates(readDismissedDuplicates(id))
     void load()
   }, [load])
 
@@ -592,6 +594,20 @@ export function OfferPage({
     }
   }
 
+  function dismissDuplicate(candidateID: number) {
+    const next = Array.from(new Set([...dismissedDuplicates, candidateID]))
+    setDismissedDuplicates(next)
+    writeDismissedDuplicates(id, next)
+  }
+
+  function dismissAllDuplicates(candidates: OfferDetail['possible_duplicates']) {
+    const next = Array.from(
+      new Set([...dismissedDuplicates, ...candidates.map((c) => c.id)]),
+    )
+    setDismissedDuplicates(next)
+    writeDismissedDuplicates(id, next)
+  }
+
   async function openMerge(preferredID?: number) {
     if (!detail || !detail.company) return
     setMergeOpen(true)
@@ -683,6 +699,11 @@ export function OfferPage({
     ? Math.max(0, (Date.now() - Date.parse(lastStateChange.occurred_at)) / 1000)
     : null
   const duplicateByID = new Map(detail.possible_duplicates.map((d) => [d.id, d]))
+  // Dismissals are advisory and browser-local: the suggestion list is filtered
+  // before render, while the merge picker still offers every same-company offer.
+  const duplicates = detail.possible_duplicates.filter(
+    (c) => !dismissedDuplicates.includes(c.id),
+  )
 
   return (
     <div className="page">
@@ -701,7 +722,6 @@ export function OfferPage({
         <OfferHeader
           offer={detail.offer}
           snapshotCount={detail.snapshot_count}
-          possibleDuplicates={detail.possible_duplicates}
           appState={appState}
           setAppState={setAppState}
           offerState={offerState}
@@ -744,6 +764,11 @@ export function OfferPage({
 
       <OfferLinks
         provenance={detail.provenance}
+        duplicates={duplicates}
+        mergeLoading={mergeLoading}
+        openMerge={(preferredID) => void openMerge(preferredID)}
+        dismissDuplicate={dismissDuplicate}
+        dismissAllDuplicates={dismissAllDuplicates}
         splitMode={splitMode}
         splitIDs={splitIDs}
         toggleSplitID={toggleSplitID}

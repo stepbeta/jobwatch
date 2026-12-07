@@ -1333,6 +1333,24 @@ details.panel > summary {
   flex: initial;
 }
 
+/* links & duplicates panel */
+.links-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.links-summary-counts {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.duplicates {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
 .prov-card {
   flex: 0 0 260px;
   border: 1px solid var(--border);

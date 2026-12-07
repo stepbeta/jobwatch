@@ -13,8 +13,8 @@
 
 ## 3. Links and duplicates
 
-- [ ] 3.1 Merge provenance and possible duplicates into one collapsed `Links & duplicates` panel whose summary reports link and duplicate counts and whose body holds provenance cards, duplicate rows, split controls and the open/merge actions; verify tests cover collapsed counts, expansion, split mode and the empty provenance state
-- [ ] 3.2 Add per-offer `localStorage` dismissal keyed by offer id with per-candidate and dismiss-all controls, filtering candidates before render and resetting the list when the offer id changes; verify tests cover persistence, no data mutation and per-offer scoping, and add the `CHANGELOG.md` bullet for dismissal
+- [x] 3.1 Merge provenance and possible duplicates into one collapsed `Links & duplicates` panel whose summary reports link and duplicate counts and whose body holds provenance cards, duplicate rows, split controls and the open/merge actions; verify tests cover collapsed counts, expansion, split mode and the empty provenance state
+- [x] 3.2 Add per-offer `localStorage` dismissal keyed by offer id with per-candidate and dismiss-all controls, filtering candidates before render and resetting the list when the offer id changes; verify tests cover persistence, no data mutation and per-offer scoping, and add the `CHANGELOG.md` bullet for dismissal
 
 ## 4. Grid, actions and notes
 

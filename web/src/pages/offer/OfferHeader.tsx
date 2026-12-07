@@ -1,18 +1,14 @@
 import type { FormEvent } from 'react'
-import { Link } from '../../components/Link'
 import { RemoteBadge, ScoreBadge } from '../../components/ScoreBadge'
 import { StalenessBadge } from '../../components/StalenessBadge'
 import { APP_STATES, OFFER_STATES, appLabel, fmtDateTime, remoteLabel } from '../../format'
 import type { ApplicationState, OfferDetail, OfferState } from '../../types'
-import { sourceSummary } from './utils'
 
-// Presentational section: the offer identity, the state form, the secondary
-// header actions and the possible-duplicate prompt. Form state and handlers
-// stay in OfferPage.
+// Presentational section: the offer identity, the state form and the secondary
+// header actions. Form state and handlers stay in OfferPage.
 export function OfferHeader({
   offer,
   snapshotCount,
-  possibleDuplicates,
   appState,
   setAppState,
   offerState,
@@ -31,7 +27,6 @@ export function OfferHeader({
 }: {
   offer: OfferDetail['offer']
   snapshotCount: number
-  possibleDuplicates: OfferDetail['possible_duplicates']
   appState: ApplicationState
   setAppState: (state: ApplicationState) => void
   offerState: OfferState
@@ -140,40 +135,6 @@ export function OfferHeader({
             </button>
           ))}
       </div>
-      {possibleDuplicates.length > 0 && (
-        <div className="panel merge-prompt" role="status">
-          <div className="section-head">
-            <h2>Possible duplicate offers</h2>
-            <span className="muted small">Merging is never automatic</span>
-          </div>
-          <p className="muted small">
-            Same company and normalized title, but a different offer. Review the sources and choose a
-            target; the merge still asks for confirmation.
-          </p>
-          {possibleDuplicates.map((candidate) => (
-            <div className="merge-row" key={candidate.id}>
-              <div>
-                <strong>{candidate.title}</strong>{' '}
-                <span className="muted small">
-                  {candidate.location ?? 'No location'} · {appLabel(candidate.application_state)} · seen{' '}
-                  {fmtDateTime(candidate.last_seen_at)}
-                </span>
-                <div className="muted small">{sourceSummary(candidate.sources)}</div>
-              </div>
-              <div className="actions">
-                <Link to={`/offers/${candidate.id}`}>Open</Link>
-                <button
-                  type="button"
-                  onClick={() => openMerge(candidate.id)}
-                  disabled={mergeLoading}
-                >
-                  Merge…
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

@@ -171,6 +171,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.localStorage.clear()
   vi.mocked(api.getOffer).mockResolvedValue(makeDetail())
   vi.mocked(api.uploadAttachment).mockResolvedValue({ attachment: makeAttachment() })
   vi.mocked(api.deleteAttachment).mockResolvedValue(undefined)
@@ -400,7 +401,7 @@ describe('OfferPage header', () => {
     expect(within(header).getByRole('button', { name: 'Split offer…' })).toBeTruthy()
 
     // Provenance moved out of the header into its own panel.
-    const links = document.querySelector('section#links') as HTMLElement
+    const links = document.querySelector('details#links') as HTMLElement
     expect(links).toBeTruthy()
     expect(header.contains(links)).toBe(false)
     expect(within(links).getByText('boards.greenhouse.io')).toBeTruthy()
@@ -413,20 +414,102 @@ describe('OfferPage header', () => {
   })
 })
 
-describe('OfferPage possible duplicates', () => {
-  it('shows possible duplicate offers with sources and preselects a merge candidate', async () => {
-    const user = userEvent.setup()
-    const candidate: OfferDuplicate = {
-      id: 9,
-      title: 'Site Reliability Engineer',
-      location: 'Lyon',
-      url: 'https://acme.example/jobs/9',
-      offer_state: 'active',
-      application_state: 'none',
+describe('OfferPage links and duplicates', () => {
+  const provenance = [
+    {
+      id: 1,
+      source_id: 1,
+      source_name: 'Acme board',
+      external_uid: 'uid-1',
+      url: 'https://boards.greenhouse.io/acme/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
       last_seen_at: '2026-11-02T00:00:00Z',
-      sources: ['Acme board', 'Manual import'],
-    }
-    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ possible_duplicates: [candidate] }))
+    },
+    {
+      id: 2,
+      source_id: 2,
+      source_name: 'Acme careers',
+      external_uid: null,
+      url: 'https://acme.example/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
+      last_seen_at: '2026-11-03T00:00:00Z',
+    },
+  ]
+  const candidate: OfferDuplicate = {
+    id: 9,
+    title: 'Site Reliability Engineer',
+    location: 'Lyon',
+    url: 'https://acme.example/jobs/9',
+    offer_state: 'active',
+    application_state: 'none',
+    last_seen_at: '2026-11-02T00:00:00Z',
+    sources: ['Acme board', 'Manual import'],
+  }
+
+  function linksPanel(): HTMLDetailsElement {
+    return document.querySelector('details#links') as HTMLDetailsElement
+  }
+
+  it('reports links and possible duplicates in the collapsed summary', async () => {
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    expect(panel).toBeTruthy()
+    expect(panel.open).toBe(false)
+    const summary = panel.querySelector('summary') as HTMLElement
+    expect(summary.textContent).toContain('Links & duplicates')
+    expect(summary.textContent).toContain('2 links')
+    expect(summary.textContent).toContain('1 possible duplicate')
+  })
+
+  it('expands to the provenance cards, duplicate rows and split controls', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(panel.open).toBe(true)
+
+    expect(within(panel).getByText('boards.greenhouse.io')).toBeTruthy()
+    expect(within(panel).getByText(/Acme board · uid uid-1/)).toBeTruthy()
+    expect(within(panel).getByText('Acme board · Manual import')).toBeTruthy()
+    expect(within(panel).getByText('Possible duplicate offers')).toBeTruthy()
+    expect(within(panel).getByText('Site Reliability Engineer')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Split offer…' }))
+    expect(within(panel).getByText('Split selected links')).toBeTruthy()
+    expect(within(panel).getByLabelText('New offer title')).toBeTruthy()
+    expect(within(panel).getByLabelText('New offer location')).toBeTruthy()
+  })
+
+  it('says so when there is no provenance but keeps the duplicate rows', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ possible_duplicates: [candidate] }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    expect(panel.querySelector('summary')?.textContent).toContain('0 links')
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(within(panel).getByText('No provenance rows.')).toBeTruthy()
+    expect(within(panel).getByText('Possible duplicate offers')).toBeTruthy()
+  })
+
+  it('opens the merge picker from a duplicate row and preselects it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
+    )
     const peer: OfferDetail['offer'] = {
       ...makeDetail().offer,
       id: 9,
@@ -458,12 +541,9 @@ describe('OfferPage possible duplicates', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
-    const notice = screen.getByText('Possible duplicate offers').closest('.merge-prompt') as HTMLElement
-    expect(notice).toBeTruthy()
-    expect(within(notice).getByText('Site Reliability Engineer')).toBeTruthy()
-    expect(within(notice).getByText('Acme board · Manual import')).toBeTruthy()
-
-    await user.click(within(notice).getByRole('button', { name: 'Merge…' }))
+    const panel = linksPanel()
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    await user.click(within(panel).getByRole('button', { name: 'Merge…' }))
     await waitFor(() =>
       expect(api.listOffers).toHaveBeenCalledWith({
         company_id: 2,
@@ -483,10 +563,110 @@ describe('OfferPage possible duplicates', () => {
     await waitFor(() => expect(api.mergeOffer).toHaveBeenCalledWith(7, 9))
   })
 
-  it('does not show the possible duplicate notice without candidates', async () => {
+  it('hides the duplicate section and its count without candidates', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ provenance }))
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    expect(panel.querySelector('summary')?.textContent).not.toContain('possible duplicate')
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(within(panel).queryByText('Possible duplicate offers')).toBeNull()
+  })
+
+  it('dismisses one candidate, persists it and changes no data', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
+    )
+    const first = renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss' }))
+
+    expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
+    expect(linksPanel().querySelector('summary')?.textContent).not.toContain(
+      'possible duplicate',
+    )
+    expect(
+      JSON.parse(
+        window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7') ?? 'null',
+      ),
+    ).toEqual([9])
+    // Advisory only: no write and no reload.
+    expect(api.patchOffer).not.toHaveBeenCalled()
+    expect(api.mergeOffer).not.toHaveBeenCalled()
+    expect(api.getOffer).toHaveBeenCalledTimes(1)
+
+    // Dismissal survives a reload.
+    first.unmount()
     renderPage()
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
-    expect(screen.queryByText('Possible duplicate offers')).toBeNull()
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
+  })
+
+  it('dismisses all candidates and keeps the panel available', async () => {
+    const user = userEvent.setup()
+    const other: OfferDuplicate = { ...candidate, id: 10, location: 'Nantes' }
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate, other] }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss all' }))
+
+    expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
+    expect(
+      JSON.parse(
+        window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7') ?? 'null',
+      ),
+    ).toEqual([9, 10])
+    expect(linksPanel().querySelector('summary')?.textContent).toContain('2 links')
+  })
+
+  it('scopes dismissal to the current offer', async () => {
+    const user = userEvent.setup()
+    const base = makeDetail()
+    const candidateOfSeven: OfferDuplicate = {
+      ...candidate,
+      id: 7,
+      location: 'Paris',
+      sources: ['Acme careers'],
+    }
+    vi.mocked(api.getOffer).mockImplementation((offerID) =>
+      Promise.resolve(
+        offerID === 9
+          ? {
+              ...base,
+              offer: { ...base.offer, id: 9 },
+              possible_duplicates: [candidateOfSeven],
+            }
+          : { ...base, provenance, possible_duplicates: [candidate] },
+      ),
+    )
+
+    const first = renderPage()
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss' }))
+    expect(
+      window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7'),
+    ).not.toBeNull()
+
+    first.unmount()
+    render(<OfferPage id={9} onNotice={vi.fn()} />)
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    // Offer 9 has its own dismissal list, so its suggestion stays visible.
+    expect(linksPanel().querySelector('summary')?.textContent).toContain(
+      '1 possible duplicate',
+    )
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    expect(within(linksPanel()).getByText('Acme careers')).toBeTruthy()
   })
 })
 

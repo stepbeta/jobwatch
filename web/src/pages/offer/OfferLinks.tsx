@@ -1,11 +1,18 @@
-import { fmtDateTime } from '../../format'
+import { Link } from '../../components/Link'
+import { appLabel, fmtDateTime } from '../../format'
 import type { OfferDetail } from '../../types'
-import { hostname } from './utils'
+import { hostname, sourceSummary } from './utils'
 
-// Presentational section: provenance links and the split selection that moves
-// some of them to a new offer. Split state and handlers stay in OfferPage.
+// Presentational section: provenance links, possible duplicate offers and the
+// split selection, together in one collapsed panel. Dismissal, split state and
+// merge handlers stay in OfferPage.
 export function OfferLinks({
   provenance,
+  duplicates,
+  mergeLoading,
+  openMerge,
+  dismissDuplicate,
+  dismissAllDuplicates,
   splitMode,
   splitIDs,
   toggleSplitID,
@@ -17,6 +24,11 @@ export function OfferLinks({
   splitSelected,
 }: {
   provenance: OfferDetail['provenance']
+  duplicates: OfferDetail['possible_duplicates']
+  mergeLoading: boolean
+  openMerge: (preferredID?: number) => void
+  dismissDuplicate: (candidateID: number) => void
+  dismissAllDuplicates: (candidates: OfferDetail['possible_duplicates']) => void
   splitMode: boolean
   splitIDs: number[]
   toggleSplitID: (provID: number) => void
@@ -28,7 +40,22 @@ export function OfferLinks({
   splitSelected: () => void
 }) {
   return (
-    <section className="panel" id="links">
+    <details className="panel links-duplicates" id="links">
+      <summary>
+        <span className="links-summary">
+          <span className="links-summary-title">Links &amp; duplicates</span>
+          <span className="muted links-summary-counts">
+            {provenance.length} link{provenance.length === 1 ? '' : 's'}
+            {duplicates.length > 0 && (
+              <>
+                {' · '}
+                {duplicates.length} possible duplicate{duplicates.length === 1 ? '' : 's'}
+              </>
+            )}
+          </span>
+        </span>
+      </summary>
+
       <div className="section-head">
         <h2>Provenance</h2>
         <span className="muted">
@@ -73,6 +100,55 @@ export function OfferLinks({
           ))}
         </div>
       )}
+
+      {duplicates.length > 0 && (
+        <div className="duplicates" role="status">
+          <div className="section-head">
+            <h2>Possible duplicate offers</h2>
+            <div className="actions">
+              <span className="muted small">Merging is never automatic</span>
+              <button type="button" onClick={() => dismissAllDuplicates(duplicates)}>
+                Dismiss all
+              </button>
+            </div>
+          </div>
+          <p className="muted small">
+            Same company and normalized title, but a different offer. Review the sources and choose a
+            target; the merge still asks for confirmation. Dismissing only hides the suggestion in this
+            browser and changes neither offer.
+          </p>
+          {duplicates.map((candidate) => (
+            <div className="merge-row" key={candidate.id}>
+              <div>
+                <strong>{candidate.title}</strong>{' '}
+                <span className="muted small">
+                  {candidate.location ?? 'No location'} · {appLabel(candidate.application_state)} · seen{' '}
+                  {fmtDateTime(candidate.last_seen_at)}
+                </span>
+                <div className="muted small">{sourceSummary(candidate.sources)}</div>
+              </div>
+              <div className="actions">
+                <Link to={`/offers/${candidate.id}`}>Open</Link>
+                <button
+                  type="button"
+                  onClick={() => openMerge(candidate.id)}
+                  disabled={mergeLoading}
+                >
+                  Merge…
+                </button>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => dismissDuplicate(candidate.id)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {splitMode && (
         <div className="split-bar">
           <div className="section-head">
@@ -109,6 +185,6 @@ export function OfferLinks({
           </button>
         </div>
       )}
-    </section>
+    </details>
   )
 }

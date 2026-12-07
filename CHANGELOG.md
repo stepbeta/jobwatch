@@ -4,6 +4,12 @@
 
 ### Offer page density (OpenSpec change `offer-page-density`)
 
+#### Added
+- Possible-duplicate suggestions on the offer page can be dismissed one by one
+  or all at once. The dismissal is browser-local (`localStorage` key
+  `jobwatch.dismissed-offer-duplicates:<offer id>`), survives a reload, only
+  affects that offer and changes neither offer's data.
+
 #### Changed
 - The offer detail header is a full-width panel: the title and its score,
   remote and staleness badges share one row that wraps on narrow screens, and
@@ -14,6 +20,10 @@
   summary reports the version count, the last update time and a one-line
   preview of the newest version. Expanding keeps the version navigation, the
   diff against the previous version and the Edit/Add controls.
+- Provenance and the possible-duplicate prompt are now one collapsed
+  `Links & duplicates` panel. The summary always shows the link count and, while
+  suggestions remain, the duplicate count; provenance cards, duplicate rows with
+  their sources, split controls and the open/merge actions live inside.
 
 #### Fixed
 - An offer with no captured description could not open the description editor:
