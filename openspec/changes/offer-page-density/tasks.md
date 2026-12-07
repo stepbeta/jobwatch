@@ -18,9 +18,9 @@
 
 ## 4. Grid, actions and notes
 
-- [ ] 4.1 Introduce the 12-column `.section-grid` with `span-4/6/8/12` classes, hardcode the density layout (description/links full, timeline/state-history half, notes/contacts half, documents full) and stack at the 900px breakpoint; verify component tests cover the span classes and a style assertion covers the media rule
-- [ ] 4.2 Extend `ActionIconName` with download, detach, external, merge, split, hide, show, dismiss, plus and chevron, and replace the secondary note/contact/document/duplicate/header actions with icon buttons carrying `aria-label` and `title`; verify tests assert accessible names, tooltips and that primary/save actions stay textual, and add the `CHANGELOG.md` bullet for the icon pass
-- [ ] 4.3 Add `ClampedText` with a four-line clamp, measured overflow, a character-count fallback and `Show more` / `Show less`, and apply it to notes while keeping edit/delete available; verify tests cover a long note, a short note, expanding/collapsing and actions in both states, and add the `CHANGELOG.md` bullet for note clamping
+- [x] 4.1 Introduce the 12-column `.section-grid` with `span-4/6/8/12` classes, hardcode the density layout (description/links full, timeline/state-history half, notes/contacts half, documents full) and stack at the 900px breakpoint; verify component tests cover the span classes and a style assertion covers the media rule
+- [x] 4.2 Extend `ActionIconName` with download, detach, external, merge, split, hide, show, dismiss, plus and chevron, and replace the secondary note/contact/document/duplicate/header actions with icon buttons carrying `aria-label` and `title`; verify tests assert accessible names, tooltips and that primary/save actions stay textual, and add the `CHANGELOG.md` bullet for the icon pass
+- [x] 4.3 Add `ClampedText` with a four-line clamp, measured overflow, a character-count fallback and `Show more` / `Show less`, and apply it to notes while keeping edit/delete available; verify tests cover a long note, a short note, expanding/collapsing and actions in both states, and add the `CHANGELOG.md` bullet for note clamping
 
 ## 5. Integration
 

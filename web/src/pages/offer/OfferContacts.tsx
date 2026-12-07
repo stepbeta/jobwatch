@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { ActionIcon } from '../../components/icons'
 import type { Contact } from '../../types'
 
 export interface EditingContact {
@@ -48,7 +49,7 @@ export function OfferContacts({
   deleteContact: (c: Contact) => void
 }) {
   return (
-    <section className="panel contacts" id="contacts">
+    <section className="panel contacts span-6" id="contacts">
       <div className="section-head">
         <h2>Contacts</h2>
         <div className="documents-meta">
@@ -56,8 +57,14 @@ export function OfferContacts({
             {contacts.length} contact{contacts.length === 1 ? '' : 's'}
           </span>
           {contacts.length > 0 && !contactOpen && (
-            <button type="button" className="link-button" onClick={() => setContactOpen(true)}>
-              + Add contact
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Add another contact"
+              title="Add another contact"
+              onClick={() => setContactOpen(true)}
+            >
+              <ActionIcon name="plus" />
             </button>
           )}
         </div>
@@ -134,17 +141,21 @@ export function OfferContacts({
                   <div className="actions">
                     <button
                       type="button"
+                      className="icon-button"
                       aria-label={`Edit ${c.name}`}
+                      title={`Edit ${c.name}`}
                       onClick={() => startContactEdit(c)}
                     >
-                      Edit
+                      <ActionIcon name="edit" />
                     </button>
                     <button
                       type="button"
+                      className="icon-button danger"
                       aria-label={`Delete ${c.name}`}
+                      title={`Delete ${c.name}`}
                       onClick={() => deleteContact(c)}
                     >
-                      Delete
+                      <ActionIcon name="trash" />
                     </button>
                   </div>
                 </>

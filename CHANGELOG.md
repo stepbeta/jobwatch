@@ -24,6 +24,17 @@
   `Links & duplicates` panel. The summary always shows the link count and, while
   suggestions remain, the duplicate count; provenance cards, duplicate rows with
   their sources, split controls and the open/merge actions live inside.
+- The offer detail sections sit on a 12-column grid: description, links and
+  documents span the full width, Timeline and State history share a row, Notes
+  and Contacts share a row, and every section stacks in one column at 900px or
+  narrower.
+- Secondary offer actions are icon buttons with an accessible name and a
+  tooltip: note edit/delete, contact edit/delete, document download/detach/add,
+  duplicate open/merge/dismiss-all, and the header hide/unhide, merge and split
+  actions. Primary and save actions keep their text labels.
+- Long notes are clamped to a four-line preview with `Show more` / `Show less`;
+  a note that fits shows no toggle, and the edit/delete actions stay available
+  in both states.
 
 #### Fixed
 - An offer with no captured description could not open the description editor:

@@ -543,7 +543,7 @@ describe('OfferPage links and duplicates', () => {
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     const panel = linksPanel()
     await user.click(panel.querySelector('summary') as HTMLElement)
-    await user.click(within(panel).getByRole('button', { name: 'Merge…' }))
+    await user.click(within(panel).getByRole('button', { name: 'Merge Site Reliability Engineer' }))
     await waitFor(() =>
       expect(api.listOffers).toHaveBeenCalledWith({
         company_id: 2,
@@ -584,7 +584,7 @@ describe('OfferPage links and duplicates', () => {
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     await user.click(linksPanel().querySelector('summary') as HTMLElement)
-    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss' }))
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss Site Reliability Engineer' }))
 
     expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
     expect(linksPanel().querySelector('summary')?.textContent).not.toContain(
@@ -618,7 +618,7 @@ describe('OfferPage links and duplicates', () => {
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     await user.click(linksPanel().querySelector('summary') as HTMLElement)
-    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss all' }))
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss all duplicates' }))
 
     expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
     expect(
@@ -653,7 +653,7 @@ describe('OfferPage links and duplicates', () => {
     const first = renderPage()
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     await user.click(linksPanel().querySelector('summary') as HTMLElement)
-    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss' }))
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss Site Reliability Engineer' }))
     expect(
       window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7'),
     ).not.toBeNull()
@@ -694,7 +694,9 @@ describe('OfferPage description panel', () => {
     expect(panel).toBeTruthy()
     expect(panel.open).toBe(false)
     const header = document.querySelector('section.offer-header') as HTMLElement
-    expect(header.nextElementSibling).toBe(panel)
+    const grid = header.nextElementSibling as HTMLElement
+    expect(grid.className).toContain('section-grid')
+    expect(grid.firstElementChild).toBe(panel)
 
     const summary = panel.querySelector('summary') as HTMLElement
     expect(summary.textContent).toContain('3 versions')
@@ -941,7 +943,7 @@ describe('OfferPage documents', () => {
     await screen.findByText('cv-2026.pdf')
     expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: '+ Add another' }))
+    await user.click(screen.getByRole('button', { name: 'Add another document' }))
     expect(screen.getByRole('button', { name: 'Upload' })).toBeTruthy()
   })
 
@@ -1019,7 +1021,7 @@ describe('OfferPage documents', () => {
     expect(within(section).getByText('2 KB')).toBeTruthy()
     expect(within(section).getByText('2 pages')).toBeTruthy()
 
-    const downloads = within(section).getAllByRole('link', { name: 'Download' })
+    const downloads = within(section).getAllByRole('link', { name: /^Download / })
     expect(downloads).toHaveLength(2)
     expect(downloads[0].getAttribute('href')).toBe('/api/offers/7/attachments/3/file')
     expect(downloads[0].getAttribute('download')).toBe('cv-2026.pdf')
@@ -1055,7 +1057,7 @@ describe('OfferPage documents', () => {
 
     await screen.findByText('cv-2026.pdf')
     const section = document.querySelector('section.documents') as HTMLElement
-    await user.click(within(section).getByRole('button', { name: 'Detach' }))
+    await user.click(within(section).getByRole('button', { name: 'Detach cv-2026.pdf' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/The stored file is deleted only/)).toBeTruthy()
     await user.click(within(dialog).getByRole('button', { name: 'Detach document' }))
@@ -1324,3 +1326,197 @@ describe('OfferPage visibility', () => {
     expect(onNotice).toHaveBeenCalledWith('success', 'Offer restored.', undefined)
   })
 })
+
+function expectIconButton(root: HTMLElement, name: string) {
+  const el = within(root).getByRole('button', { name }) as HTMLElement
+  expect(el.getAttribute('title')).toBe(name)
+  expect(el.querySelector('svg')).toBeTruthy()
+  expect(el.textContent?.trim()).toBe('')
+}
+
+describe('OfferPage section layout', () => {
+  it('places the sections on the 12-column grid with the density spans', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const grid = document.querySelector('.section-grid') as HTMLElement
+    expect(grid).toBeTruthy()
+    const classes = (id: string) => document.getElementById(id)?.className ?? ''
+    expect(classes('description')).toContain('span-12')
+    expect(classes('links')).toContain('span-12')
+    expect(classes('timeline')).toContain('span-6')
+    expect(classes('state-history')).toContain('span-6')
+    expect(classes('notes')).toContain('span-6')
+    expect(classes('contacts')).toContain('span-6')
+    expect(classes('documents')).toContain('span-12')
+
+    expect(Array.from(grid.children).map((el) => el.id)).toEqual([
+      'description',
+      'links',
+      'timeline',
+      'state-history',
+      'notes',
+      'contacts',
+      'documents',
+    ])
+  })
+
+  it('stacks every section in one column at the 900px breakpoint', () => {
+    expect(styles).toMatch(
+      /\.section-grid\s*\{[^}]*grid-template-columns:\s*repeat\(12,\s*minmax\(0,\s*1fr\)\);/,
+    )
+    expect(styles).toMatch(/\.section-grid > \.span-6\s*\{[^}]*grid-column:\s*span 6;/)
+    expect(styles).toMatch(
+      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
+    )
+  })
+})
+
+describe('OfferPage icon actions', () => {
+  const candidate: OfferDuplicate = {
+    id: 9,
+    title: 'Site Reliability Engineer',
+    location: 'Lyon',
+    url: 'https://acme.example/jobs/9',
+    offer_state: 'active',
+    application_state: 'none',
+    last_seen_at: '2026-11-02T00:00:00Z',
+    sources: ['Acme board'],
+  }
+  const provenance = [
+    {
+      id: 1,
+      source_id: 1,
+      source_name: 'Acme board',
+      external_uid: 'uid-1',
+      url: 'https://boards.greenhouse.io/acme/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
+      last_seen_at: '2026-11-02T00:00:00Z',
+    },
+    {
+      id: 2,
+      source_id: 2,
+      source_name: 'Acme careers',
+      external_uid: null,
+      url: 'https://acme.example/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
+      last_seen_at: '2026-11-03T00:00:00Z',
+    },
+  ]
+
+  it('renders note, contact, document and duplicate actions as labelled icons', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        notes: [makeNote()],
+        contacts: [makeContact()],
+        attachments: [makeAttachment()],
+        possible_duplicates: [candidate],
+        provenance,
+      }),
+    )
+    renderPage()
+
+    await screen.findByText('cv-2026.pdf')
+    const header = document.querySelector('section.offer-header') as HTMLElement
+    expectIconButton(header, 'Hide offer')
+    expectIconButton(header, 'Merge into another offer…')
+    expectIconButton(header, 'Split offer…')
+
+    const note = screen.getByText('prep notes').closest('article') as HTMLElement
+    expectIconButton(note, 'Edit note')
+    expectIconButton(note, 'Delete note')
+
+    const contact = screen.getByText('Marie Dupont').closest('article') as HTMLElement
+    expectIconButton(contact, 'Edit Marie Dupont')
+    expectIconButton(contact, 'Delete Marie Dupont')
+
+    const documentSection = document.getElementById('documents') as HTMLElement
+    const download = within(documentSection).getByRole('link', {
+      name: 'Download cv-2026.pdf',
+    })
+    expect(download.getAttribute('title')).toBe('Download cv-2026.pdf')
+    expect(download.querySelector('svg')).toBeTruthy()
+    expect(download.textContent?.trim()).toBe('')
+    expectIconButton(documentSection, 'Detach cv-2026.pdf')
+    expectIconButton(documentSection, 'Add another document')
+
+    const panel = document.getElementById('links') as HTMLDetailsElement
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expectIconButton(panel, 'Dismiss all duplicates')
+    expectIconButton(panel, 'Merge Site Reliability Engineer')
+    expectIconButton(panel, 'Dismiss Site Reliability Engineer')
+    const open = within(panel).getByRole('link', { name: 'Open Site Reliability Engineer' })
+    expect(open.getAttribute('title')).toBe('Open Site Reliability Engineer')
+    expect(open.querySelector('svg')).toBeTruthy()
+  })
+
+  it('keeps primary and save actions textual', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(screen.getByRole('button', { name: 'Save' }).textContent).toContain('Save')
+    expect(screen.getByRole('button', { name: 'Add event' }).textContent).toContain('Add event')
+    expect(screen.getByRole('button', { name: 'Add note' }).textContent).toContain('Add note')
+    expect(screen.getByRole('button', { name: 'Add contact' }).textContent).toContain('Add contact')
+    expect(screen.getByRole('button', { name: 'Upload' }).textContent).toContain('Upload')
+  })
+})
+
+describe('OfferPage note previews', () => {
+  const longNote = 'This note is long enough to need clamping. '.repeat(10).trim()
+
+  it('clamps a long note and toggles between Show more and Show less', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ notes: [makeNote({ body: longNote })] }),
+    )
+    renderPage()
+
+    const preview = await screen.findByText(longNote)
+    const note = preview.closest('article') as HTMLElement
+    expect(preview.className).toContain('clamped-text-body')
+    expect(preview.className).not.toContain('is-expanded')
+    expectIconButton(note, 'Edit note')
+    expectIconButton(note, 'Delete note')
+
+    await user.click(within(note).getByRole('button', { name: 'Show more' }))
+    expect(preview.className).toContain('is-expanded')
+    expectIconButton(note, 'Edit note')
+    expectIconButton(note, 'Delete note')
+
+    await user.click(within(note).getByRole('button', { name: 'Show less' }))
+    expect(preview.className).not.toContain('is-expanded')
+    expect(within(note).getByRole('button', { name: 'Show more' })).toBeTruthy()
+  })
+
+  it('shows no toggle for a short note', async () => {
+    renderPage()
+
+    const preview = await screen.findByText('prep notes')
+    const note = preview.closest('article') as HTMLElement
+    expect(within(note).queryByRole('button', { name: 'Show more' })).toBeNull()
+    expect(within(note).queryByRole('button', { name: 'Show less' })).toBeNull()
+    expectIconButton(note, 'Edit note')
+  })
+
+  it('uses measured overflow when the layout is available', async () => {
+    const clientHeight = vi
+      .spyOn(Element.prototype, 'clientHeight', 'get')
+      .mockReturnValue(60)
+    const scrollHeight = vi
+      .spyOn(Element.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(200)
+    try {
+      renderPage()
+
+      const preview = await screen.findByText('prep notes')
+      const note = preview.closest('article') as HTMLElement
+      expect(within(note).getByRole('button', { name: 'Show more' })).toBeTruthy()
+    } finally {
+      clientHeight.mockRestore()
+      scrollHeight.mockRestore()
+    }
+  })
+})
+

@@ -87,7 +87,21 @@ export function EventIcon({
   )
 }
 
-export type ActionIconName = 'edit' | 'trash' | 'note' | 'refresh'
+export type ActionIconName =
+  | 'edit'
+  | 'trash'
+  | 'note'
+  | 'refresh'
+  | 'download'
+  | 'detach'
+  | 'external'
+  | 'merge'
+  | 'split'
+  | 'hide'
+  | 'show'
+  | 'dismiss'
+  | 'plus'
+  | 'chevron'
 
 const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
   edit: (
@@ -117,6 +131,68 @@ const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
       <path d="M20 4v7h-7" />
     </>
   ),
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 20h14" />
+    </>
+  ),
+  detach: (
+    <>
+      <path d="m10 14-2 2a3 3 0 0 1-4-4l2-2" />
+      <path d="m14 10 2-2a3 3 0 0 1 4 4l-2 2" />
+      <path d="m4 4 16 16" />
+    </>
+  ),
+  external: (
+    <>
+      <path d="M14 4h6v6" />
+      <path d="M20 4 11 13" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </>
+  ),
+  merge: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="18" cy="18" r="3" />
+      <path d="M6 21V9a9 9 0 0 0 9 9" />
+    </>
+  ),
+  split: (
+    <>
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="6" r="3" />
+      <path d="M6 3v12" />
+      <path d="M18 9a9 9 0 0 1-9 9" />
+    </>
+  ),
+  hide: (
+    <>
+      <path d="M3 3l18 18" />
+      <path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.6" />
+      <path d="M6.6 6.6C4 8.3 3 12 3 12s4 6 9 6a9.7 9.7 0 0 0 4.4-1" />
+    </>
+  ),
+  show: (
+    <>
+      <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  dismiss: (
+    <>
+      <path d="m6 6 12 12" />
+      <path d="m18 6-12 12" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  chevron: <path d="m9 6 6 6-6 6" />,
 }
 
 export function ActionIcon({

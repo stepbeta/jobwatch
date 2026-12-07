@@ -1,4 +1,5 @@
 import type { ChangeEvent, FormEvent, RefObject } from 'react'
+import { ActionIcon } from '../../components/icons'
 import {
   ATTACHMENT_KINDS,
   attachmentKindLabel,
@@ -53,7 +54,7 @@ export function OfferDocuments({
       : attachments.filter((a) => a.kind === activeDocFilter)
 
   return (
-    <section className="panel documents" id="documents">
+    <section className="panel documents span-12" id="documents">
       <div className="section-head">
         <h2>Documents</h2>
         <div className="documents-meta">
@@ -61,8 +62,14 @@ export function OfferDocuments({
             {attachments.length} file{attachments.length === 1 ? '' : 's'}
           </span>
           {attachments.length > 0 && !uploadOpen && (
-            <button type="button" className="link-button" onClick={() => setUploadOpen(true)}>
-              + Add another
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Add another document"
+              title="Add another document"
+              onClick={() => setUploadOpen(true)}
+            >
+              <ActionIcon name="plus" />
             </button>
           )}
         </div>
@@ -121,11 +128,23 @@ export function OfferDocuments({
                   <span>Attached: {fmtDateTime(a.attached_at)}</span>
                 </div>
                 <div className="actions">
-                  <a href={a.download_url} download={a.filename}>
-                    Download
+                  <a
+                    className="icon-button"
+                    href={a.download_url}
+                    download={a.filename}
+                    aria-label={`Download ${a.filename}`}
+                    title={`Download ${a.filename}`}
+                  >
+                    <ActionIcon name="download" />
                   </a>
-                  <button type="button" onClick={() => detachDocument(a)}>
-                    Detach
+                  <button
+                    type="button"
+                    className="icon-button danger"
+                    aria-label={`Detach ${a.filename}`}
+                    title={`Detach ${a.filename}`}
+                    onClick={() => detachDocument(a)}
+                  >
+                    <ActionIcon name="detach" />
                   </button>
                 </div>
               </article>

@@ -61,7 +61,7 @@ export function OfferTimeline({
   addEvent: (e: FormEvent) => void
 }) {
   return (
-    <section className="panel" id="timeline">
+    <section className="panel span-6" id="timeline">
       <div className="section-head">
         <h2>Timeline</h2>
         <span className="muted">{events.length} event(s)</span>

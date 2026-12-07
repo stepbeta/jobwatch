@@ -1286,7 +1286,7 @@ details.panel > summary {
   flex-wrap: wrap;
 }
 
-/* Same 900px breakpoint as .detail-columns: stack identity then notes. */
+/* Same 900px breakpoint as .section-grid: stack identity then notes. */
 @media (max-width: 900px) {
   .company-header {
     grid-template-columns: 1fr;
@@ -1381,15 +1381,43 @@ details.panel > summary {
   padding: 1px 6px;
 }
 
-.detail-columns {
+/* 12-column section grid. The density layout hardcodes the spans; every
+   section stacks in DOM order at the 900px breakpoint. */
+.section-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 12px;
+  grid-auto-flow: row;
+  align-items: start;
+}
+
+.section-grid > * {
+  grid-column: span 12;
+  min-width: 0;
+}
+
+.section-grid > .span-4 {
+  grid-column: span 4;
+}
+
+.section-grid > .span-6 {
+  grid-column: span 6;
+}
+
+.section-grid > .span-8 {
+  grid-column: span 8;
+}
+
+.section-grid > .span-12 {
+  grid-column: span 12;
 }
 
 @media (max-width: 900px) {
-  .detail-columns {
-    grid-template-columns: 1fr;
+  .section-grid > .span-4,
+  .section-grid > .span-6,
+  .section-grid > .span-8,
+  .section-grid > .span-12 {
+    grid-column: span 12;
   }
 }
 
@@ -1504,6 +1532,10 @@ details.panel > summary {
   border-color: var(--red);
 }
 
+.icon-flip {
+  transform: rotate(180deg);
+}
+
 .note-count {
   display: inline-flex;
   align-items: center;
@@ -1601,6 +1633,29 @@ details.panel > summary {
   margin-bottom: 6px;
 }
 
+/* note previews: four lines, expanded on demand */
+.clamped-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.clamped-text-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-wrap;
+  margin: 0 0 4px;
+}
+
+.clamped-text-body.is-expanded {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
 /* company merge */
 .merge-prompt {
   border-color: color-mix(in srgb, var(--amber) 50%, var(--border));
@@ -1672,6 +1727,9 @@ details.panel > summary {
 }
 
 .snapshot-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 1px 8px;
   font-size: 14px;
   line-height: 1.4;

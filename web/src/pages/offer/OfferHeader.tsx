@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { ActionIcon } from '../../components/icons'
 import { RemoteBadge, ScoreBadge } from '../../components/ScoreBadge'
 import { StalenessBadge } from '../../components/StalenessBadge'
 import { APP_STATES, OFFER_STATES, appLabel, fmtDateTime, remoteLabel } from '../../format'
@@ -113,25 +114,56 @@ export function OfferHeader({
       </form>
       <div className="actions">
         {offer.hidden_at ? (
-          <button type="button" onClick={() => setHidden(false)}>
-            Unhide offer
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Unhide offer"
+            title="Unhide offer"
+            onClick={() => setHidden(false)}
+          >
+            <ActionIcon name="show" />
           </button>
         ) : (
-          <button type="button" onClick={() => setHidden(true)}>
-            Hide offer
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Hide offer"
+            title="Hide offer"
+            onClick={() => setHidden(true)}
+          >
+            <ActionIcon name="hide" />
           </button>
         )}
-        <button type="button" onClick={() => openMerge()} disabled={mergeLoading}>
-          Merge into another offer…
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Merge into another offer…"
+          title="Merge into another offer…"
+          onClick={() => openMerge()}
+          disabled={mergeLoading}
+        >
+          <ActionIcon name="merge" />
         </button>
         {canSplit &&
           (splitMode ? (
-            <button type="button" onClick={cancelSplit}>
-              Cancel split
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Cancel split"
+              title="Cancel split"
+              onClick={cancelSplit}
+            >
+              <ActionIcon name="dismiss" />
             </button>
           ) : (
-            <button type="button" onClick={startSplit}>
-              Split offer…
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Split offer…"
+              title="Split offer…"
+              onClick={startSplit}
+            >
+              <ActionIcon name="split" />
             </button>
           ))}
       </div>

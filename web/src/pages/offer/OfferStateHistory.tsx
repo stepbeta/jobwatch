@@ -14,7 +14,7 @@ export function OfferStateHistory({
   const lastChange = stateChanges[stateChanges.length - 1]
 
   return (
-    <section className="panel state-history" id="state-history">
+    <section className="panel state-history span-6" id="state-history">
       <div className="section-head">
         <div>
           <h2>State history</h2>

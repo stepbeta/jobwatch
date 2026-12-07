@@ -740,84 +740,47 @@ export function OfferPage({
         />
       </section>
 
-      <OfferDescription
-        snapshotCount={detail.snapshot_count}
-        latestSnapshot={detail.latest_snapshot}
-        snapshots={snapshots}
-        activeSnapshot={activeSnapshot}
-        activeIndex={activeIndex}
-        previousSnapshot={previousSnapshot}
-        selectedText={selectedText}
-        selectedTextReady={selectedTextReady}
-        textLoading={textLoading}
-        diffLoading={diffLoading}
-        selectedDiff={selectedDiff}
-        editingDescription={editingDescription}
-        setEditingDescription={setEditingDescription}
-        descriptionDraft={descriptionDraft}
-        setDescriptionDraft={setDescriptionDraft}
-        savingDescription={savingDescription}
-        saveDescription={() => void saveDescription()}
-        startDescriptionEdit={startDescriptionEdit}
-        setSelectedSnapshotID={setSelectedSnapshotID}
-      />
+      <div className="section-grid">
+        <OfferDescription
+          snapshotCount={detail.snapshot_count}
+          latestSnapshot={detail.latest_snapshot}
+          snapshots={snapshots}
+          activeSnapshot={activeSnapshot}
+          activeIndex={activeIndex}
+          previousSnapshot={previousSnapshot}
+          selectedText={selectedText}
+          selectedTextReady={selectedTextReady}
+          textLoading={textLoading}
+          diffLoading={diffLoading}
+          selectedDiff={selectedDiff}
+          editingDescription={editingDescription}
+          setEditingDescription={setEditingDescription}
+          descriptionDraft={descriptionDraft}
+          setDescriptionDraft={setDescriptionDraft}
+          savingDescription={savingDescription}
+          saveDescription={() => void saveDescription()}
+          startDescriptionEdit={startDescriptionEdit}
+          setSelectedSnapshotID={setSelectedSnapshotID}
+        />
 
-      <OfferLinks
-        provenance={detail.provenance}
-        duplicates={duplicates}
-        mergeLoading={mergeLoading}
-        openMerge={(preferredID) => void openMerge(preferredID)}
-        dismissDuplicate={dismissDuplicate}
-        dismissAllDuplicates={dismissAllDuplicates}
-        splitMode={splitMode}
-        splitIDs={splitIDs}
-        toggleSplitID={toggleSplitID}
-        splitTitle={splitTitle}
-        setSplitTitle={setSplitTitle}
-        splitLocation={splitLocation}
-        setSplitLocation={setSplitLocation}
-        splitting={splitting}
-        splitSelected={() => void splitSelected()}
-      />
+        <OfferLinks
+          provenance={detail.provenance}
+          duplicates={duplicates}
+          mergeLoading={mergeLoading}
+          openMerge={(preferredID) => void openMerge(preferredID)}
+          dismissDuplicate={dismissDuplicate}
+          dismissAllDuplicates={dismissAllDuplicates}
+          splitMode={splitMode}
+          splitIDs={splitIDs}
+          toggleSplitID={toggleSplitID}
+          splitTitle={splitTitle}
+          setSplitTitle={setSplitTitle}
+          splitLocation={splitLocation}
+          setSplitLocation={setSplitLocation}
+          splitting={splitting}
+          splitSelected={() => void splitSelected()}
+        />
 
-      <OfferDocuments
-        attachments={detail.attachments}
-        docFilter={docFilter}
-        setDocFilter={setDocFilter}
-        uploadOpen={uploadOpen}
-        setUploadOpen={setUploadOpen}
-        uploadKind={uploadKind}
-        setUploadKind={setUploadKind}
-        uploading={uploading}
-        uploadFile={uploadFile}
-        uploadInput={uploadInput}
-        uploadDocument={uploadDocument}
-        chooseUploadFile={chooseUploadFile}
-        clearUploadFile={clearUploadFile}
-        detachDocument={detachDocument}
-      />
-
-      <OfferContacts
-        contacts={detail.contacts}
-        contactOpen={contactOpen}
-        setContactOpen={setContactOpen}
-        contactName={contactName}
-        setContactName={setContactName}
-        contactRole={contactRole}
-        setContactRole={setContactRole}
-        contactLink={contactLink}
-        setContactLink={setContactLink}
-        addingContact={addingContact}
-        addContact={addContact}
-        editingContact={editingContact}
-        setEditingContact={setEditingContact}
-        savingContact={savingContact}
-        saveContact={saveContact}
-        startContactEdit={startContactEdit}
-        deleteContact={deleteContact}
-      />
-
-      <div className="detail-columns">
         <OfferTimeline
           events={detail.events}
           notesByEvent={notesByEvent}
@@ -842,6 +805,12 @@ export function OfferPage({
           setRejectionShortcut={setRejectionShortcut}
           addEvent={addEvent}
         />
+
+        <OfferStateHistory
+          stateChanges={detail.state_changes}
+          currentStageSeconds={currentStageSeconds}
+        />
+
         <OfferNotes
           notes={detail.notes}
           events={detail.events}
@@ -856,12 +825,44 @@ export function OfferPage({
           setNotePin={setNotePin}
           addNote={addNote}
         />
-      </div>
 
-      <OfferStateHistory
-        stateChanges={detail.state_changes}
-        currentStageSeconds={currentStageSeconds}
-      />
+        <OfferContacts
+          contacts={detail.contacts}
+          contactOpen={contactOpen}
+          setContactOpen={setContactOpen}
+          contactName={contactName}
+          setContactName={setContactName}
+          contactRole={contactRole}
+          setContactRole={setContactRole}
+          contactLink={contactLink}
+          setContactLink={setContactLink}
+          addingContact={addingContact}
+          addContact={addContact}
+          editingContact={editingContact}
+          setEditingContact={setEditingContact}
+          savingContact={savingContact}
+          saveContact={saveContact}
+          startContactEdit={startContactEdit}
+          deleteContact={deleteContact}
+        />
+
+        <OfferDocuments
+          attachments={detail.attachments}
+          docFilter={docFilter}
+          setDocFilter={setDocFilter}
+          uploadOpen={uploadOpen}
+          setUploadOpen={setUploadOpen}
+          uploadKind={uploadKind}
+          setUploadKind={setUploadKind}
+          uploading={uploading}
+          uploadFile={uploadFile}
+          uploadInput={uploadInput}
+          uploadDocument={uploadDocument}
+          chooseUploadFile={chooseUploadFile}
+          clearUploadFile={clearUploadFile}
+          detachDocument={detachDocument}
+        />
+      </div>
 
       {confirm && <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />}
 

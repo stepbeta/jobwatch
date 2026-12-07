@@ -1,4 +1,5 @@
 import { fmtDateTime } from '../../format'
+import { ActionIcon } from '../../components/icons'
 import { EditViewEditor } from '../../components/EditViewEditor'
 import type { Snapshot, SnapshotDiff, SnapshotOrigin, SnapshotSummary } from '../../types'
 
@@ -111,7 +112,7 @@ export function OfferDescription({
   )
 
   return (
-    <details className="panel snapshot" id="description">
+    <details className="panel snapshot span-12" id="description">
       <summary>
         <span className="description-summary">
           <span className="description-summary-title">{summaryTitle}</span>
@@ -133,12 +134,13 @@ export function OfferDescription({
             <div className="snapshot-nav">
               <button
                 type="button"
+                className="icon-button"
                 aria-label="Older version"
                 title="Older version"
                 disabled={activeIndex <= 0}
                 onClick={() => setSelectedSnapshotID(snapshots[activeIndex - 1].id)}
               >
-                «
+                <ActionIcon name="chevron" className="icon-flip" />
               </button>
               <select
                 aria-label="Version"
@@ -153,12 +155,13 @@ export function OfferDescription({
               </select>
               <button
                 type="button"
+                className="icon-button"
                 aria-label="Newer version"
                 title="Newer version"
                 disabled={activeIndex >= snapshots.length - 1}
                 onClick={() => setSelectedSnapshotID(snapshots[activeIndex + 1].id)}
               >
-                ›
+                <ActionIcon name="chevron" />
               </button>
             </div>
           </div>

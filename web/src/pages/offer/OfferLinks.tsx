@@ -1,4 +1,5 @@
 import { Link } from '../../components/Link'
+import { ActionIcon } from '../../components/icons'
 import { appLabel, fmtDateTime } from '../../format'
 import type { OfferDetail } from '../../types'
 import { hostname, sourceSummary } from './utils'
@@ -40,7 +41,7 @@ export function OfferLinks({
   splitSelected: () => void
 }) {
   return (
-    <details className="panel links-duplicates" id="links">
+    <details className="panel links-duplicates span-12" id="links">
       <summary>
         <span className="links-summary">
           <span className="links-summary-title">Links &amp; duplicates</span>
@@ -107,8 +108,14 @@ export function OfferLinks({
             <h2>Possible duplicate offers</h2>
             <div className="actions">
               <span className="muted small">Merging is never automatic</span>
-              <button type="button" onClick={() => dismissAllDuplicates(duplicates)}>
-                Dismiss all
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Dismiss all duplicates"
+                title="Dismiss all duplicates"
+                onClick={() => dismissAllDuplicates(duplicates)}
+              >
+                <ActionIcon name="dismiss" />
               </button>
             </div>
           </div>
@@ -128,20 +135,32 @@ export function OfferLinks({
                 <div className="muted small">{sourceSummary(candidate.sources)}</div>
               </div>
               <div className="actions">
-                <Link to={`/offers/${candidate.id}`}>Open</Link>
+                <Link
+                  to={`/offers/${candidate.id}`}
+                  className="icon-button"
+                  ariaLabel={`Open ${candidate.title}`}
+                  title={`Open ${candidate.title}`}
+                >
+                  <ActionIcon name="external" />
+                </Link>
                 <button
                   type="button"
+                  className="icon-button"
+                  aria-label={`Merge ${candidate.title}`}
+                  title={`Merge ${candidate.title}`}
                   onClick={() => openMerge(candidate.id)}
                   disabled={mergeLoading}
                 >
-                  Merge…
+                  <ActionIcon name="merge" />
                 </button>
                 <button
                   type="button"
-                  className="link-button"
+                  className="icon-button"
+                  aria-label={`Dismiss ${candidate.title}`}
+                  title={`Dismiss ${candidate.title}`}
                   onClick={() => dismissDuplicate(candidate.id)}
                 >
-                  Dismiss
+                  <ActionIcon name="dismiss" />
                 </button>
               </div>
             </div>

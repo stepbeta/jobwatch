@@ -1,7 +1,8 @@
 import type { FormEvent } from 'react'
 import { eventLabel, fmtDate, fmtDateTime } from '../../format'
-import { EventIcon } from '../../components/icons'
+import { ActionIcon, EventIcon } from '../../components/icons'
 import type { Note, OfferDetail } from '../../types'
+import { ClampedText } from './ClampedText'
 
 export interface EditingNote {
   id: number
@@ -45,7 +46,7 @@ export function OfferNotes({
   }
 
   return (
-    <section className="panel" id="notes">
+    <section className="panel span-6" id="notes">
       <div className="section-head">
         <h2>Notes</h2>
         <span className="muted">{notes.length} note(s)</span>
@@ -79,7 +80,7 @@ export function OfferNotes({
                   </>
                 ) : (
                   <>
-                    <p>{n.body}</p>
+                    <ClampedText text={n.body} />
                     <div className="note-meta">
                       <span className="muted small">{fmtDateTime(n.created_at)}</span>
                       {pinnedEvent ? (
@@ -101,11 +102,23 @@ export function OfferNotes({
                       )}
                     </div>
                     <div className="actions">
-                      <button type="button" onClick={() => setEditingNote({ id: n.id, body: n.body })}>
-                        Edit
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label="Edit note"
+                        title="Edit note"
+                        onClick={() => setEditingNote({ id: n.id, body: n.body })}
+                      >
+                        <ActionIcon name="edit" />
                       </button>
-                      <button type="button" onClick={() => deleteNote(n.id)}>
-                        Delete
+                      <button
+                        type="button"
+                        className="icon-button danger"
+                        aria-label="Delete note"
+                        title="Delete note"
+                        onClick={() => deleteNote(n.id)}
+                      >
+                        <ActionIcon name="trash" />
                       </button>
                     </div>
                   </>
