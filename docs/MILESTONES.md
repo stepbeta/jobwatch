@@ -1395,6 +1395,56 @@ Done criteria (all met):
 - [x] No API, schema, migration or dependency change; no database backup was
   needed.
 
+## Offer page density — DONE
+
+OpenSpec change `offer-page-density`, implemented through task groups 1-5. It
+recomposes the offer detail page for density; no backend, API or schema
+change, so no database backup was needed.
+
+Done criteria (all met):
+- [x] `web/src/pages/offer/` holds the presentational sections (header,
+  description, links, timeline, state history, notes, contacts, documents)
+  with the fixed ids `description`, `links`, `timeline`, `state-history`,
+  `notes`, `contacts`, `documents`; `OfferPage.tsx` keeps every handler and
+  editor state.
+- [x] The identity header is full width: the title and its score, remote and
+  staleness badges share a wrapping row, metadata moved to a secondary line,
+  and the Application/Offer/Location/Save controls stay textual.
+- [x] The description sits directly under the header as a collapsed panel
+  whose summary shows the version count, the last update and a one-line
+  preview.
+- [x] Provenance and possible duplicates share a collapsed
+  `Links & duplicates` panel whose summary keeps the link and duplicate
+  counts; split controls and the merge picker live inside.
+- [x] Possible duplicates can be dismissed per candidate or all at once from
+  `localStorage` (`jobwatch.dismissed-offer-duplicates:<offer id>`);
+  dismissal is per offer, survives a reload and changes no data.
+- [x] A 12-column `.section-grid` places description, links and documents
+  full width, pairs timeline/state history and notes/contacts at half width,
+  and stacks every section at 900px.
+- [x] Secondary actions are icon buttons with an accessible name and tooltip;
+  primary and save actions keep their text labels.
+- [x] Documents is a collapsed panel whose summary shows the file count, with
+  the list, kind filter, add-another action and upload form inside.
+- [x] Long notes clamp to four lines with `Show more` / `Show less`; a note
+  that fits shows no toggle.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `make test`,
+  `cd web && npm run build` and `openspec validate offer-page-density` pass.
+- [x] `docs/ARCHITECTURE.md`, `CHANGELOG.md` and this section are current; the
+  `offer-page-layout` and `offer-lifecycle` capability specs are synced when
+  the change is archived.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| Sections receive data and callbacks; the page keeps all state | a note pins to an event, a document reloads the detail and a merge changes the route, so lifting state into sections would split one source of truth |
+| Description, Links & duplicates and Documents start collapsed; timeline, state history, notes and contacts stay open | keeps the page short without hiding the working surfaces; each collapsed summary still reports its counts and a preview |
+| The summary carries no buttons | a control inside `<summary>` competes with the native toggle; the add/edit entry point lives in the expanded body |
+| Duplicate dismissal is browser-local | same pattern and limitation as the company page; the merge picker still lists every same-company offer |
+| Long notes use a 280-character fallback when layout cannot be measured | keeps the toggle deterministic in jsdom and other non-layout environments |
+| Fixed section order and spans | per-user templates are the next change (`offer-page-templates`); the fixed ids are already stable |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1416,6 +1466,7 @@ Done criteria (all met):
 | `notes_fts` not exposed | §4 | Open. The index is maintained but `GET /api/offers?q=` searches offers only |
 | Hiding is a discovery-list action | §4 | By design after OpenSpec change `offers-focus`: the default offers list excludes hidden offers, but the dashboard, company page and saved views keep them. There is no bulk hide by company/source/search, no automatic hiding and no separate ignored state |
 | No FTS search over companies in the UI | §9 | Open. `GET /api/companies?q=` matches the name; no full-text company search |
+| Offer page layout is fixed | §9 | By design for now after OpenSpec change `offer-page-density`: section order and spans are hardcoded in `OfferPage.tsx`; per-user ordering/sizing is the next change. Description and Links & duplicates start collapsed, and duplicate dismissal is per browser (same limitation as company dismissal) |
 | Contacts are per offer and have no history | §4, §9 | By design after OpenSpec change `offer-contacts`: no company-level directory, no sharing one person across offers and no audit trail; a merge can leave two rows for the same person and the user deletes one by hand. A stored link is rendered but never fetched |
 | Pre-0020 state history is approximate | §9 | By design after OpenSpec change `application-timeline`: history is derived from existing events, and a stored state the events cannot explain gets one labelled `migration` row at the offer's last update time. A manual change made before the migration has no true transition time, so it is never fabricated |
 | Staleness is a read-time, 24-hour-day calculation | §9 | By design. Rules are evaluated against the server's current UTC time with whole 24-hour days; changing a threshold applies on the next read without rewriting history. Terminal states never report stale even if a rule is enabled |

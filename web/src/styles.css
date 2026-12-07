@@ -962,14 +962,8 @@ details.panel > summary {
   color: var(--muted);
 }
 
-/* offer detail header: identity (left) and compact provenance (right) */
-.offer-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 16px;
-  align-items: start;
-}
-
+/* offer detail header: one full-width panel. The title and its badges share a
+   row that wraps on narrow screens; the metadata keeps its own line. */
 .offer-identity {
   display: flex;
   flex-direction: column;
@@ -977,30 +971,38 @@ details.panel > summary {
   min-width: 0;
 }
 
-.offer-provenance-panel {
+.offer-title-row {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  border-left: 1px solid var(--border);
-  padding-left: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
-/* Same 900px breakpoint as .company-header and .detail-columns. */
-@media (max-width: 900px) {
-  .offer-header {
-    grid-template-columns: 1fr;
-  }
+.offer-title-row h1 {
+  margin: 0;
+}
 
-  .offer-provenance-panel {
-    border-left: none;
-    border-top: 1px solid var(--border);
-    padding-left: 0;
-    padding-top: 12px;
-  }
+.offer-meta {
+  font-size: 13px;
 }
 
 /* offer documents */
+.documents-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.documents-summary .summary-count {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.documents-hint {
+  margin: 0;
+}
+
 .documents-list {
   display: flex;
   flex-direction: column;
@@ -1300,7 +1302,7 @@ details.panel > summary {
   flex-wrap: wrap;
 }
 
-/* Same 900px breakpoint as .detail-columns: stack identity then notes. */
+/* Same 900px breakpoint as .section-grid: stack identity then notes. */
 @media (max-width: 900px) {
   .company-header {
     grid-template-columns: 1fr;
@@ -1316,6 +1318,7 @@ details.panel > summary {
 
 .badges {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -1344,6 +1347,24 @@ details.panel > summary {
 
 .provenance-compact .prov-card {
   flex: initial;
+}
+
+/* links & duplicates panel */
+.links-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.links-summary-counts {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.duplicates {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .prov-card {
@@ -1376,15 +1397,43 @@ details.panel > summary {
   padding: 1px 6px;
 }
 
-.detail-columns {
+/* 12-column section grid. The density layout hardcodes the spans; every
+   section stacks in DOM order at the 900px breakpoint. */
+.section-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 12px;
+  grid-auto-flow: row;
+  align-items: start;
+}
+
+.section-grid > * {
+  grid-column: span 12;
+  min-width: 0;
+}
+
+.section-grid > .span-4 {
+  grid-column: span 4;
+}
+
+.section-grid > .span-6 {
+  grid-column: span 6;
+}
+
+.section-grid > .span-8 {
+  grid-column: span 8;
+}
+
+.section-grid > .span-12 {
+  grid-column: span 12;
 }
 
 @media (max-width: 900px) {
-  .detail-columns {
-    grid-template-columns: 1fr;
+  .section-grid > .span-4,
+  .section-grid > .span-6,
+  .section-grid > .span-8,
+  .section-grid > .span-12 {
+    grid-column: span 12;
   }
 }
 
@@ -1451,10 +1500,6 @@ details.panel > summary {
 }
 
 /* second, compact timeline for application-state changes */
-.state-history {
-  margin-top: 16px;
-}
-
 .state-change-title {
   flex-wrap: wrap;
 }
@@ -1497,6 +1542,10 @@ details.panel > summary {
 .icon-button.danger:hover:not(:disabled) {
   color: var(--red);
   border-color: var(--red);
+}
+
+.icon-flip {
+  transform: rotate(180deg);
 }
 
 .note-count {
@@ -1596,6 +1645,29 @@ details.panel > summary {
   margin-bottom: 6px;
 }
 
+/* note previews: four lines, expanded on demand */
+.clamped-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.clamped-text-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-wrap;
+  margin: 0 0 4px;
+}
+
+.clamped-text-body.is-expanded {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
 /* company merge */
 .merge-prompt {
   border-color: color-mix(in srgb, var(--amber) 50%, var(--border));
@@ -1615,6 +1687,20 @@ details.panel > summary {
 }
 
 /* snapshot */
+.description-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-preview {
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .snapshot pre {
   max-height: 420px;
   overflow: auto;
@@ -1653,6 +1739,9 @@ details.panel > summary {
 }
 
 .snapshot-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 1px 8px;
   font-size: 14px;
   line-height: 1.4;

@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+### Offer page density (OpenSpec change `offer-page-density`)
+
+#### Added
+- Possible-duplicate suggestions on the offer page can be dismissed one by one
+  or all at once. The dismissal is browser-local (`localStorage` key
+  `jobwatch.dismissed-offer-duplicates:<offer id>`), survives a reload, only
+  affects that offer and changes neither offer's data.
+
+#### Changed
+- The offer detail header is a full-width panel: the title and its score,
+  remote and staleness badges share one row that wraps on narrow screens, and
+  location, remote policy, first-seen time and description version count moved
+  to a secondary metadata line. The Application/Offer/Location/Save controls
+  stay textual.
+- The description now sits directly below the header as a collapsed panel whose
+  summary reports the version count, the last update time and a one-line
+  preview of the newest version. Expanding keeps the version navigation, the
+  diff against the previous version and the Edit/Add controls.
+- Provenance and the possible-duplicate prompt are now one collapsed
+  `Links & duplicates` panel. The summary always shows the link count and, while
+  suggestions remain, the duplicate count; provenance cards, duplicate rows with
+  their sources, split controls and the open/merge actions live inside.
+- Documents is now a collapsed panel whose summary shows the file count; the
+  list, kind filter, add-another action and upload form live inside.
+- The offer detail sections sit on a 12-column grid: description, links and
+  documents span the full width, Timeline and State history share a row, Notes
+  and Contacts share a row, and every section stacks in one column at 900px or
+  narrower. Sections keep their natural height and align at the top of the row.
+- Secondary offer actions are icon buttons with an accessible name and a
+  tooltip: note edit/delete, contact edit/delete, document download/detach/add,
+  duplicate open/merge/dismiss-all, and the header hide/unhide, merge and split
+  actions. Primary and save actions keep their text labels.
+- Long notes are clamped to a four-line preview with `Show more` / `Show less`;
+  a note that fits shows no toggle, and the edit/delete actions stay available
+  in both states.
+
+#### Fixed
+- An offer with no captured description could not open the description editor:
+  the Add description button now opens the editor inside the empty panel.
+- State history no longer carries the 16px top margin left over from its old
+  full-width placement, so the Timeline/State history pair starts on the same
+  line.
+
 ### Dashboard application pagination (OpenSpec change `dashboard-application-pagination`)
 
 #### Added

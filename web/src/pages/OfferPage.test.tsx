@@ -82,6 +82,15 @@ function makeNote(overrides: Partial<Note> = {}): Note {
   }
 }
 
+function makeSnapshot(
+  id: number,
+  origin: 'scan' | 'manual',
+  capturedAt: string,
+  rawText: string,
+) {
+  return { id, origin, captured_at: capturedAt, text_length: rawText.length, raw_text: rawText }
+}
+
 function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
   return {
     offer: {
@@ -162,9 +171,17 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.localStorage.clear()
   vi.mocked(api.getOffer).mockResolvedValue(makeDetail())
   vi.mocked(api.uploadAttachment).mockResolvedValue({ attachment: makeAttachment() })
   vi.mocked(api.deleteAttachment).mockResolvedValue(undefined)
+  vi.mocked(api.getSnapshotDiff).mockResolvedValue({
+    snapshot_diff: {
+      from: { id: 1, captured_at: '2026-11-01T00:00:00Z' },
+      to: { id: 2, captured_at: '2026-11-02T00:00:00Z' },
+      lines: [],
+    },
+  })
   vi.mocked(api.createContact).mockResolvedValue({ contact: makeContact() })
   vi.mocked(api.updateContact).mockResolvedValue({ contact: makeContact() })
   vi.mocked(api.deleteContact).mockResolvedValue(undefined)
@@ -328,8 +345,8 @@ describe('OfferPage timeline events', () => {
   })
 })
 
-describe('OfferPage header and description editor', () => {
-  it('keeps identity and provenance side by side in the header panel', async () => {
+describe('OfferPage header', () => {
+  it('keeps the title and badges in one header row with metadata below', async () => {
     vi.mocked(api.getOffer).mockResolvedValue(
       makeDetail({
         provenance: [
@@ -357,43 +374,142 @@ describe('OfferPage header and description editor', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
-    const header = document.querySelector('.offer-header') as HTMLElement
+    const header = document.querySelector('section.offer-header') as HTMLElement
     expect(header).toBeTruthy()
-    const identity = header.querySelector('.offer-identity') as HTMLElement
-    const provenance = header.querySelector('.offer-provenance-panel') as HTMLElement
-    expect(identity).toBeTruthy()
-    expect(provenance).toBeTruthy()
-
-    expect(within(identity).getByRole('heading', { name: 'Site Reliability Engineer' })).toBeTruthy()
-    expect(within(identity).getByRole('button', { name: 'Merge into another offer…' })).toBeTruthy()
-    expect(within(identity).getByRole('button', { name: 'Split offer…' })).toBeTruthy()
-
-    expect(within(provenance).getByRole('heading', { name: 'Provenance' })).toBeTruthy()
-    expect(within(provenance).getByText('boards.greenhouse.io')).toBeTruthy()
-    expect(within(provenance).getByText(/Acme board/)).toBeTruthy()
-    expect(within(provenance).getByText(/uid-1/)).toBeTruthy()
     expect(document.querySelector('details.panel.offer-header')).toBeNull()
-    expect(styles).toMatch(
-      /\.offer-header\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1\.1fr\);/,
+
+    const titleRow = header.querySelector('.offer-title-row') as HTMLElement
+    expect(
+      within(titleRow).getByRole('heading', { name: 'Site Reliability Engineer' }),
+    ).toBeTruthy()
+    expect(within(titleRow).getByText('Title 80')).toBeTruthy()
+    expect(within(titleRow).getByText('Location 80')).toBeTruthy()
+    expect(within(titleRow).getByTitle(/Full remote — accepted/)).toBeTruthy()
+
+    const meta = header.querySelector('.offer-meta') as HTMLElement
+    expect(meta.textContent).toContain('Paris, France')
+    expect(meta.textContent).toContain('Full remote')
+    expect(meta.textContent).toContain('first seen')
+    expect(meta.textContent).toContain('0 description versions')
+    expect(meta.querySelector('.badges')).toBeNull()
+
+    expect(within(header).getByLabelText('Application')).toBeTruthy()
+    expect(within(header).getByLabelText('Offer')).toBeTruthy()
+    expect(within(header).getByLabelText('Location')).toBeTruthy()
+    expect(within(header).getByRole('button', { name: 'Save' })).toBeTruthy()
+    expect(within(header).getByRole('button', { name: 'Merge into another offer…' })).toBeTruthy()
+    expect(within(header).getByRole('button', { name: 'Split offer…' })).toBeTruthy()
+
+    // Provenance moved out of the header into its own panel.
+    const links = document.querySelector('details#links') as HTMLElement
+    expect(links).toBeTruthy()
+    expect(header.contains(links)).toBe(false)
+    expect(within(links).getByText('boards.greenhouse.io')).toBeTruthy()
+    expect(within(links).getByText(/Acme board/)).toBeTruthy()
+    expect(within(links).getByText(/uid-1/)).toBeTruthy()
+
+    // Full width: no header grid, and the title row wraps on narrow screens.
+    expect(styles).not.toMatch(/\.offer-header\s*\{/)
+    expect(styles).toMatch(/\.offer-title-row\s*\{[^}]*flex-wrap:\s*wrap;/)
+  })
+})
+
+describe('OfferPage links and duplicates', () => {
+  const provenance = [
+    {
+      id: 1,
+      source_id: 1,
+      source_name: 'Acme board',
+      external_uid: 'uid-1',
+      url: 'https://boards.greenhouse.io/acme/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
+      last_seen_at: '2026-11-02T00:00:00Z',
+    },
+    {
+      id: 2,
+      source_id: 2,
+      source_name: 'Acme careers',
+      external_uid: null,
+      url: 'https://acme.example/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
+      last_seen_at: '2026-11-03T00:00:00Z',
+    },
+  ]
+  const candidate: OfferDuplicate = {
+    id: 9,
+    title: 'Site Reliability Engineer',
+    location: 'Lyon',
+    url: 'https://acme.example/jobs/9',
+    offer_state: 'active',
+    application_state: 'none',
+    last_seen_at: '2026-11-02T00:00:00Z',
+    sources: ['Acme board', 'Manual import'],
+  }
+
+  function linksPanel(): HTMLDetailsElement {
+    return document.querySelector('details#links') as HTMLDetailsElement
+  }
+
+  it('reports links and possible duplicates in the collapsed summary', async () => {
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
     )
-    expect(styles).toMatch(
-      /@media \(max-width: 900px\) \{[\s\S]*?\.offer-header\s*\{\s*grid-template-columns: 1fr;/,
-    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    expect(panel).toBeTruthy()
+    expect(panel.open).toBe(false)
+    const summary = panel.querySelector('summary') as HTMLElement
+    expect(summary.textContent).toContain('Links & duplicates')
+    expect(summary.textContent).toContain('2 links')
+    expect(summary.textContent).toContain('1 possible duplicate')
   })
 
-  it('shows possible duplicate offers with sources and preselects a merge candidate', async () => {
+  it('expands to the provenance cards, duplicate rows and split controls', async () => {
     const user = userEvent.setup()
-    const candidate: OfferDuplicate = {
-      id: 9,
-      title: 'Site Reliability Engineer',
-      location: 'Lyon',
-      url: 'https://acme.example/jobs/9',
-      offer_state: 'active',
-      application_state: 'none',
-      last_seen_at: '2026-11-02T00:00:00Z',
-      sources: ['Acme board', 'Manual import'],
-    }
-    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ possible_duplicates: [candidate] }))
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(panel.open).toBe(true)
+
+    expect(within(panel).getByText('boards.greenhouse.io')).toBeTruthy()
+    expect(within(panel).getByText(/Acme board · uid uid-1/)).toBeTruthy()
+    expect(within(panel).getByText('Acme board · Manual import')).toBeTruthy()
+    expect(within(panel).getByText('Possible duplicate offers')).toBeTruthy()
+    expect(within(panel).getByText('Site Reliability Engineer')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Split offer…' }))
+    expect(within(panel).getByText('Split selected links')).toBeTruthy()
+    expect(within(panel).getByLabelText('New offer title')).toBeTruthy()
+    expect(within(panel).getByLabelText('New offer location')).toBeTruthy()
+  })
+
+  it('says so when there is no provenance but keeps the duplicate rows', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ possible_duplicates: [candidate] }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    expect(panel.querySelector('summary')?.textContent).toContain('0 links')
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(within(panel).getByText('No provenance rows.')).toBeTruthy()
+    expect(within(panel).getByText('Possible duplicate offers')).toBeTruthy()
+  })
+
+  it('opens the merge picker from a duplicate row and preselects it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
+    )
     const peer: OfferDetail['offer'] = {
       ...makeDetail().offer,
       id: 9,
@@ -425,12 +541,9 @@ describe('OfferPage header and description editor', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
-    const notice = screen.getByText('Possible duplicate offers').closest('.merge-prompt') as HTMLElement
-    expect(notice).toBeTruthy()
-    expect(within(notice).getByText('Site Reliability Engineer')).toBeTruthy()
-    expect(within(notice).getByText('Acme board · Manual import')).toBeTruthy()
-
-    await user.click(within(notice).getByRole('button', { name: 'Merge…' }))
+    const panel = linksPanel()
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    await user.click(within(panel).getByRole('button', { name: 'Merge Site Reliability Engineer' }))
     await waitFor(() =>
       expect(api.listOffers).toHaveBeenCalledWith({
         company_id: 2,
@@ -450,10 +563,178 @@ describe('OfferPage header and description editor', () => {
     await waitFor(() => expect(api.mergeOffer).toHaveBeenCalledWith(7, 9))
   })
 
-  it('does not show the possible duplicate notice without candidates', async () => {
+  it('hides the duplicate section and its count without candidates', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ provenance }))
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = linksPanel()
+    expect(panel.querySelector('summary')?.textContent).not.toContain('possible duplicate')
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(within(panel).queryByText('Possible duplicate offers')).toBeNull()
+  })
+
+  it('dismisses one candidate, persists it and changes no data', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate] }),
+    )
+    const first = renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss Site Reliability Engineer' }))
+
+    expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
+    expect(linksPanel().querySelector('summary')?.textContent).not.toContain(
+      'possible duplicate',
+    )
+    expect(
+      JSON.parse(
+        window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7') ?? 'null',
+      ),
+    ).toEqual([9])
+    // Advisory only: no write and no reload.
+    expect(api.patchOffer).not.toHaveBeenCalled()
+    expect(api.mergeOffer).not.toHaveBeenCalled()
+    expect(api.getOffer).toHaveBeenCalledTimes(1)
+
+    // Dismissal survives a reload.
+    first.unmount()
     renderPage()
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
-    expect(screen.queryByText('Possible duplicate offers')).toBeNull()
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
+  })
+
+  it('dismisses all candidates and keeps the panel available', async () => {
+    const user = userEvent.setup()
+    const other: OfferDuplicate = { ...candidate, id: 10, location: 'Nantes' }
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ provenance, possible_duplicates: [candidate, other] }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss all duplicates' }))
+
+    expect(within(linksPanel()).queryByText('Possible duplicate offers')).toBeNull()
+    expect(
+      JSON.parse(
+        window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7') ?? 'null',
+      ),
+    ).toEqual([9, 10])
+    expect(linksPanel().querySelector('summary')?.textContent).toContain('2 links')
+  })
+
+  it('scopes dismissal to the current offer', async () => {
+    const user = userEvent.setup()
+    const base = makeDetail()
+    const candidateOfSeven: OfferDuplicate = {
+      ...candidate,
+      id: 7,
+      location: 'Paris',
+      sources: ['Acme careers'],
+    }
+    vi.mocked(api.getOffer).mockImplementation((offerID) =>
+      Promise.resolve(
+        offerID === 9
+          ? {
+              ...base,
+              offer: { ...base.offer, id: 9 },
+              possible_duplicates: [candidateOfSeven],
+            }
+          : { ...base, provenance, possible_duplicates: [candidate] },
+      ),
+    )
+
+    const first = renderPage()
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    await user.click(within(linksPanel()).getByRole('button', { name: 'Dismiss Site Reliability Engineer' }))
+    expect(
+      window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7'),
+    ).not.toBeNull()
+
+    first.unmount()
+    render(<OfferPage id={9} onNotice={vi.fn()} />)
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    // Offer 9 has its own dismissal list, so its suggestion stays visible.
+    expect(linksPanel().querySelector('summary')?.textContent).toContain(
+      '1 possible duplicate',
+    )
+    await user.click(linksPanel().querySelector('summary') as HTMLElement)
+    expect(within(linksPanel()).getByText('Acme careers')).toBeTruthy()
+  })
+})
+
+describe('OfferPage description panel', () => {
+  it('starts collapsed under the header with versions, recency and a one-line preview', async () => {
+    const first = makeSnapshot(1, 'scan', '2026-11-01T00:00:00Z', 'first description')
+    const second = makeSnapshot(2, 'scan', '2026-11-10T00:00:00Z', 'second description')
+    const latest = makeSnapshot(3, 'manual', '2026-11-20T00:00:00Z', 'Platform work\nsecond line')
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        snapshots: [first, second, latest],
+        latest_snapshot: {
+          id: 3,
+          origin: 'manual',
+          raw_text: 'Platform work\nsecond line',
+          captured_at: '2026-11-20T00:00:00Z',
+        },
+        snapshot_count: 3,
+      }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = document.querySelector('details#description') as HTMLDetailsElement
+    expect(panel).toBeTruthy()
+    expect(panel.open).toBe(false)
+    const header = document.querySelector('section.offer-header') as HTMLElement
+    const grid = header.nextElementSibling as HTMLElement
+    expect(grid.className).toContain('section-grid')
+    expect(grid.firstElementChild).toBe(panel)
+
+    const summary = panel.querySelector('summary') as HTMLElement
+    expect(summary.textContent).toContain('3 versions')
+    expect(summary.textContent).toContain('last updated')
+    expect(summary.textContent).toContain('Platform work')
+    expect(summary.textContent).not.toContain('second line')
+    expect(within(summary).queryByRole('button')).toBeNull()
+  })
+
+  it('expands to the version navigation, text, diff and edit control', async () => {
+    const user = userEvent.setup()
+    const first = makeSnapshot(1, 'scan', '2026-11-01T00:00:00Z', 'first description')
+    const latest = makeSnapshot(2, 'manual', '2026-11-02T00:00:00Z', 'latest description')
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        snapshots: [first, latest],
+        latest_snapshot: {
+          id: 2,
+          origin: 'manual',
+          raw_text: 'latest description',
+          captured_at: '2026-11-02T00:00:00Z',
+        },
+        snapshot_count: 2,
+      }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = document.querySelector('details#description') as HTMLDetailsElement
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expect(panel.open).toBe(true)
+    expect(within(panel).getByText('Version 2 of 2')).toBeTruthy()
+    expect(within(panel).getByLabelText('Version')).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Older version' })).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Newer version' })).toBeTruthy()
+    expect(panel.querySelector('.snapshot-viewer pre')?.textContent).toBe('latest description')
+    expect(within(panel).getByText(/Changes from version 1/)).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Edit description' })).toBeTruthy()
   })
 
   it('edits the description through the shared Edit/View toggle and saves a manual snapshot', async () => {
@@ -473,8 +754,10 @@ describe('OfferPage header and description editor', () => {
     vi.mocked(api.patchOffer).mockResolvedValue({ offer: withSnapshot.offer })
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Edit description' }))
-    const snapshotPanel = document.querySelector('details.snapshot') as HTMLElement
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const snapshotPanel = document.querySelector('details#description') as HTMLElement
+    await user.click(snapshotPanel.querySelector('summary') as HTMLElement)
+    await user.click(within(snapshotPanel).getByRole('button', { name: 'Edit description' }))
     expect(within(snapshotPanel).getByRole('tab', { name: 'Edit' })).toBeTruthy()
     expect(within(snapshotPanel).getByRole('tab', { name: 'View' })).toBeTruthy()
 
@@ -488,6 +771,31 @@ describe('OfferPage header and description editor', () => {
     await user.click(within(snapshotPanel).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(api.patchOffer).toHaveBeenCalledWith(7, { description: 'new description' }),
+    )
+  })
+
+  it('offers an add entry point when no description was captured', async () => {
+    const user = userEvent.setup()
+    const base = makeDetail()
+    vi.mocked(api.patchOffer).mockResolvedValue({ offer: base.offer })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const panel = document.querySelector('details#description') as HTMLDetailsElement
+    expect(panel.open).toBe(false)
+    expect(panel.querySelector('summary')?.textContent).toContain('not captured yet')
+
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    const add = within(panel).getByRole('button', { name: 'Add description' })
+    expect(add).toBeTruthy()
+    await user.click(add)
+    const textarea = within(panel).getByLabelText('Description') as HTMLTextAreaElement
+    expect(textarea.value).toBe('')
+    await user.type(textarea, 'fresh description')
+    await user.click(within(panel).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(api.patchOffer).toHaveBeenCalledWith(7, { description: 'fresh description' }),
     )
   })
 })
@@ -627,6 +935,32 @@ describe('OfferPage documents', () => {
     expect(screen.getByText('Choose PDF…')).toBeTruthy()
   })
 
+  it('starts collapsed and keeps the file count in the summary', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        attachments: [
+          makeAttachment(),
+          makeAttachment({ id: 5, sha256: 'beef', filename: 'cv-2026-v2.pdf' }),
+        ],
+      }),
+    )
+    renderPage()
+
+    await screen.findByText('cv-2026.pdf')
+    const panel = document.getElementById('documents') as HTMLDetailsElement
+    expect(panel.tagName).toBe('DETAILS')
+    expect(panel.open).toBe(false)
+    const summary = panel.querySelector('summary') as HTMLElement
+    expect(summary.textContent).toContain('Documents')
+    expect(summary.textContent).toContain('2 files')
+    expect(within(summary).queryByRole('button')).toBeNull()
+
+    await user.click(summary)
+    expect(panel.open).toBe(true)
+    expect(within(panel).getByRole('button', { name: 'Add another document' })).toBeTruthy()
+  })
+
   it('reveals the upload row through Add another when documents exist', async () => {
     const user = userEvent.setup()
     vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ attachments: [makeAttachment()] }))
@@ -635,7 +969,7 @@ describe('OfferPage documents', () => {
     await screen.findByText('cv-2026.pdf')
     expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: '+ Add another' }))
+    await user.click(screen.getByRole('button', { name: 'Add another document' }))
     expect(screen.getByRole('button', { name: 'Upload' })).toBeTruthy()
   })
 
@@ -703,7 +1037,7 @@ describe('OfferPage documents', () => {
     renderPage()
 
     await screen.findByText('cv-2026.pdf')
-    const section = document.querySelector('section.documents') as HTMLElement
+    const section = document.getElementById('documents') as HTMLElement
     expect(within(section).getByText('2 files')).toBeTruthy()
     const badges = Array.from(section.querySelectorAll('.kind-badge')).map((b) => b.textContent)
     expect(badges).toEqual(['CV', 'Cover letter'])
@@ -713,7 +1047,7 @@ describe('OfferPage documents', () => {
     expect(within(section).getByText('2 KB')).toBeTruthy()
     expect(within(section).getByText('2 pages')).toBeTruthy()
 
-    const downloads = within(section).getAllByRole('link', { name: 'Download' })
+    const downloads = within(section).getAllByRole('link', { name: /^Download / })
     expect(downloads).toHaveLength(2)
     expect(downloads[0].getAttribute('href')).toBe('/api/offers/7/attachments/3/file')
     expect(downloads[0].getAttribute('download')).toBe('cv-2026.pdf')
@@ -748,8 +1082,8 @@ describe('OfferPage documents', () => {
     const { onNotice } = renderPage()
 
     await screen.findByText('cv-2026.pdf')
-    const section = document.querySelector('section.documents') as HTMLElement
-    await user.click(within(section).getByRole('button', { name: 'Detach' }))
+    const section = document.getElementById('documents') as HTMLElement
+    await user.click(within(section).getByRole('button', { name: 'Detach cv-2026.pdf' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/The stored file is deleted only/)).toBeTruthy()
     await user.click(within(dialog).getByRole('button', { name: 'Detach document' }))
@@ -1018,3 +1352,203 @@ describe('OfferPage visibility', () => {
     expect(onNotice).toHaveBeenCalledWith('success', 'Offer restored.', undefined)
   })
 })
+
+function expectIconButton(root: HTMLElement, name: string) {
+  const el = within(root).getByRole('button', { name }) as HTMLElement
+  expect(el.getAttribute('title')).toBe(name)
+  expect(el.querySelector('svg')).toBeTruthy()
+  expect(el.textContent?.trim()).toBe('')
+}
+
+describe('OfferPage section layout', () => {
+  it('places the sections on the 12-column grid with the density spans', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const grid = document.querySelector('.section-grid') as HTMLElement
+    expect(grid).toBeTruthy()
+    const classes = (id: string) => document.getElementById(id)?.className ?? ''
+    expect(classes('description')).toContain('span-12')
+    expect(classes('links')).toContain('span-12')
+    expect(classes('timeline')).toContain('span-6')
+    expect(classes('state-history')).toContain('span-6')
+    expect(classes('notes')).toContain('span-6')
+    expect(classes('contacts')).toContain('span-6')
+    expect(classes('documents')).toContain('span-12')
+
+    expect(Array.from(grid.children).map((el) => el.id)).toEqual([
+      'description',
+      'links',
+      'timeline',
+      'state-history',
+      'notes',
+      'contacts',
+      'documents',
+    ])
+  })
+
+  it('stacks every section in one column at the 900px breakpoint', () => {
+    expect(styles).toMatch(
+      /\.section-grid\s*\{[^}]*grid-template-columns:\s*repeat\(12,\s*minmax\(0,\s*1fr\)\);/,
+    )
+    // Sections keep their natural height and align at the top of their row, so
+    // a short panel (State history) is not stretched to the Timeline height.
+    expect(styles).toMatch(/\.section-grid\s*\{[^}]*align-items:\s*start;/)
+    // No section may add its own outer margin: the old full-width
+    // `.state-history { margin-top: 16px }` offset the grid item.
+    expect(styles).not.toMatch(/\.state-history\s*\{[^}]*margin-top:/)
+    expect(styles).toMatch(/\.section-grid > \.span-6\s*\{[^}]*grid-column:\s*span 6;/)
+    expect(styles).toMatch(
+      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
+    )
+  })
+})
+
+describe('OfferPage icon actions', () => {
+  const candidate: OfferDuplicate = {
+    id: 9,
+    title: 'Site Reliability Engineer',
+    location: 'Lyon',
+    url: 'https://acme.example/jobs/9',
+    offer_state: 'active',
+    application_state: 'none',
+    last_seen_at: '2026-11-02T00:00:00Z',
+    sources: ['Acme board'],
+  }
+  const provenance = [
+    {
+      id: 1,
+      source_id: 1,
+      source_name: 'Acme board',
+      external_uid: 'uid-1',
+      url: 'https://boards.greenhouse.io/acme/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
+      last_seen_at: '2026-11-02T00:00:00Z',
+    },
+    {
+      id: 2,
+      source_id: 2,
+      source_name: 'Acme careers',
+      external_uid: null,
+      url: 'https://acme.example/jobs/1',
+      first_seen_at: '2026-11-01T00:00:00Z',
+      last_seen_at: '2026-11-03T00:00:00Z',
+    },
+  ]
+
+  it('renders note, contact, document and duplicate actions as labelled icons', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({
+        notes: [makeNote()],
+        contacts: [makeContact()],
+        attachments: [makeAttachment()],
+        possible_duplicates: [candidate],
+        provenance,
+      }),
+    )
+    renderPage()
+
+    await screen.findByText('cv-2026.pdf')
+    const header = document.querySelector('section.offer-header') as HTMLElement
+    expectIconButton(header, 'Hide offer')
+    expectIconButton(header, 'Merge into another offer…')
+    expectIconButton(header, 'Split offer…')
+
+    const note = screen.getByText('prep notes').closest('article') as HTMLElement
+    expectIconButton(note, 'Edit note')
+    expectIconButton(note, 'Delete note')
+
+    const contact = screen.getByText('Marie Dupont').closest('article') as HTMLElement
+    expectIconButton(contact, 'Edit Marie Dupont')
+    expectIconButton(contact, 'Delete Marie Dupont')
+
+    const documentSection = document.getElementById('documents') as HTMLElement
+    const download = within(documentSection).getByRole('link', {
+      name: 'Download cv-2026.pdf',
+    })
+    expect(download.getAttribute('title')).toBe('Download cv-2026.pdf')
+    expect(download.querySelector('svg')).toBeTruthy()
+    expect(download.textContent?.trim()).toBe('')
+    expectIconButton(documentSection, 'Detach cv-2026.pdf')
+    expectIconButton(documentSection, 'Add another document')
+
+    const panel = document.getElementById('links') as HTMLDetailsElement
+    await user.click(panel.querySelector('summary') as HTMLElement)
+    expectIconButton(panel, 'Dismiss all duplicates')
+    expectIconButton(panel, 'Merge Site Reliability Engineer')
+    expectIconButton(panel, 'Dismiss Site Reliability Engineer')
+    const open = within(panel).getByRole('link', { name: 'Open Site Reliability Engineer' })
+    expect(open.getAttribute('title')).toBe('Open Site Reliability Engineer')
+    expect(open.querySelector('svg')).toBeTruthy()
+  })
+
+  it('keeps primary and save actions textual', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(screen.getByRole('button', { name: 'Save' }).textContent).toContain('Save')
+    expect(screen.getByRole('button', { name: 'Add event' }).textContent).toContain('Add event')
+    expect(screen.getByRole('button', { name: 'Add note' }).textContent).toContain('Add note')
+    expect(screen.getByRole('button', { name: 'Add contact' }).textContent).toContain('Add contact')
+    expect(screen.getByRole('button', { name: 'Upload' }).textContent).toContain('Upload')
+  })
+})
+
+describe('OfferPage note previews', () => {
+  const longNote = 'This note is long enough to need clamping. '.repeat(10).trim()
+
+  it('clamps a long note and toggles between Show more and Show less', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getOffer).mockResolvedValue(
+      makeDetail({ notes: [makeNote({ body: longNote })] }),
+    )
+    renderPage()
+
+    const preview = await screen.findByText(longNote)
+    const note = preview.closest('article') as HTMLElement
+    expect(preview.className).toContain('clamped-text-body')
+    expect(preview.className).not.toContain('is-expanded')
+    expectIconButton(note, 'Edit note')
+    expectIconButton(note, 'Delete note')
+
+    await user.click(within(note).getByRole('button', { name: 'Show more' }))
+    expect(preview.className).toContain('is-expanded')
+    expectIconButton(note, 'Edit note')
+    expectIconButton(note, 'Delete note')
+
+    await user.click(within(note).getByRole('button', { name: 'Show less' }))
+    expect(preview.className).not.toContain('is-expanded')
+    expect(within(note).getByRole('button', { name: 'Show more' })).toBeTruthy()
+  })
+
+  it('shows no toggle for a short note', async () => {
+    renderPage()
+
+    const preview = await screen.findByText('prep notes')
+    const note = preview.closest('article') as HTMLElement
+    expect(within(note).queryByRole('button', { name: 'Show more' })).toBeNull()
+    expect(within(note).queryByRole('button', { name: 'Show less' })).toBeNull()
+    expectIconButton(note, 'Edit note')
+  })
+
+  it('uses measured overflow when the layout is available', async () => {
+    const clientHeight = vi
+      .spyOn(Element.prototype, 'clientHeight', 'get')
+      .mockReturnValue(60)
+    const scrollHeight = vi
+      .spyOn(Element.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(200)
+    try {
+      renderPage()
+
+      const preview = await screen.findByText('prep notes')
+      const note = preview.closest('article') as HTMLElement
+      expect(within(note).getByRole('button', { name: 'Show more' })).toBeTruthy()
+    } finally {
+      clientHeight.mockRestore()
+      scrollHeight.mockRestore()
+    }
+  })
+})
+

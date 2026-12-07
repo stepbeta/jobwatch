@@ -526,3 +526,11 @@ Page-level behavior, endpoints, components and procedures remain in
   endpoints and operational procedures remain in `docs/DATA-MODEL.md`,
   `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md` and
   `README.md`.
+- 2026-12-08 (OpenSpec change `offer-page-density`, archived): the offer
+  detail page composition, density layout, icon actions, note clamping and
+  browser-local duplicate dismissal are now owned by
+  `openspec/specs/offer-page-layout` and
+  `openspec/specs/offer-lifecycle`. This supersedes the earlier
+  "provenance always visible in the header's right column" rule. Components
+  and the section grid remain documented in `docs/ARCHITECTURE.md`; no API
+  or schema change.
