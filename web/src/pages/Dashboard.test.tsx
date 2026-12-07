@@ -279,6 +279,189 @@ describe('Dashboard', () => {
     ).toBe(false)
   })
 
+  it('restores the applications page from the URL and requests its offset', async () => {
+    window.location.hash = '#/?page=2'
+    mockApplicationPages(57)
+    renderDashboard([makeSource()])
+
+    await screen.findByText('Applied role')
+    const applicationsCall = vi
+      .mocked(api.listOffers)
+      .mock.calls.map(([query]) => query)
+      .find((query) => query?.has_application && query.limit === 20)
+    expect(applicationsCall).toMatchObject({ limit: 20, offset: 20 })
+    expect(window.location.hash).toBe('#/?page=2')
+  })
+
+  it('writes the hide-closed filter and page as one dashboard query', async () => {
+    window.location.hash = '#/?closed=1&page=2'
+    mockApplicationPages(57)
+    renderDashboard([makeSource()])
+
+    await screen.findByText('Applied role')
+    expect(window.location.hash).toBe('#/?closed=1&page=2')
+  })
+
+  it('resets the applications page to 1 when the hide-closed toggle changes', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/?closed=1&page=2'
+    mockApplicationPages(57)
+    renderDashboard([makeSource()])
+    await screen.findByText('Applied role')
+
+    await user.click(screen.getByLabelText('Hide closed applications'))
+
+    await waitFor(() => expect(window.location.hash).toBe('#/'))
+    const lastApplicationsCall = vi
+      .mocked(api.listOffers)
+      .mock.calls.map(([query]) => query)
+      .filter((query) => query?.has_application && query.limit === 20)
+      .at(-1)
+    expect(lastApplicationsCall).toMatchObject({ offset: 0 })
+    expect(lastApplicationsCall?.application_state).toBeUndefined()
+  })
+
+  it('clamps a page beyond the last page without a refetch loop', async () => {
+    window.location.hash = '#/?page=5'
+    const total = 57
+    const pageOffers = Array.from({ length: 20 }, (_, i) =>
+      makeOffer({ id: i + 1, title: `Role ${i + 1}`, application_state: 'applied' }),
+    )
+    vi.mocked(api.listOffers).mockImplementation(async (query = {}) => {
+      if (query.application_state === 'saved') {
+        return { offers: [], total: 0, limit: 200, offset: 0 }
+      }
+      if (query.has_application && query.application_state === 'negative') {
+        return { offers: [], total: 0, limit: 1, offset: 0 }
+      }
+      if (query.has_application && query.limit === 1) {
+        return { offers: [], total, limit: 1, offset: 0 }
+      }
+      if (query.has_application) {
+        const offset = query.offset ?? 0
+        return {
+          offers: offset === 40 ? pageOffers.slice(0, 17) : pageOffers,
+          total,
+          limit: 20,
+          offset,
+        }
+      }
+      return { offers: [], total: 0, limit: 50, offset: 0 }
+    })
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('Role 1')).toBeTruthy()
+    await waitFor(() => expect(window.location.hash).toBe('#/?page=3'))
+    const listOffsets = vi
+      .mocked(api.listOffers)
+      .mock.calls.map(([query]) => query)
+      .filter((query) => query?.has_application && query.limit === 20)
+      .map((query) => query?.offset)
+    expect(listOffsets).toEqual([80, 40])
+  })
+
+  it('keeps toggle counts over every application, independent of the visible page', async () => {
+    window.location.hash = '#/?page=2'
+    mockApplicationPages(57, [applied], 8)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('Hide closed applications (8 of 57)')).toBeTruthy()
+    const listCall = vi
+      .mocked(api.listOffers)
+      .mock.calls.map(([query]) => query)
+      .find((query) => query?.has_application && query.limit === 20)
+    expect(listCall).toMatchObject({ offset: 20 })
+  })
+
+  it('shows the visible range and total for the applications page', async () => {
+    window.location.hash = '#/?page=2'
+    mockApplicationPages(57)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('21–40 of 57')).toBeTruthy()
+  })
+
+  it('moves through pages and disables the boundary buttons', async () => {
+    const user = userEvent.setup()
+    mockApplicationPages(57)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('1–20 of 57')).toBeTruthy()
+    expect((screen.getByRole('button', { name: '← Previous' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+    expect((screen.getByRole('button', { name: 'Next →' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(await screen.findByText('21–40 of 57')).toBeTruthy()
+    await waitFor(() => expect(window.location.hash).toBe('#/?page=2'))
+    expect((screen.getByRole('button', { name: '← Previous' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(await screen.findByText('41–57 of 57')).toBeTruthy()
+    await waitFor(() => expect(window.location.hash).toBe('#/?page=3'))
+    expect((screen.getByRole('button', { name: 'Next →' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+
+    await user.click(screen.getByRole('button', { name: '← Previous' }))
+    expect(await screen.findByText('21–40 of 57')).toBeTruthy()
+    await waitFor(() => expect(window.location.hash).toBe('#/?page=2'))
+  })
+
+  it('hides the applications pager when one page is enough', async () => {
+    mockApplicationPages(20)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByText('Applied role')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '← Previous' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Next →' })).toBeNull()
+    expect(screen.queryByText(/^\d+–\d+ of 20$/)).toBeNull()
+  })
+
+  it('refreshes every filtered application, not only the visible page', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/?page=2'
+    const pageOne = makeOffer({ id: 40, title: 'Page one role', application_state: 'applied' })
+    const pageTwo = makeOffer({ id: 41, title: 'Page two role', application_state: 'applied' })
+    vi.mocked(api.listOffers).mockImplementation(async (query = {}) => {
+      if (query.application_state === 'saved') {
+        return { offers: [], total: 0, limit: 200, offset: 0 }
+      }
+      if (query.has_application && query.application_state === 'negative') {
+        return { offers: [], total: 0, limit: 1, offset: 0 }
+      }
+      if (query.has_application && query.limit === 1) {
+        return { offers: [], total: 57, limit: 1, offset: 0 }
+      }
+      if (query.has_application && query.limit === 200) {
+        return { offers: [pageOne, pageTwo], total: 2, limit: 200, offset: query.offset ?? 0 }
+      }
+      if (query.has_application) {
+        return { offers: [pageTwo], total: 57, limit: 20, offset: query.offset ?? 0 }
+      }
+      return { offers: [], total: 0, limit: 50, offset: 0 }
+    })
+    vi.mocked(api.getOffer).mockImplementation(async (id) =>
+      makeDetail(id === pageOne.id ? pageOne : pageTwo, id === pageOne.id ? [1] : [2]),
+    )
+    const { onScanBatch } = renderDashboard([
+      makeSource({ id: 1, name: 'Page one source' }),
+      makeSource({ id: 2, name: 'Page two source' }),
+    ])
+    expect(await screen.findByText('Page two role')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    await waitFor(() => expect(onScanBatch).toHaveBeenCalledTimes(1))
+    const targets = vi.mocked(onScanBatch).mock.calls[0][0] as Source[]
+    expect(targets.map((s) => s.id)).toEqual([1, 2])
+  })
+
   it('refreshes only the sources behind the visible applications', async () => {
     const user = userEvent.setup()
     window.location.hash = '#/?closed=1'
@@ -398,6 +581,26 @@ describe('Dashboard', () => {
     expect(await screen.findByLabelText('Warn: Applied for 16 days')).toBeTruthy()
   })
 })
+
+// mockApplicationPages simulates a paged Applications list whose total is
+// larger than one page and whose count-only requests stay separate.
+function mockApplicationPages(total: number, offers: Offer[] = [applied], closed = 0) {
+  vi.mocked(api.listOffers).mockImplementation(async (query = {}) => {
+    if (query.application_state === 'saved') {
+      return { offers: [], total: 0, limit: 200, offset: 0 }
+    }
+    if (query.has_application && query.application_state === 'negative') {
+      return { offers: [], total: closed, limit: 1, offset: 0 }
+    }
+    if (query.has_application && query.limit === 1) {
+      return { offers: [], total, limit: 1, offset: 0 }
+    }
+    if (query.has_application) {
+      return { offers, total, limit: query.limit ?? 20, offset: query.offset ?? 0 }
+    }
+    return { offers: [], total: 0, limit: 50, offset: 0 }
+  })
+}
 
 // mockApplicationCounts simulates a dashboard whose visible page is one row
 // but whose total and negative totals are larger.

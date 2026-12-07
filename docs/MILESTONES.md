@@ -60,8 +60,13 @@ embedded-UI binaries for Linux, macOS and Windows, with archives and
 implemented: the API allowlist follows the addresses the server actually
 serves, `--allow-host` covers proxies and tunnels, a startup or
 cache-restore hash change is applied, and a refused API is reported in one
-shell banner. Open items and deliberate limitations remain in the
-known-gaps table below.
+shell banner. The OpenSpec change `dashboard-application-pagination` is
+implemented: the dashboard Applications table is paged at 20 rows, the page
+is URL-backed as `page=N`, the pager shows `start–end of total`, a filter
+change returns to page 1, an out-of-range page clamps to the last page, and
+Refresh still scans every filtered application. No API, schema or migration
+changed. Open items and deliberate limitations remain in the known-gaps table
+below.
 
 ## Classification profiles — DONE
 
@@ -1363,6 +1368,30 @@ Done criteria (all met):
 - [x] `go build ./...`, `go vet ./...`, `go test ./...` and `make test`
   pass; `openspec validate --specs` passes after the archive sync.
 
+## Dashboard application pagination — DONE
+
+OpenSpec change `dashboard-application-pagination`, implemented through task
+group 4. The Applications section is paged at 20 rows and the page is
+URL-backed; Refresh keeps paging through the whole filtered set. It is not
+archived yet; syncing the `application-lifecycle` delta and replacing the
+matching `docs/SPEC.md` section with a pointer are the remaining workflow
+steps.
+
+Done criteria (all met):
+- [x] The Applications table requests `limit: 20` and
+  `offset: (page - 1) * 20`, and the response `total` drives the pager.
+- [x] `page=N` is restored from the dashboard URL and written together with
+  `closed=1` by one query writer.
+- [x] The hide-closed toggle resets the page to 1.
+- [x] A page past the last page clamps to the last page without a refetch
+  loop.
+- [x] The pager shows Previous/Next and `start–end of total`, hides at 20 or
+  fewer matches, and disables the boundary buttons.
+- [x] Refresh on page 2 still reaches sources behind page-1 applications.
+- [x] Toggle counts come from the count-only requests, not the visible page.
+- [x] No API, schema, migration or dependency change; no database backup was
+  needed.
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1391,7 +1420,7 @@ Done criteria (all met):
 | Pre-7c snapshot origins are all `scan` | §9 | By design after 7c. The old schema had no reliable manual marker; only snapshots written from 7c onward carry an exact origin |
 | ~~Manual description edits do not refresh classifier scores~~ — closed by OpenSpec change `classification-profiles`: affinity is computed at read time from the current search profile, and the remote policy is re-derived on every location/description edit | §6 | the stored score columns are deprecated and unused; a profile edit applies on the next read |
 | ~~Offer merge does not carry the absorbed offer's bookmark~~ — closed by OpenSpec change `simplify-application-lifecycle`: `saved` is a state, so merge promotes a `saved` target to a real application carried by the absorbed offer and carries the source `saved_at` when the target is `none`; `saved_at` follows the resulting state | §9 | the bookmark is no longer independent |
-| Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), offers hide/undo/failure, Hidden and description-scope filters, toast action/expiry, incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, offer hide/unhide, offer documents upload/filter/detach and PDF dates, offer contacts panel (empty list, add, list, inline edit, delete), hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
+| Frontend component tests cover the offer timeline/notes, add-source modal, Dashboard sections/pagination/refresh, offers import modal, offers table controls (columns, sort requests, URL round-trip, debounced search, page size, company combobox), offers hide/undo/failure, Hidden and description-scope filters, toast action/expiry, incomplete list/repair, sources filters/bulk/switch/icons/company links, company two-column layout, company keys and offers-table controls, offer header/provenance layout and description Edit/View save, offer hide/unhide, offer documents upload/filter/detach and PDF dates, offer contacts panel (empty list, add, list, inline edit, delete), hash routing and interview prep (sections, cue, drag-and-drop payloads, Edit/View, new category, accordion, add/edit/delete, escaped markdown) | §9 | Open. Vitest + jsdom + Testing Library run with a mocked API (`npm test`); real-browser drag-and-drop, company note mutations and the company merge flow still rely on `tsc`/`vite build` and backend tests |
 | ~~Source names link by override/source name only~~ — closed by OpenSpec change `source-company-attribution`: the source payload carries `resolved_company` and the row shows declared → resolved → "unattributed" | §9 | the source name is never presented as a company; an aggregator without a declaration shows "unattributed" and its company-less items still stay incomplete |
 | Company notes can be pinned through the API but the UI only pins offer notes | §4, §9 | Open. The company page supports add/delete, not edit/pin |
 | robots.txt cache is in memory | §2 | Open. Refetched once per process (24 h TTL within a long-running `serve`) |

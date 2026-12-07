@@ -6,10 +6,11 @@ import { OfferTable } from '../components/OfferTable'
 import { StalenessBadge } from '../components/StalenessBadge'
 import { StatePill } from '../components/StatePill'
 import { appLabel, fmtDateTime, relativeTime } from '../format'
-import { currentRouteQuery, replaceRouteQuery } from '../router'
+import { currentRouteQuery, intParam, replaceRouteQuery } from '../router'
 import type { Offer, Source } from '../types'
 
-const applicationPageSize = 200
+const applicationPageSize = 20
+const applicationRefreshPageSize = 200
 
 // The API has no "not in" filter, so hiding negative applications uses the
 // explicit set of states that remain visible.
@@ -19,9 +20,18 @@ function readHideClosed(): boolean {
   return currentRouteQuery().get('closed') === '1'
 }
 
-function writeHideClosed(hideClosed: boolean): void {
+function readApplicationPage(): number {
+  const page = intParam(currentRouteQuery(), 'page')
+  return page !== undefined && page > 0 ? page : 1
+}
+
+// writeDashboardQuery writes `closed` and `page` together: the dashboard has
+// two independent pieces of state but only one query writer, so neither key
+// clobbers the other.
+function writeDashboardQuery(hideClosed: boolean, page: number): void {
   const params = new URLSearchParams()
   if (hideClosed) params.set('closed', '1')
+  if (page > 1) params.set('page', String(page))
   replaceRouteQuery(params)
 }
 
@@ -47,7 +57,9 @@ export function Dashboard({
   scanning: boolean
 }) {
   const [hideClosed, setHideClosed] = useState<boolean>(readHideClosed)
+  const [page, setPage] = useState<number>(readApplicationPage)
   const [applications, setApplications] = useState<Offer[]>([])
+  const [applicationsTotal, setApplicationsTotal] = useState(0)
   const [saved, setSaved] = useState<Offer[]>([])
   const [savedTotal, setSavedTotal] = useState(0)
   const [applicationCounts, setApplicationCounts] = useState<{
@@ -58,8 +70,8 @@ export function Dashboard({
   const [refreshing, setRefreshing] = useState(false)
 
   useEffect(() => {
-    writeHideClosed(hideClosed)
-  }, [hideClosed])
+    writeDashboardQuery(hideClosed, page)
+  }, [hideClosed, page])
 
   useEffect(() => {
     let cancelled = false
@@ -69,10 +81,21 @@ export function Dashboard({
         ...queryFor(hideClosed),
         include_hidden: true,
         sort: 'recent_event',
-        limit: 20,
+        limit: applicationPageSize,
+        offset: (page - 1) * applicationPageSize,
       })
       .then((r) => {
-        if (!cancelled) setApplications(r.offers)
+        if (cancelled) return
+        // A filter or data change can leave the stored page past the end.
+        // Move to the last page once and let this effect refetch it; the
+        // page comparison keeps a clamped response from looping.
+        const lastPage = Math.max(1, Math.ceil(r.total / applicationPageSize))
+        if (page > lastPage) {
+          setPage(lastPage)
+          return
+        }
+        setApplications(r.offers)
+        setApplicationsTotal(r.total)
       })
       .catch((e) => {
         if (!cancelled) setError(errorMessage(e))
@@ -80,7 +103,7 @@ export function Dashboard({
     return () => {
       cancelled = true
     }
-  }, [refreshToken, hideClosed])
+  }, [refreshToken, hideClosed, page])
 
   useEffect(() => {
     let cancelled = false
@@ -139,6 +162,8 @@ export function Dashboard({
         : `Hide closed applications (${applicationCounts.closed} of ${applicationCounts.total})`
       : 'Hide closed applications'
 
+  const applicationsOffset = (page - 1) * applicationPageSize
+
   // refreshApplications fans out over the existing per-source scan endpoint
   // for every enabled source that owns at least one visible application.
   async function refreshApplications() {
@@ -191,7 +216,7 @@ export function Dashboard({
             type="button"
             className="primary"
             disabled={scanning || refreshing}
-            title="Scans every enabled source behind the applications currently visible. Hidden applications and sources with only None or Saved offers are not scanned."
+            title="Scans every enabled source behind the applications matching the filter, including rows on other pages. Hidden applications and sources with only None or Saved offers are not scanned."
             onClick={() => void refreshApplications()}
           >
             {refreshing || scanning ? 'Refreshing…' : 'Refresh'}
@@ -203,7 +228,10 @@ export function Dashboard({
             role="switch"
             aria-label="Hide closed applications"
             checked={hideClosed}
-            onChange={(e) => setHideClosed(e.target.checked)}
+            onChange={(e) => {
+              setHideClosed(e.target.checked)
+              setPage(1)
+            }}
           />
           <span className="toggle-track" aria-hidden="true" />
           <span>{closedToggleLabel}</span>
@@ -252,6 +280,29 @@ export function Dashboard({
             </table>
           </div>
         )}
+        {applicationsTotal > applicationPageSize && (
+          <div className="pagination">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              ← Previous
+            </button>
+            <span className="muted">
+              {applicationsOffset + 1}–
+              {Math.min(applicationsOffset + applicationPageSize, applicationsTotal)} of{' '}
+              {applicationsTotal}
+            </span>
+            <button
+              type="button"
+              disabled={applicationsOffset + applicationPageSize >= applicationsTotal}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next →
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="panel">
@@ -291,7 +342,7 @@ async function fetchAllApplications(hideClosed: boolean): Promise<Offer[]> {
       ...queryFor(hideClosed),
       include_hidden: true,
       sort: 'recent_event',
-      limit: applicationPageSize,
+      limit: applicationRefreshPageSize,
       offset,
     })
     out.push(...page.offers)
