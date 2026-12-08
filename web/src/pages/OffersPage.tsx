@@ -3,7 +3,7 @@ import { ApiError, api, errorMessage, type OfferQuery } from '../api'
 import { ColumnPicker, PageSizeSelect, isPageSize, toggleSort, useColumnVisibility, useDebouncedValue, type SortOrder } from '../components/TableControls'
 import { CompanyCombobox } from '../components/CompanyCombobox'
 import { Modal } from '../components/Modal'
-import { OFFER_COLUMNS, OFFER_SORT_LABELS, OFFER_SORT_VALUES, OfferTable, defaultOfferSortOrder } from '../components/OfferTable'
+import { OFFER_COLUMNS, OFFER_SORT_VALUES, OfferTable, defaultOfferSortOrder } from '../components/OfferTable'
 import { APP_STATES, OFFER_STATES, REMOTE_POLICIES, appLabel } from '../format'
 import { currentRouteQuery, enumParam, intParam, navigate, replaceRouteQuery } from '../router'
 import type { NoticeAction } from '../App'
@@ -47,6 +47,14 @@ interface OffersView {
   order: SortOrder
   page: number
   perPage: number
+}
+
+// FilterChip is one removable active-filter badge. Chips are derived from
+// the view so the URL stays the single source of truth.
+interface FilterChip {
+  key: string
+  label: string
+  clear: () => void
 }
 
 function readPerPage(): number {
@@ -163,6 +171,7 @@ export function OffersPage({
   const [view, setView] = useState<OffersView>(() => readOffersView())
   const [search, setSearch] = useState(() => view.q ?? '')
   const debouncedSearch = useDebouncedValue(search)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [companies, setCompanies] = useState<Company[]>([])
   const [offers, setOffers] = useState<OfferList | null>(null)
   const [error, setError] = useState('')
@@ -225,11 +234,16 @@ export function OffersPage({
   function resetFilters() {
     setSearch('')
     setView((v) => ({
-      sort: DEFAULT_SORT,
-      order: defaultOfferSortOrder(DEFAULT_SORT),
+      sort: v.sort,
+      order: v.order,
       page: 1,
       perPage: v.perPage,
     }))
+  }
+
+  function clearSearch() {
+    setSearch('')
+    setView((v) => ({ ...v, q: undefined, page: 1 }))
   }
 
   function handleSort(sortKey: string) {
@@ -295,6 +309,87 @@ export function OffersPage({
       view.search_in !== undefined,
   )
 
+  // The badge counts the advanced-panel filters; the search and company
+  // controls live outside the panel but still produce chips.
+  const advancedFilterCount = [
+    view.application_state,
+    view.offer_state,
+    view.remote_policy,
+    view.remote_accepted,
+    view.min_title_affinity,
+    view.min_location_affinity,
+    view.hidden,
+  ].filter((value) => value !== undefined).length
+
+  const chips: FilterChip[] = []
+  if (view.q) {
+    chips.push({ key: 'q', label: `Search: “${view.q}”`, clear: clearSearch })
+  }
+  if (view.search_in === 'all') {
+    chips.push({
+      key: 'search_in',
+      label: 'Descriptions included',
+      clear: () => patchView({ search_in: undefined }),
+    })
+  }
+  if (view.application_state) {
+    chips.push({
+      key: 'application_state',
+      label: `Application: ${appLabel(view.application_state as (typeof APP_STATES)[number])}`,
+      clear: () => patchView({ application_state: undefined }),
+    })
+  }
+  if (view.offer_state) {
+    chips.push({
+      key: 'offer_state',
+      label: `Offer: ${view.offer_state}`,
+      clear: () => patchView({ offer_state: undefined }),
+    })
+  }
+  if (view.remote_policy) {
+    chips.push({
+      key: 'remote_policy',
+      label: `Remote: ${view.remote_policy}`,
+      clear: () => patchView({ remote_policy: undefined }),
+    })
+  }
+  if (view.remote_accepted !== undefined) {
+    chips.push({
+      key: 'remote_accepted',
+      label: `Remote accepted: ${view.remote_accepted ? 'accepted' : 'not accepted'}`,
+      clear: () => patchView({ remote_accepted: undefined }),
+    })
+  }
+  if (view.min_title_affinity !== undefined) {
+    chips.push({
+      key: 'min_title_affinity',
+      label: `Title affinity ≥ ${view.min_title_affinity}`,
+      clear: () => patchView({ min_title_affinity: undefined }),
+    })
+  }
+  if (view.min_location_affinity !== undefined) {
+    chips.push({
+      key: 'min_location_affinity',
+      label: `Location affinity ≥ ${view.min_location_affinity}`,
+      clear: () => patchView({ min_location_affinity: undefined }),
+    })
+  }
+  if (view.company_id !== undefined) {
+    const name = companies.find((c) => c.id === view.company_id)?.name
+    chips.push({
+      key: 'company_id',
+      label: `Company: ${name ?? `#${view.company_id}`}`,
+      clear: () => patchView({ company_id: undefined }),
+    })
+  }
+  if (view.hidden !== undefined) {
+    chips.push({
+      key: 'hidden',
+      label: `Hidden: ${view.hidden === 'only' ? 'only hidden' : 'included'}`,
+      clear: () => patchView({ hidden: undefined }),
+    })
+  }
+
   return (
     <div className="page">
       <section className="panel">
@@ -302,7 +397,7 @@ export function OffersPage({
           <h2>Offers</h2>
           <div className="actions">
             <span className="muted">
-              {total} match{total === 1 ? 'es' : ''}
+              {total.toLocaleString('en-US')} {total === 1 ? 'match' : 'matches'}
             </span>
             <button type="button" className="primary" onClick={() => setImportOpen(true)}>
               Add offer
@@ -310,17 +405,30 @@ export function OffersPage({
           </div>
         </div>
 
-        <div className="filters">
-          <label>
-            Search
-            <input
-              type="search"
-              placeholder="title"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <label className="checkbox">
+        <div className="offers-search">
+          <div className="offers-search-field">
+            <label htmlFor="offers-search">Search</label>
+            <div className="search-input">
+              <input
+                id="offers-search"
+                type="search"
+                placeholder="title"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search !== '' && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  aria-label="Clear search"
+                  onClick={clearSearch}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+          <label className="checkbox-inline">
             <input
               type="checkbox"
               checked={view.search_in === 'all'}
@@ -328,133 +436,161 @@ export function OffersPage({
             />
             Include descriptions
           </label>
-          <label>
-            Application
-            <select
-              value={view.application_state ?? ''}
-              onChange={(e) => patchView({ application_state: selectValue(e.target.value) })}
-            >
-              <option value="">Any</option>
-              {APP_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {appLabel(s)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Offer
-            <select
-              value={view.offer_state ?? ''}
-              onChange={(e) => patchView({ offer_state: selectValue(e.target.value) })}
-            >
-              <option value="">Any</option>
-              {OFFER_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Remote
-            <select
-              value={view.remote_policy ?? ''}
-              onChange={(e) => patchView({ remote_policy: selectValue(e.target.value) })}
-            >
-              <option value="">Any</option>
-              {REMOTE_POLICIES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Remote accepted
-            <select
-              value={
-                view.remote_accepted === true
-                  ? 'yes'
-                  : view.remote_accepted === false
-                    ? 'no'
-                    : ''
-              }
-              onChange={(e) => patchView({ remote_accepted: triState(e.target.value) })}
-            >
-              <option value="">Any</option>
-              <option value="yes">Accepted</option>
-              <option value="no">Not accepted</option>
-            </select>
-          </label>
-          <label>
-            Title affinity ≥
-            <input
-              type="number"
-              min={0}
-              max={100}
-              placeholder="0-100"
-              value={view.min_title_affinity ?? ''}
-              onChange={(e) => patchView({ min_title_affinity: numberValue(e.target.value) })}
-            />
-          </label>
-          <label>
-            Location affinity ≥
-            <input
-              type="number"
-              min={0}
-              max={100}
-              placeholder="0-100"
-              value={view.min_location_affinity ?? ''}
-              onChange={(e) => patchView({ min_location_affinity: numberValue(e.target.value) })}
-            />
-          </label>
+        </div>
+
+        <div className="offers-toolbar">
           <CompanyCombobox
             companies={companies}
             value={view.company_id}
             onChange={(company_id) => patchView({ company_id })}
           />
-          <label>
-            Hidden
-            <select
-              value={view.hidden ?? ''}
-              onChange={(e) =>
-                patchView({ hidden: e.target.value === '' ? undefined : (e.target.value as HiddenView) })
-              }
-            >
-              <option value="">Exclude</option>
-              <option value="include">Include</option>
-              <option value="only">Only hidden</option>
-            </select>
-          </label>
-          <label>
-            Sort
-            <select
-              value={view.sort}
-              onChange={(e) => {
-                const sort = e.target.value
-                patchView({ sort, order: defaultOfferSortOrder(sort) })
-              }}
-            >
-              {OFFER_SORT_VALUES.map((s) => (
-                <option key={s} value={s}>
-                  {OFFER_SORT_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="filter-actions">
-            <ColumnPicker
-              columns={OFFER_COLUMNS}
-              visible={columns.visible}
-              onToggle={columns.toggle}
-              onReset={columns.reset}
-            />
-            <button type="button" onClick={resetFilters}>
-              Reset
-            </button>
-          </div>
+          <button
+            type="button"
+            className="filters-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="offers-advanced-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            Filters{advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ''}
+          </button>
+          <ColumnPicker
+            columns={OFFER_COLUMNS}
+            visible={columns.visible}
+            onToggle={columns.toggle}
+            onReset={columns.reset}
+          />
+          <button type="button" onClick={resetFilters}>
+            Reset filters
+          </button>
         </div>
+
+        {filtersOpen && (
+          <div className="filters-panel" id="offers-advanced-filters">
+            <fieldset className="filter-group">
+              <legend>Status</legend>
+              <label>
+                Application
+                <select
+                  value={view.application_state ?? ''}
+                  onChange={(e) => patchView({ application_state: selectValue(e.target.value) })}
+                >
+                  <option value="">Any</option>
+                  {APP_STATES.map((s) => (
+                    <option key={s} value={s}>
+                      {appLabel(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Offer
+                <select
+                  value={view.offer_state ?? ''}
+                  onChange={(e) => patchView({ offer_state: selectValue(e.target.value) })}
+                >
+                  <option value="">Any</option>
+                  {OFFER_STATES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Hidden
+                <select
+                  value={view.hidden ?? ''}
+                  onChange={(e) =>
+                    patchView({
+                      hidden: e.target.value === '' ? undefined : (e.target.value as HiddenView),
+                    })
+                  }
+                >
+                  <option value="">Exclude</option>
+                  <option value="include">Include</option>
+                  <option value="only">Only hidden</option>
+                </select>
+              </label>
+            </fieldset>
+            <fieldset className="filter-group">
+              <legend>Remote</legend>
+              <label>
+                Remote
+                <select
+                  value={view.remote_policy ?? ''}
+                  onChange={(e) => patchView({ remote_policy: selectValue(e.target.value) })}
+                >
+                  <option value="">Any</option>
+                  {REMOTE_POLICIES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Remote accepted
+                <select
+                  value={
+                    view.remote_accepted === true
+                      ? 'yes'
+                      : view.remote_accepted === false
+                        ? 'no'
+                        : ''
+                  }
+                  onChange={(e) => patchView({ remote_accepted: triState(e.target.value) })}
+                >
+                  <option value="">Any</option>
+                  <option value="yes">Accepted</option>
+                  <option value="no">Not accepted</option>
+                </select>
+              </label>
+            </fieldset>
+            <fieldset className="filter-group">
+              <legend>Affinity</legend>
+              <label>
+                Title affinity ≥
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="0-100"
+                  value={view.min_title_affinity ?? ''}
+                  onChange={(e) => patchView({ min_title_affinity: numberValue(e.target.value) })}
+                />
+              </label>
+              <label>
+                Location affinity ≥
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="0-100"
+                  value={view.min_location_affinity ?? ''}
+                  onChange={(e) => patchView({ min_location_affinity: numberValue(e.target.value) })}
+                />
+              </label>
+            </fieldset>
+          </div>
+        )}
+
+        {chips.length > 0 && (
+          <div className="filter-chips" aria-label="Active filters">
+            {chips.map((chip) => (
+              <span key={chip.key} className="filter-chip">
+                {chip.label}
+                <button
+                  type="button"
+                  className="chip-remove"
+                  aria-label={`Remove ${chip.label}`}
+                  onClick={chip.clear}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
 
         {error && <div className="error-box">{error}</div>}
         {loading && !offers ? (

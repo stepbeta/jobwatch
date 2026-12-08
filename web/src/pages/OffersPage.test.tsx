@@ -208,7 +208,7 @@ describe('OffersPage table controls', () => {
     await waitFor(() => expect(lastOfferQuery().q).toBe('sre'))
     await waitFor(() => expect(window.location.hash).toContain('q=sre'))
 
-    await user.click(screen.getByRole('button', { name: 'Reset' }))
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }))
     await waitFor(() => expect(lastOfferQuery().q).toBeUndefined())
     await waitFor(() => expect(window.location.hash).not.toContain('q=sre'))
   })
@@ -228,9 +228,9 @@ describe('OffersPage table controls', () => {
   it('persists hidden columns and never allows hiding every column', async () => {
     const user = userEvent.setup()
     const { view } = renderPage()
-    await screen.findByRole('button', { name: 'Columns' })
+    await screen.findByRole('button', { name: 'Choose columns' })
 
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
+    await user.click(screen.getByRole('button', { name: 'Choose columns' }))
     const menu = screen.getByRole('group', { name: 'Visible columns' })
     await user.click(within(menu).getByRole('checkbox', { name: 'Location' }))
 
@@ -249,14 +249,14 @@ describe('OffersPage table controls', () => {
 
     view.unmount()
     renderPage()
-    await screen.findByRole('button', { name: 'Columns' })
+    await screen.findByRole('button', { name: 'Choose columns' })
     expect(screen.queryByRole('button', { name: 'Location' })).toBeNull()
   })
 
   it('ignores unknown column names in a stale saved preference', async () => {
     window.localStorage.setItem('offers.columns', JSON.stringify(['retired_column']))
     renderPage()
-    await screen.findByRole('button', { name: 'Columns' })
+    await screen.findByRole('button', { name: 'Choose columns' })
     expect(screen.getByRole('button', { name: 'Location' })).toBeTruthy()
   })
 
@@ -285,6 +285,7 @@ describe('OffersPage table controls', () => {
     const user = userEvent.setup()
     renderPage()
 
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
     await user.type(await screen.findByLabelText('Title affinity ≥'), '80')
     await waitFor(() => expect(lastOfferQuery().min_title_affinity).toBe(80))
     await waitFor(() => expect(window.location.hash).toContain('min_title_affinity=80'))
@@ -437,14 +438,19 @@ describe('OffersPage hidden and search-scope filters', () => {
       expect(lastOfferQuery()).toMatchObject({ include_hidden: true, search_in: 'all' }),
     )
     expect((screen.getByLabelText('Include descriptions') as HTMLInputElement).checked).toBe(true)
-    expect((screen.getByLabelText('Hidden') as HTMLSelectElement).value).toBe('include')
-    expect(screen.getByText('Hidden', { selector: 'span' })).toBeTruthy()
+    // A URL that restores filters does not force the advanced panel open;
+    // the chips explain the narrowed view.
+    expect(screen.queryByLabelText('Hidden')).toBeNull()
+    expect(screen.getByText('Hidden: included')).toBeTruthy()
+    expect(screen.getByText('Descriptions included')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy()
   })
 
   it('writes the hidden-only view and search scope to the URL', async () => {
     const user = userEvent.setup()
     renderPage()
 
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
     await user.selectOptions(await screen.findByLabelText('Hidden'), 'only')
     await waitFor(() => expect(lastOfferQuery().hidden_only).toBe(true))
     await waitFor(() => expect(window.location.hash).toContain('hidden_only=true'))
@@ -457,5 +463,89 @@ describe('OffersPage hidden and search-scope filters', () => {
     await user.click(screen.getByLabelText('Include descriptions'))
     await waitFor(() => expect(lastOfferQuery().search_in).toBeUndefined())
     await waitFor(() => expect(window.location.hash).not.toContain('search_in=all'))
+  })
+})
+
+describe('OffersPage filter bar', () => {
+  beforeEach(() => {
+    vi.mocked(api.listOffers).mockResolvedValue({
+      offers: [makeOffer()],
+      total: 1,
+      limit: 50,
+      offset: 0,
+    })
+  })
+
+  it('expands and collapses the advanced filter panel', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    const toggle = await screen.findByRole('button', { name: 'Filters' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByLabelText('Application')).toBeNull()
+
+    await user.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Application')).toBeTruthy()
+    expect(screen.getByLabelText('Offer')).toBeTruthy()
+    expect(screen.getByLabelText('Hidden')).toBeTruthy()
+    expect(screen.getByLabelText('Remote')).toBeTruthy()
+    expect(screen.getByLabelText('Remote accepted')).toBeTruthy()
+    expect(screen.getByLabelText('Title affinity ≥')).toBeTruthy()
+    expect(screen.getByLabelText('Location affinity ≥')).toBeTruthy()
+
+    await user.click(toggle)
+    expect(screen.queryByLabelText('Application')).toBeNull()
+  })
+
+  it('shows a chip per active filter and removes only that filter', async () => {
+    window.location.hash =
+      '#/offers?application_state=applied&remote_policy=remote&sort=title&order=asc'
+    const user = userEvent.setup()
+    renderPage()
+
+    await waitFor(() => expect(lastOfferQuery().application_state).toBe('applied'))
+    expect(screen.getByText('Application: Applied')).toBeTruthy()
+    expect(screen.getByText('Remote: remote')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Remove Application: Applied' }))
+    await waitFor(() => expect(lastOfferQuery().application_state).toBeUndefined())
+    expect(lastOfferQuery().remote_policy).toBe('remote')
+    expect(screen.queryByText('Application: Applied')).toBeNull()
+    expect(screen.getByText('Remote: remote')).toBeTruthy()
+  })
+
+  it('resets search and filters but keeps the sort', async () => {
+    window.location.hash = '#/offers?q=sre&application_state=applied&sort=title&order=asc'
+    const user = userEvent.setup()
+    renderPage()
+
+    await waitFor(() => expect(lastOfferQuery().q).toBe('sre'))
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }))
+
+    await waitFor(() => expect(lastOfferQuery().q).toBeUndefined())
+    expect(lastOfferQuery()).toMatchObject({ sort: 'title', order: 'asc' })
+    expect(lastOfferQuery().application_state).toBeUndefined()
+    expect(window.location.hash).toContain('sort=title')
+    expect(window.location.hash).not.toContain('q=sre')
+  })
+
+  it('sends every advanced filter to the API', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Filters' }))
+    await user.selectOptions(screen.getByLabelText('Application'), 'applied')
+    await waitFor(() => expect(lastOfferQuery().application_state).toBe('applied'))
+
+    await user.selectOptions(screen.getByLabelText('Offer'), 'active')
+    await waitFor(() => expect(lastOfferQuery().offer_state).toBe('active'))
+
+    await user.selectOptions(screen.getByLabelText('Remote'), 'remote')
+    await waitFor(() => expect(lastOfferQuery().remote_policy).toBe('remote'))
+
+    await user.selectOptions(screen.getByLabelText('Remote accepted'), 'no')
+    await waitFor(() => expect(lastOfferQuery().remote_accepted).toBe(false))
   })
 })

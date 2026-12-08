@@ -8,11 +8,11 @@
 
 ## 2. Offers filter bar
 
-- [ ] 2.1 Restructure `web/src/pages/OffersPage.tsx`: wide search row with a clear button, correctly inline "Include descriptions" checkbox, primary row with Company, Filters toggle, columns icon and Reset filters, collapsed advanced panel grouped as Status/Remote/Affinity, and removable active-filter chips; remove the Sort select and keep sort to the column headers; verify tests cover panel expand/collapse, chip removal, reset keeping the sort, and every existing filter still reaching the API
-- [ ] 2.2 Replace the `ColumnPicker` text trigger in `web/src/components/TableControls.tsx` with an icon button, adding a `columns` glyph to `web/src/components/icons.tsx`; keep the checkbox menu and Reset columns action; verify the component tests find the button by `Choose columns` and still toggle, persist and protect the last visible column
-- [ ] 2.3 Fix the column menu rows in `web/src/styles.css`: `.column-menu .column-option` must outrank `.filters label`, use a left-aligned row, and reset the checkbox `min-width`; verify each row shows the checkbox and its label on one line with no inherited filter width
-- [ ] 2.4 Add the toolbar, panel, chip and responsive styles in `web/src/styles.css`; verify the bar wraps cleanly at wide and narrow widths and the collapsed panel leaves no empty row
-- [ ] 2.5 Update the `OffersPage` entry in `docs/ARCHITECTURE.md` and the `CHANGELOG.md` entry with the new filter bar, removed Sort select, icon column picker and fixed checkbox rows; verify the docs match the rendered controls
+- [x] 2.1 Restructure `web/src/pages/OffersPage.tsx`: wide search row with a clear button, correctly inline "Include descriptions" checkbox, primary row with Company, Filters toggle, columns icon and Reset filters, collapsed advanced panel grouped as Status/Remote/Affinity, and removable active-filter chips; remove the Sort select and keep sort to the column headers; verify tests cover panel expand/collapse, chip removal, reset keeping the sort, and every existing filter still reaching the API
+- [x] 2.2 Replace the `ColumnPicker` text trigger in `web/src/components/TableControls.tsx` with an icon button, adding a `columns` glyph to `web/src/components/icons.tsx`; keep the checkbox menu and Reset columns action; verify the component tests find the button by `Choose columns` and still toggle, persist and protect the last visible column
+- [x] 2.3 Fix the column menu rows in `web/src/styles.css`: `.column-menu .column-option` must outrank `.filters label`, use a left-aligned row, and reset the checkbox `min-width`; verify each row shows the checkbox and its label on one line with no inherited filter width
+- [x] 2.4 Add the toolbar, panel, chip and responsive styles in `web/src/styles.css`; verify the bar wraps cleanly at wide and narrow widths and the collapsed panel leaves no empty row
+- [x] 2.5 Update the `OffersPage` entry in `docs/ARCHITECTURE.md` and the `CHANGELOG.md` entry with the new filter bar, removed Sort select, icon column picker and fixed checkbox rows; verify the docs match the rendered controls
 
 ## 3. Remove the FTS index
 

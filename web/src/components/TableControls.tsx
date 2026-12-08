@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ActionIcon } from './icons'
 
 export type SortOrder = 'asc' | 'desc'
 
@@ -119,13 +120,14 @@ export function ColumnPicker({
     <div className="column-picker" ref={ref}>
       <button
         type="button"
-        className="column-picker-button"
+        className="icon-button column-picker-button"
+        aria-label="Choose columns"
         aria-expanded={open}
         aria-haspopup="true"
         title="Show or hide columns"
         onClick={() => setOpen((v) => !v)}
       >
-        Columns
+        <ActionIcon name="columns" />
       </button>
       {open && (
         <div className="column-menu" role="group" aria-label="Visible columns">

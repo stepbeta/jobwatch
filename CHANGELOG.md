@@ -15,6 +15,17 @@
 - The `400 invalid_query` response is gone: the query is plain text and has
   no syntax to get wrong. `docs/API.md`, `docs/ARCHITECTURE.md` and
   `docs/USAGE.md` describe the new behavior.
+- The offers filter bar is rebuilt: a wide search row with a clear button and
+  an inline "Include descriptions" checkbox, a primary row with the company
+  combobox, a `Filters (N)` toggle, the columns icon and `Reset filters`, and
+  a collapsed advanced panel grouped as Status, Remote and Affinity. Active
+  filters appear as removable chips, and the result count uses locale
+  grouping (`1,274 matches`).
+- The redundant Sort select is removed; the column headers are the only sort
+  control. `Reset filters` clears the search and filters but keeps the sort.
+- The column picker trigger is an icon button labelled `Choose columns`, and
+  its checkbox rows are left-aligned on one line instead of stacking the
+  checkbox above the label.
 
 ### Offer page templates (OpenSpec change `offer-page-templates`)
 

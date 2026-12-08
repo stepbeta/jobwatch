@@ -102,6 +102,7 @@ export type ActionIconName =
   | 'dismiss'
   | 'plus'
   | 'chevron'
+  | 'columns'
 
 const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
   edit: (
@@ -193,6 +194,12 @@ const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
     </>
   ),
   chevron: <path d="m9 6 6 6-6 6" />,
+  columns: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M15 4v16" />
+    </>
+  ),
 }
 
 export function ActionIcon({
