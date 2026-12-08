@@ -1443,7 +1443,53 @@ Done criteria (all met):
 | The summary carries no buttons | a control inside `<summary>` competes with the native toggle; the add/edit entry point lives in the expanded body |
 | Duplicate dismissal is browser-local | same pattern and limitation as the company page; the merge picker still lists every same-company offer |
 | Long notes use a 280-character fallback when layout cannot be measured | keeps the toggle deterministic in jsdom and other non-layout environments |
-| Fixed section order and spans | per-user templates are the next change (`offer-page-templates`); the fixed ids are already stable |
+| Fixed section order and spans | per-user templates were the next change (`offer-page-templates`); the fixed ids are already stable |
+
+## Offer page templates — DONE
+
+OpenSpec change `offer-page-templates`, implemented through task groups 1-4.
+It makes the Offer page section arrangement user-configurable; no backend, API
+or schema change, so no database backup was needed.
+
+Done criteria (all met):
+- [x] `web/src/layout/offerTemplate.ts` holds the ordered section registry,
+  the default template, version/span validation, merge-on-read (known sections
+  keep settings, new sections append with defaults, unknown ids drop) and
+  `readOfferTemplate` / `writeOfferTemplate` under
+  `jobwatch.offerPage.template`.
+- [x] Malformed values, a version mismatch and unavailable storage all fall
+  back to the default template; unit tests cover each path.
+- [x] The Offer page renders the fixed identity header first, then the
+  visible sections in template order with their span and initial collapse
+  state; a hidden section does not render.
+- [x] At 900px or narrower every section stacks in template order; collapse
+  and visibility still apply.
+- [x] Settings has a Layout tab listing every registry section, including
+  sections with no content on the current offer, with width (`1/3`, `1/2`,
+  `2/3`, Full), Collapsed and Visible controls.
+- [x] Reordering works with native drag-and-drop and with Move up / Move down;
+  the boundary controls are disabled.
+- [x] Every editor change persists immediately; `Reset to default` restores
+  order, widths, collapse and visibility after confirmation.
+- [x] The v1 scope is Offer page only: the registry and storage shape can
+  support Dashboard and Company templates later, but no such editor exists.
+- [x] The `offer-page-layout` delta reconciles its fixed description placement
+  and density arrangement with the active template, so archiving leaves no
+  contradictory fixed-layout requirement.
+- [x] `make test`, `cd web && npm run build` and
+  `openspec validate offer-page-templates` pass.
+- [x] `docs/ARCHITECTURE.md`, `CHANGELOG.md` and this section are current;
+  `AGENTS.md` lists the new `web/src/layout/` module.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| The template lives in `localStorage`, not SQLite | layout is a personal per-browser UI preference like theme and table columns; a schema/API change would buy nothing for a single-user local app |
+| Width uses four presets mapped to the 12-column grid | precise and accessible, with no freeform pointer handling or rounding rules |
+| Collapse sets the section's initial open state | matches the native `<details>` behavior and avoids a second controlled-state source |
+| Sections with their own headings put the heading row in the summary | keeps every section collapsible without duplicating a panel header |
+| New registry sections append at the end | deterministic merge for later releases; placement can be refined then |
 
 ## Known gaps (current)
 
@@ -1466,7 +1512,7 @@ Done criteria (all met):
 | `notes_fts` not exposed | §4 | Open. The index is maintained but `GET /api/offers?q=` searches offers only |
 | Hiding is a discovery-list action | §4 | By design after OpenSpec change `offers-focus`: the default offers list excludes hidden offers, but the dashboard, company page and saved views keep them. There is no bulk hide by company/source/search, no automatic hiding and no separate ignored state |
 | No FTS search over companies in the UI | §9 | Open. `GET /api/companies?q=` matches the name; no full-text company search |
-| Offer page layout is fixed | §9 | By design for now after OpenSpec change `offer-page-density`: section order and spans are hardcoded in `OfferPage.tsx`; per-user ordering/sizing is the next change. Description and Links & duplicates start collapsed, and duplicate dismissal is per browser (same limitation as company dismissal) |
+| Offer page templates are Offer-only and browser-local | §9 | By design for v1 after OpenSpec change `offer-page-templates`: section order, width, collapse and visibility are configurable for the Offer page and stored per browser in `localStorage`; Dashboard and Company templates, multiple named templates and import/export are deferred. Height resizing is not supported. Duplicate dismissal remains per browser (same limitation as company dismissal) |
 | Contacts are per offer and have no history | §4, §9 | By design after OpenSpec change `offer-contacts`: no company-level directory, no sharing one person across offers and no audit trail; a merge can leave two rows for the same person and the user deletes one by hand. A stored link is rendered but never fetched |
 | Pre-0020 state history is approximate | §9 | By design after OpenSpec change `application-timeline`: history is derived from existing events, and a stored state the events cannot explain gets one labelled `migration` row at the offer's last update time. A manual change made before the migration has no true transition time, so it is never fabricated |
 | Staleness is a read-time, 24-hour-day calculation | §9 | By design. Rules are evaluated against the server's current UTC time with whole 24-hour days; changing a threshold applies on the next read without rewriting history. Terminal states never report stale even if a rule is enabled |

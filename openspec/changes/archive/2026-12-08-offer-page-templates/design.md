@@ -90,6 +90,11 @@ a single-user local app.
 
 ### Rendering from the template
 
+`page-layout-templates` owns the template behavior. The change also modifies
+`offer-page-layout` so its fixed description placement and density arrangement
+defer to the active template; the default template preserves the previous
+layout, and the 900px stack behavior is unchanged.
+
 `OfferPage` holds `const [template, setTemplate] = useState(read...)`, maps
 `template.sections.filter(s => s.visible)` to `sectionComponents[s.id]`, and
 wraps each in a `div` with `section-grid` span and collapse classes. The header

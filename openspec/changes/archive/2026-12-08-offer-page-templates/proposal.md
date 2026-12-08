@@ -38,7 +38,10 @@ template system can cover this without a new dependency.
 
 ### Modified Capabilities
 
-None.
+- `offer-page-layout`: its fixed description placement and density arrangement
+  requirements are reconciled with the active template. The default template
+  keeps the density layout; the saved template may change order, width,
+  collapse and visibility, while the 900px stack behavior still applies.
 
 ## Impact
 

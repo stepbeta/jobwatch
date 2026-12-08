@@ -26,6 +26,7 @@ export function OfferDocuments({
   chooseUploadFile,
   clearUploadFile,
   detachDocument,
+  collapsed,
 }: {
   attachments: Attachment[]
   docFilter: AttachmentKind | 'all'
@@ -41,6 +42,7 @@ export function OfferDocuments({
   chooseUploadFile: (e: ChangeEvent<HTMLInputElement>) => void
   clearUploadFile: () => void
   detachDocument: (a: Attachment) => void
+  collapsed: boolean
 }) {
   // Documents are grouped by kind only when more than one kind is attached,
   // and the filter falls back to "all" when its kind is no longer present.
@@ -54,13 +56,11 @@ export function OfferDocuments({
       : attachments.filter((a) => a.kind === activeDocFilter)
 
   return (
-    <details className="panel documents span-12" id="documents">
+    <details className="panel documents span-12" id="documents" open={collapsed ? undefined : true}>
       <summary>
-        <span className="documents-summary">
-          <span className="documents-summary-title">Documents</span>
-          <span className="muted summary-count">
-            {attachments.length} file{attachments.length === 1 ? '' : 's'}
-          </span>
+        <span className="section-summary">
+          <h2 className="section-summary-title">Documents</h2>
+          <span className="muted section-summary-count">{attachments.length} file(s)</span>
         </span>
       </summary>
       <div className="section-head">

@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Offer page templates (OpenSpec change `offer-page-templates`)
+
+#### Added
+- Settings has a Layout tab with an Offer page template editor. It lists every
+  registered section and lets the user reorder it by dragging or with
+  `Move up` / `Move down`, choose a width (`1/3`, `1/2`, `2/3`, Full), mark it
+  collapsed or hide it. Every change is saved immediately in `localStorage`
+  under `jobwatch.offerPage.template`.
+- `Reset to default` restores the default section order, widths, collapse and
+  visibility after a confirmation.
+
+#### Changed
+- Section summaries now keep the quantity next to the title with one uniform
+  `(s)` suffix: `1 link(s)`, `3 event(s)`, `0 change(s)`, `3 note(s)`,
+  `2 contact(s)` and `1 file(s)` all sit beside their section title.
+- The offer detail sections now render from the saved Offer page template: the
+  fixed identity header stays first, and Description, Links & duplicates,
+  Timeline, State history, Notes, Contacts and Documents follow the configured
+  order, width span, collapse and visibility. Without a saved template the
+  previous density layout is the default. At 900px or narrower every section
+  stacks in template order while collapse and visibility still apply.
+
 ### Offer page density (OpenSpec change `offer-page-density`)
 
 #### Added

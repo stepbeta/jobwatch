@@ -318,6 +318,34 @@ main {
   margin-bottom: 8px;
 }
 
+/* Section summaries keep the title and its quantity together on one line,
+   matching the Documents panel. */
+.section-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.section-summary-count {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.section-summary-note {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.section-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -956,6 +984,12 @@ details.panel > summary {
   margin-bottom: 8px;
 }
 
+/* Sections with their own heading inside the summary keep the heading row
+   compact and avoid doubling the disclosure spacing. */
+details.panel > summary > .section-head {
+  margin-bottom: 0;
+}
+
 /* offer detail */
 .breadcrumb {
   font-size: 13px;
@@ -987,18 +1021,6 @@ details.panel > summary {
 }
 
 /* offer documents */
-.documents-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-}
-
-.documents-summary .summary-count {
-  font-size: 13px;
-  font-weight: 400;
-}
-
 .documents-hint {
   margin: 0;
 }
@@ -1188,12 +1210,6 @@ details.panel > summary {
   border: none;
 }
 
-.documents-meta {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
 .kind-filters {
   display: flex;
   flex-wrap: wrap;
@@ -1350,17 +1366,6 @@ details.panel > summary {
 }
 
 /* links & duplicates panel */
-.links-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.links-summary-counts {
-  font-size: 12px;
-  font-weight: 400;
-}
-
 .duplicates {
   margin-top: 10px;
   padding-top: 10px;
@@ -1397,8 +1402,9 @@ details.panel > summary {
   padding: 1px 6px;
 }
 
-/* 12-column section grid. The density layout hardcodes the spans; every
-   section stacks in DOM order at the 900px breakpoint. */
+/* 12-column section grid. Each template section renders in a slot that carries
+   its configured span; every section stacks in DOM (template) order at the
+   900px breakpoint, regardless of its span. */
 .section-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -2379,6 +2385,56 @@ details.panel > summary {
 
 .settings-panel {
   min-height: 120px;
+}
+
+/* Offer page template editor: one draggable row per section. */
+.layout-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.layout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-alt);
+  cursor: grab;
+}
+
+.layout-row.is-dragging {
+  opacity: 0.55;
+}
+
+.layout-row.is-drop-target {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.layout-grip {
+  color: var(--muted);
+  user-select: none;
+}
+
+.layout-label {
+  flex: 1 1 140px;
+  font-weight: 600;
+}
+
+.layout-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layout-moves {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
 }
 
 @media (max-width: 900px) {

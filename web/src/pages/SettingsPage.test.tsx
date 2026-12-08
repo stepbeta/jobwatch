@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ApplicationAgeRule, SearchProfile } from '../types'
+import { defaultOfferTemplate, readOfferTemplate } from '../layout/offerTemplate'
 
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
@@ -431,5 +432,113 @@ describe('SettingsPage', () => {
     )
     expect(onNotice).toHaveBeenCalledWith('error', expect.stringContaining('duplicate title term'))
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeTruthy()
+  })
+})
+
+describe('SettingsPage layout tab', () => {
+  async function openLayout() {
+    const user = userEvent.setup()
+    window.location.hash = '#/settings?tab=layout'
+    renderPage()
+    await screen.findByRole('tab', { name: 'Layout' })
+    return user
+  }
+
+  function row(id: string): HTMLElement {
+    return document.querySelector(`.layout-row[data-section="${id}"]`) as HTMLElement
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('lists every registered section and does not list the fixed header', async () => {
+    await openLayout()
+
+    expect(screen.getByRole('tab', { name: 'Layout' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getAllByRole('combobox', { name: / width$/ })).toHaveLength(7)
+    expect(screen.getByLabelText('Description width')).toBeTruthy()
+    expect(screen.getByLabelText('Links & duplicates width')).toBeTruthy()
+    expect(screen.getByLabelText('Timeline width')).toBeTruthy()
+    expect(screen.getByLabelText('State history width')).toBeTruthy()
+    expect(screen.getByLabelText('Notes width')).toBeTruthy()
+    expect(screen.getByLabelText('Contacts width')).toBeTruthy()
+    expect(screen.getByLabelText('Documents width')).toBeTruthy()
+    expect(screen.queryByLabelText(/identity header/i)).toBeNull()
+    expect(screen.getByText(/The identity header stays fixed/)).toBeTruthy()
+  })
+
+  it('persists a width change immediately', async () => {
+    const user = await openLayout()
+
+    await user.selectOptions(screen.getByLabelText('Notes width'), '4')
+
+    expect(readOfferTemplate().sections.find((s) => s.id === 'notes')?.span).toBe(4)
+    expect((screen.getByLabelText('Notes width') as HTMLSelectElement).value).toBe('4')
+    expect(api.replaceSearchProfile).not.toHaveBeenCalled()
+  })
+
+  it('persists collapse and visibility changes immediately', async () => {
+    const user = await openLayout()
+
+    await user.click(screen.getByLabelText('Notes collapsed'))
+    await user.click(screen.getByLabelText('Contacts visible'))
+
+    let stored = readOfferTemplate()
+    expect(stored.sections.find((s) => s.id === 'notes')?.collapsed).toBe(true)
+    expect(stored.sections.find((s) => s.id === 'contacts')?.visible).toBe(false)
+    expect((screen.getByLabelText('Notes collapsed') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText('Contacts visible') as HTMLInputElement).checked).toBe(false)
+
+    await user.click(screen.getByLabelText('Contacts visible'))
+
+    stored = readOfferTemplate()
+    expect(stored.sections.find((s) => s.id === 'contacts')?.visible).toBe(true)
+    expect((screen.getByLabelText('Contacts visible') as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('reorders with Move up and Move down and disables boundary controls', async () => {
+    const user = await openLayout()
+
+    expect((screen.getByRole('button', { name: 'Move Description up' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Move Documents down' }) as HTMLButtonElement).disabled).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Move Timeline up' }))
+    let ids = readOfferTemplate().sections.map((s) => s.id)
+    expect(ids.slice(0, 3)).toEqual(['description', 'timeline', 'links'])
+
+    await user.click(screen.getByRole('button', { name: 'Move Timeline down' }))
+    ids = readOfferTemplate().sections.map((s) => s.id)
+    expect(ids.slice(0, 3)).toEqual(['description', 'links', 'timeline'])
+  })
+
+  it('reorders by dragging a section onto another row', async () => {
+    await openLayout()
+
+    fireEvent.dragStart(row('notes'))
+    fireEvent.dragOver(row('timeline'))
+    fireEvent.drop(row('timeline'))
+
+    const ids = readOfferTemplate().sections.map((s) => s.id)
+    expect(ids.slice(0, 4)).toEqual(['description', 'links', 'notes', 'timeline'])
+  })
+
+  it('resets order, widths, collapse and visibility after confirmation', async () => {
+    const user = await openLayout()
+    await user.selectOptions(screen.getByLabelText('Notes width'), '4')
+    await user.click(screen.getByLabelText('Notes collapsed'))
+    await user.click(screen.getByLabelText('Contacts visible'))
+    await user.click(screen.getByRole('button', { name: 'Move Timeline up' }))
+
+    await user.click(screen.getByRole('button', { name: 'Reset to default' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Restore the default section order/)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Reset to default' }))
+
+    await waitFor(() => expect(readOfferTemplate()).toEqual(defaultOfferTemplate()))
+    expect(row('description').textContent).toContain('Description')
+    expect((screen.getByLabelText('Notes width') as HTMLSelectElement).value).toBe('6')
+    expect((screen.getByLabelText('Notes collapsed') as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText('Contacts visible') as HTMLInputElement).checked).toBe(true)
   })
 })

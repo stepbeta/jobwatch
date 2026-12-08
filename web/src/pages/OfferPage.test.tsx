@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { OfferPage } from './OfferPage'
 import styles from '../styles.css?raw'
 import { api } from '../api'
+import {
+  OFFER_TEMPLATE_KEY,
+  defaultOfferTemplate,
+  type SectionConfig,
+  type SectionID,
+} from '../layout/offerTemplate'
 import type { Attachment, Contact, Note, OfferDetail, OfferDuplicate } from '../types'
 
 vi.mock('../api', () => ({
@@ -161,6 +167,20 @@ function makeStateChange(overrides: Partial<OfferDetail['state_changes'][number]
     duration_seconds: null,
     ...overrides,
   }
+}
+
+function storeTemplate(
+  overrides: Partial<Record<SectionID, Partial<SectionConfig>>> = {},
+  order?: SectionID[],
+): void {
+  const base = defaultOfferTemplate()
+  const byID = new Map(base.sections.map((section) => [section.id, section]))
+  const ids = order ?? base.sections.map((section) => section.id)
+  const sections = ids.map((id) => ({ ...byID.get(id)!, ...overrides[id] }))
+  window.localStorage.setItem(
+    OFFER_TEMPLATE_KEY,
+    JSON.stringify({ version: 1, sections }),
+  )
 }
 
 function renderPage() {
@@ -462,8 +482,8 @@ describe('OfferPage links and duplicates', () => {
     expect(panel.open).toBe(false)
     const summary = panel.querySelector('summary') as HTMLElement
     expect(summary.textContent).toContain('Links & duplicates')
-    expect(summary.textContent).toContain('2 links')
-    expect(summary.textContent).toContain('1 possible duplicate')
+    expect(summary.textContent).toContain('2 link(s)')
+    expect(summary.textContent).toContain('1 possible duplicate(s)')
   })
 
   it('expands to the provenance cards, duplicate rows and split controls', async () => {
@@ -499,7 +519,7 @@ describe('OfferPage links and duplicates', () => {
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     const panel = linksPanel()
-    expect(panel.querySelector('summary')?.textContent).toContain('0 links')
+    expect(panel.querySelector('summary')?.textContent).toContain('0 link(s)')
     await user.click(panel.querySelector('summary') as HTMLElement)
     expect(within(panel).getByText('No provenance rows.')).toBeTruthy()
     expect(within(panel).getByText('Possible duplicate offers')).toBeTruthy()
@@ -626,7 +646,7 @@ describe('OfferPage links and duplicates', () => {
         window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7') ?? 'null',
       ),
     ).toEqual([9, 10])
-    expect(linksPanel().querySelector('summary')?.textContent).toContain('2 links')
+    expect(linksPanel().querySelector('summary')?.textContent).toContain('2 link(s)')
   })
 
   it('scopes dismissal to the current offer', async () => {
@@ -663,7 +683,7 @@ describe('OfferPage links and duplicates', () => {
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     // Offer 9 has its own dismissal list, so its suggestion stays visible.
     expect(linksPanel().querySelector('summary')?.textContent).toContain(
-      '1 possible duplicate',
+      '1 possible duplicate(s)',
     )
     await user.click(linksPanel().querySelector('summary') as HTMLElement)
     expect(within(linksPanel()).getByText('Acme careers')).toBeTruthy()
@@ -696,10 +716,11 @@ describe('OfferPage description panel', () => {
     const header = document.querySelector('section.offer-header') as HTMLElement
     const grid = header.nextElementSibling as HTMLElement
     expect(grid.className).toContain('section-grid')
-    expect(grid.firstElementChild).toBe(panel)
+    expect(grid.firstElementChild?.getAttribute('data-section')).toBe('description')
+    expect(grid.firstElementChild?.firstElementChild).toBe(panel)
 
     const summary = panel.querySelector('summary') as HTMLElement
-    expect(summary.textContent).toContain('3 versions')
+    expect(summary.textContent).toContain('3 version(s)')
     expect(summary.textContent).toContain('last updated')
     expect(summary.textContent).toContain('Platform work')
     expect(summary.textContent).not.toContain('second line')
@@ -953,7 +974,7 @@ describe('OfferPage documents', () => {
     expect(panel.open).toBe(false)
     const summary = panel.querySelector('summary') as HTMLElement
     expect(summary.textContent).toContain('Documents')
-    expect(summary.textContent).toContain('2 files')
+    expect(summary.textContent).toContain('2 file(s)')
     expect(within(summary).queryByRole('button')).toBeNull()
 
     await user.click(summary)
@@ -1038,7 +1059,7 @@ describe('OfferPage documents', () => {
 
     await screen.findByText('cv-2026.pdf')
     const section = document.getElementById('documents') as HTMLElement
-    expect(within(section).getByText('2 files')).toBeTruthy()
+    expect(within(section).getByText('2 file(s)')).toBeTruthy()
     const badges = Array.from(section.querySelectorAll('.kind-badge')).map((b) => b.textContent)
     expect(badges).toEqual(['CV', 'Cover letter'])
     expect(within(section).getByText('cv-2026.pdf')).toBeTruthy()
@@ -1151,14 +1172,14 @@ describe('OfferPage contacts', () => {
     vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ contacts: [marie, jean] }))
     renderPage()
 
-    const section = (await screen.findByText('Marie Dupont')).closest('section') as HTMLElement
+    const section = (await screen.findByText('Marie Dupont')).closest('#contacts') as HTMLElement
     expect(within(section).getByText('Recruiter')).toBeTruthy()
     const mail = within(section).getByRole('link', { name: 'mailto:marie@example.com' })
     expect(mail.getAttribute('href')).toBe('mailto:marie@example.com')
     expect(mail.getAttribute('rel')).toBe('noreferrer')
     expect(within(section).getByText('Jean Martin')).toBeTruthy()
     expect(within(section).getByRole('link', { name: 'tel:+33612345678' })).toBeTruthy()
-    expect(within(section).getByText('2 contacts')).toBeTruthy()
+    expect(within(section).getByText('2 contact(s)')).toBeTruthy()
   })
 
   it('edits a contact inline without changing its position', async () => {
@@ -1251,7 +1272,7 @@ describe('OfferPage state history', () => {
     renderPage()
 
     const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
-      'section',
+      '#state-history',
     ) as HTMLElement
     const items = within(section).getAllByRole('listitem')
     expect(items).toHaveLength(3)
@@ -1284,7 +1305,7 @@ describe('OfferPage state history', () => {
     renderPage()
 
     const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
-      'section',
+      '#state-history',
     ) as HTMLElement
     expect(within(section).getByText(/Recorded/)).toBeTruthy()
     expect(section.textContent).toContain('Recorded')
@@ -1294,7 +1315,7 @@ describe('OfferPage state history', () => {
     renderPage()
 
     const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
-      'section',
+      '#state-history',
     ) as HTMLElement
     expect(within(section).getByText('No application-state changes recorded yet.')).toBeTruthy()
   })
@@ -1360,6 +1381,111 @@ function expectIconButton(root: HTMLElement, name: string) {
   expect(el.textContent?.trim()).toBe('')
 }
 
+describe('OfferPage template layout', () => {
+  function grid(): HTMLElement {
+    return document.querySelector('.section-grid') as HTMLElement
+  }
+  function order(): (string | null)[] {
+    return Array.from(grid().children).map((el) => el.getAttribute('data-section'))
+  }
+
+  it('renders sections in the stored template order after the fixed header', async () => {
+    storeTemplate({}, [
+      'notes',
+      'timeline',
+      'description',
+      'links',
+      'state-history',
+      'contacts',
+      'documents',
+    ])
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const header = document.querySelector('section.offer-header') as HTMLElement
+    expect(header).toBeTruthy()
+    expect(grid().previousElementSibling).toBe(header)
+    expect(order().slice(0, 2)).toEqual(['notes', 'timeline'])
+  })
+
+  it('does not render a hidden section', async () => {
+    storeTemplate({ contacts: { visible: false } })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(order()).not.toContain('contacts')
+    expect(document.getElementById('contacts')).toBeNull()
+  })
+
+  it('applies the stored width span to the section slot', async () => {
+    storeTemplate({ notes: { span: 4 }, timeline: { span: 8 } })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(
+      grid().querySelector('[data-section="notes"]')?.className,
+    ).toContain('span-4')
+    expect(
+      grid().querySelector('[data-section="timeline"]')?.className,
+    ).toContain('span-8')
+  })
+
+  it('starts a collapsed section closed and an open one expanded', async () => {
+    storeTemplate({ notes: { collapsed: true }, timeline: { collapsed: false } })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect((document.getElementById('notes') as HTMLDetailsElement).open).toBe(false)
+    expect((document.getElementById('timeline') as HTMLDetailsElement).open).toBe(true)
+  })
+
+  it('keeps collapse and visibility independent of the narrow stack rule', async () => {
+    // jsdom does not apply media queries, so assert the 900px rule itself and
+    // then verify the data-level states it must preserve on a narrow viewport.
+    storeTemplate({
+      contacts: { visible: false },
+      notes: { collapsed: true },
+      timeline: { collapsed: false },
+    })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(styles).toMatch(
+      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-4,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
+    )
+    expect(order()).not.toContain('contacts')
+    expect(document.getElementById('contacts')).toBeNull()
+    expect((document.getElementById('notes') as HTMLDetailsElement).open).toBe(false)
+    expect((document.getElementById('timeline') as HTMLDetailsElement).open).toBe(true)
+  })
+
+  it('uses the default template when nothing is stored', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(order()).toEqual([
+      'description',
+      'links',
+      'timeline',
+      'state-history',
+      'notes',
+      'contacts',
+      'documents',
+    ])
+    expect((document.getElementById('description') as HTMLDetailsElement).open).toBe(false)
+    expect((document.getElementById('timeline') as HTMLDetailsElement).open).toBe(true)
+  })
+
+  it('falls back to the default template for malformed storage', async () => {
+    window.localStorage.setItem(OFFER_TEMPLATE_KEY, '{broken')
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(order()[0]).toBe('description')
+    expect(order()).toHaveLength(7)
+  })
+})
+
 describe('OfferPage section layout', () => {
   it('places the sections on the 12-column grid with the density spans', async () => {
     renderPage()
@@ -1376,7 +1502,7 @@ describe('OfferPage section layout', () => {
     expect(classes('contacts')).toContain('span-6')
     expect(classes('documents')).toContain('span-12')
 
-    expect(Array.from(grid.children).map((el) => el.id)).toEqual([
+    expect(Array.from(grid.children).map((el) => el.getAttribute('data-section'))).toEqual([
       'description',
       'links',
       'timeline',
@@ -1399,8 +1525,25 @@ describe('OfferPage section layout', () => {
     expect(styles).not.toMatch(/\.state-history\s*\{[^}]*margin-top:/)
     expect(styles).toMatch(/\.section-grid > \.span-6\s*\{[^}]*grid-column:\s*span 6;/)
     expect(styles).toMatch(
-      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
+      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-4,[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-8,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
     )
+  })
+})
+
+describe('OfferPage section summaries', () => {
+  it('keeps every quantity next to its title with the (s) suffix', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    for (const id of ['links', 'timeline', 'state-history', 'notes', 'contacts', 'documents']) {
+      const summary = document.getElementById(id)?.querySelector('summary') as HTMLElement
+      expect(summary).toBeTruthy()
+      expect(summary.querySelector('.section-summary')).toBeTruthy()
+      const title = summary.querySelector('.section-summary-title') as HTMLElement
+      const count = title.nextElementSibling as HTMLElement
+      expect(count.className).toContain('section-summary-count')
+      expect(count.textContent).toContain('(s)')
+    }
   })
 })
 

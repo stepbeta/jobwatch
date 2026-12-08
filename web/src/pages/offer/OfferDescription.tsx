@@ -38,6 +38,7 @@ export function OfferDescription({
   textLoading,
   diffLoading,
   selectedDiff,
+  collapsed,
   editingDescription,
   setEditingDescription,
   descriptionDraft,
@@ -58,6 +59,7 @@ export function OfferDescription({
   textLoading: boolean
   diffLoading: boolean
   selectedDiff: SnapshotDiff | undefined
+  collapsed: boolean
   editingDescription: boolean
   setEditingDescription: (editing: boolean) => void
   descriptionDraft: string
@@ -69,7 +71,7 @@ export function OfferDescription({
 }) {
   const summaryTitle =
     snapshotCount > 0
-      ? `Description · ${snapshotCount} version${snapshotCount === 1 ? '' : 's'}${
+      ? `Description · ${snapshotCount} version(s)${
           latestSnapshot ? ` · last updated ${fmtDateTime(latestSnapshot.captured_at)}` : ''
         }`
       : 'Description · not captured yet'
@@ -112,7 +114,7 @@ export function OfferDescription({
   )
 
   return (
-    <details className="panel snapshot span-12" id="description">
+    <details className="panel snapshot span-12" id="description" open={collapsed ? undefined : true}>
       <summary>
         <span className="description-summary">
           <span className="description-summary-title">{summaryTitle}</span>

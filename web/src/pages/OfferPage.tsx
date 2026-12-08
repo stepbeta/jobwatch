@@ -15,6 +15,7 @@ import { OfferNotes, type EditingNote } from './offer/OfferNotes'
 import { OfferStateHistory } from './offer/OfferStateHistory'
 import { OfferTimeline, type EditingEvent } from './offer/OfferTimeline'
 import { sourceSummary, readDismissedDuplicates, writeDismissedDuplicates } from './offer/utils'
+import { readOfferTemplate, type SectionID } from '../layout/offerTemplate'
 import type {
   ApplicationState,
   Attachment,
@@ -37,6 +38,7 @@ export function OfferPage({
   const [detail, setDetail] = useState<OfferDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [template] = useState(readOfferTemplate)
 
   const [appState, setAppState] = useState<ApplicationState>('none')
   const [offerState, setOfferState] = useState<OfferState>('active')
@@ -705,6 +707,156 @@ export function OfferPage({
     (c) => !dismissedDuplicates.includes(c.id),
   )
 
+  function renderSection(sectionID: SectionID, collapsed: boolean) {
+    switch (sectionID) {
+      case 'description':
+        return (
+          <OfferDescription
+            snapshotCount={detail!.snapshot_count}
+            latestSnapshot={detail!.latest_snapshot}
+            snapshots={snapshots}
+            activeSnapshot={activeSnapshot}
+            activeIndex={activeIndex}
+            previousSnapshot={previousSnapshot}
+            selectedText={selectedText}
+            selectedTextReady={selectedTextReady}
+            textLoading={textLoading}
+            diffLoading={diffLoading}
+            selectedDiff={selectedDiff}
+            collapsed={collapsed}
+            editingDescription={editingDescription}
+            setEditingDescription={setEditingDescription}
+            descriptionDraft={descriptionDraft}
+            setDescriptionDraft={setDescriptionDraft}
+            savingDescription={savingDescription}
+            saveDescription={() => void saveDescription()}
+            startDescriptionEdit={startDescriptionEdit}
+            setSelectedSnapshotID={setSelectedSnapshotID}
+          />
+        )
+      case 'links':
+        return (
+          <OfferLinks
+            provenance={detail!.provenance}
+            duplicates={duplicates}
+            mergeLoading={mergeLoading}
+            openMerge={(preferredID) => void openMerge(preferredID)}
+            dismissDuplicate={dismissDuplicate}
+            dismissAllDuplicates={dismissAllDuplicates}
+            splitMode={splitMode}
+            splitIDs={splitIDs}
+            toggleSplitID={toggleSplitID}
+            splitTitle={splitTitle}
+            setSplitTitle={setSplitTitle}
+            splitLocation={splitLocation}
+            setSplitLocation={setSplitLocation}
+            splitting={splitting}
+            splitSelected={() => void splitSelected()}
+            collapsed={collapsed}
+          />
+        )
+      case 'timeline':
+        return (
+          <OfferTimeline
+            events={detail!.events}
+            notesByEvent={notesByEvent}
+            editingEvent={editingEvent}
+            setEditingEvent={setEditingEvent}
+            savingEvent={savingEvent}
+            saveEvent={saveEvent}
+            startEventEdit={startEventEdit}
+            deleteEvent={deleteEvent}
+            expandedEventNotes={expandedEventNotes}
+            toggleEventNotes={toggleEventNotes}
+            highlightEventID={highlightEventID}
+            eventType={eventType}
+            setEventType={setEventType}
+            eventDate={eventDate}
+            setEventDate={setEventDate}
+            eventTime={eventTime}
+            setEventTime={setEventTime}
+            eventDesc={eventDesc}
+            setEventDesc={setEventDesc}
+            rejectionShortcut={rejectionShortcut}
+            setRejectionShortcut={setRejectionShortcut}
+            addEvent={addEvent}
+            collapsed={collapsed}
+          />
+        )
+      case 'state-history':
+        return (
+          <OfferStateHistory
+            stateChanges={detail!.state_changes}
+            currentStageSeconds={currentStageSeconds}
+            collapsed={collapsed}
+          />
+        )
+      case 'notes':
+        return (
+          <OfferNotes
+            notes={detail!.notes}
+            events={detail!.events}
+            editingNote={editingNote}
+            setEditingNote={setEditingNote}
+            saveNote={saveNote}
+            deleteNote={deleteNote}
+            focusEvent={focusEvent}
+            noteBody={noteBody}
+            setNoteBody={setNoteBody}
+            notePin={notePin}
+            setNotePin={setNotePin}
+            addNote={addNote}
+            collapsed={collapsed}
+          />
+        )
+      case 'contacts':
+        return (
+          <OfferContacts
+            contacts={detail!.contacts}
+            contactOpen={contactOpen}
+            setContactOpen={setContactOpen}
+            contactName={contactName}
+            setContactName={setContactName}
+            contactRole={contactRole}
+            setContactRole={setContactRole}
+            contactLink={contactLink}
+            setContactLink={setContactLink}
+            addingContact={addingContact}
+            addContact={addContact}
+            editingContact={editingContact}
+            setEditingContact={setEditingContact}
+            savingContact={savingContact}
+            saveContact={saveContact}
+            startContactEdit={startContactEdit}
+            deleteContact={deleteContact}
+            collapsed={collapsed}
+          />
+        )
+      case 'documents':
+        return (
+          <OfferDocuments
+            attachments={detail!.attachments}
+            docFilter={docFilter}
+            setDocFilter={setDocFilter}
+            uploadOpen={uploadOpen}
+            setUploadOpen={setUploadOpen}
+            uploadKind={uploadKind}
+            setUploadKind={setUploadKind}
+            uploading={uploading}
+            uploadFile={uploadFile}
+            uploadInput={uploadInput}
+            uploadDocument={uploadDocument}
+            chooseUploadFile={chooseUploadFile}
+            clearUploadFile={clearUploadFile}
+            detachDocument={detachDocument}
+            collapsed={collapsed}
+          />
+        )
+      default:
+        return null
+    }
+  }
+
   return (
     <div className="page">
       <div className="breadcrumb">
@@ -741,127 +893,17 @@ export function OfferPage({
       </section>
 
       <div className="section-grid">
-        <OfferDescription
-          snapshotCount={detail.snapshot_count}
-          latestSnapshot={detail.latest_snapshot}
-          snapshots={snapshots}
-          activeSnapshot={activeSnapshot}
-          activeIndex={activeIndex}
-          previousSnapshot={previousSnapshot}
-          selectedText={selectedText}
-          selectedTextReady={selectedTextReady}
-          textLoading={textLoading}
-          diffLoading={diffLoading}
-          selectedDiff={selectedDiff}
-          editingDescription={editingDescription}
-          setEditingDescription={setEditingDescription}
-          descriptionDraft={descriptionDraft}
-          setDescriptionDraft={setDescriptionDraft}
-          savingDescription={savingDescription}
-          saveDescription={() => void saveDescription()}
-          startDescriptionEdit={startDescriptionEdit}
-          setSelectedSnapshotID={setSelectedSnapshotID}
-        />
-
-        <OfferLinks
-          provenance={detail.provenance}
-          duplicates={duplicates}
-          mergeLoading={mergeLoading}
-          openMerge={(preferredID) => void openMerge(preferredID)}
-          dismissDuplicate={dismissDuplicate}
-          dismissAllDuplicates={dismissAllDuplicates}
-          splitMode={splitMode}
-          splitIDs={splitIDs}
-          toggleSplitID={toggleSplitID}
-          splitTitle={splitTitle}
-          setSplitTitle={setSplitTitle}
-          splitLocation={splitLocation}
-          setSplitLocation={setSplitLocation}
-          splitting={splitting}
-          splitSelected={() => void splitSelected()}
-        />
-
-        <OfferTimeline
-          events={detail.events}
-          notesByEvent={notesByEvent}
-          editingEvent={editingEvent}
-          setEditingEvent={setEditingEvent}
-          savingEvent={savingEvent}
-          saveEvent={saveEvent}
-          startEventEdit={startEventEdit}
-          deleteEvent={deleteEvent}
-          expandedEventNotes={expandedEventNotes}
-          toggleEventNotes={toggleEventNotes}
-          highlightEventID={highlightEventID}
-          eventType={eventType}
-          setEventType={setEventType}
-          eventDate={eventDate}
-          setEventDate={setEventDate}
-          eventTime={eventTime}
-          setEventTime={setEventTime}
-          eventDesc={eventDesc}
-          setEventDesc={setEventDesc}
-          rejectionShortcut={rejectionShortcut}
-          setRejectionShortcut={setRejectionShortcut}
-          addEvent={addEvent}
-        />
-
-        <OfferStateHistory
-          stateChanges={detail.state_changes}
-          currentStageSeconds={currentStageSeconds}
-        />
-
-        <OfferNotes
-          notes={detail.notes}
-          events={detail.events}
-          editingNote={editingNote}
-          setEditingNote={setEditingNote}
-          saveNote={saveNote}
-          deleteNote={deleteNote}
-          focusEvent={focusEvent}
-          noteBody={noteBody}
-          setNoteBody={setNoteBody}
-          notePin={notePin}
-          setNotePin={setNotePin}
-          addNote={addNote}
-        />
-
-        <OfferContacts
-          contacts={detail.contacts}
-          contactOpen={contactOpen}
-          setContactOpen={setContactOpen}
-          contactName={contactName}
-          setContactName={setContactName}
-          contactRole={contactRole}
-          setContactRole={setContactRole}
-          contactLink={contactLink}
-          setContactLink={setContactLink}
-          addingContact={addingContact}
-          addContact={addContact}
-          editingContact={editingContact}
-          setEditingContact={setEditingContact}
-          savingContact={savingContact}
-          saveContact={saveContact}
-          startContactEdit={startContactEdit}
-          deleteContact={deleteContact}
-        />
-
-        <OfferDocuments
-          attachments={detail.attachments}
-          docFilter={docFilter}
-          setDocFilter={setDocFilter}
-          uploadOpen={uploadOpen}
-          setUploadOpen={setUploadOpen}
-          uploadKind={uploadKind}
-          setUploadKind={setUploadKind}
-          uploading={uploading}
-          uploadFile={uploadFile}
-          uploadInput={uploadInput}
-          uploadDocument={uploadDocument}
-          chooseUploadFile={chooseUploadFile}
-          clearUploadFile={clearUploadFile}
-          detachDocument={detachDocument}
-        />
+        {template.sections
+          .filter((section) => section.visible)
+          .map((section) => (
+            <div
+              key={section.id}
+              className={`section-slot span-${section.span}`}
+              data-section={section.id}
+            >
+              {renderSection(section.id, section.collapsed)}
+            </div>
+          ))}
       </div>
 
       {confirm && <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />}
