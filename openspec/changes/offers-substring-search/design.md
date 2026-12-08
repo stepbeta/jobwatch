@@ -130,10 +130,11 @@ The bar becomes three layers:
 The search input is deliberately narrower than the panel so the clear
 button stays close to the typed text. Active-filter chips appear below the
 toolbar whenever at least one filter is set. Each chip names its filter and
-removes only that filter. The `Filters (N)` badge counts active advanced
-filters, so a collapsed panel still shows that filters are applied. A URL
-that restores filters does not force the panel open; the chips explain the
-narrowed result.
+removes only that filter. The "Include descriptions" checkbox is not
+chipped because it stays visible in the toolbar. The `Filters (N)` badge
+counts active advanced filters, so a collapsed panel still shows that
+filters are applied. A URL that restores filters does not force the panel
+open; the chips explain the narrowed result.
 
 The search field keeps a visually hidden label for accessibility. The
 result count uses locale grouping (`1,274 matches`).

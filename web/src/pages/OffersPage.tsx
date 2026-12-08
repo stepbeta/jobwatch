@@ -326,13 +326,6 @@ export function OffersPage({
   if (view.q) {
     chips.push({ key: 'q', label: `Search: “${view.q}”`, clear: clearSearch })
   }
-  if (view.search_in === 'all') {
-    chips.push({
-      key: 'search_in',
-      label: 'Descriptions included',
-      clear: () => patchView({ search_in: undefined }),
-    })
-  }
   if (view.application_state) {
     chips.push({
       key: 'application_state',

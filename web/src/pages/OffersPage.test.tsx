@@ -442,7 +442,8 @@ describe('OffersPage hidden and search-scope filters', () => {
     // the chips explain the narrowed view.
     expect(screen.queryByLabelText('Hidden')).toBeNull()
     expect(screen.getByText('Hidden: included')).toBeTruthy()
-    expect(screen.getByText('Descriptions included')).toBeTruthy()
+    // The visible checkbox is enough; descriptions are not a filter chip.
+    expect(screen.queryByText('Descriptions included')).toBeNull()
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy()
   })
 
