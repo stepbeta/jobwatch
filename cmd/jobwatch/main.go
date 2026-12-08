@@ -48,6 +48,7 @@ func newRootCmd() *cobra.Command {
 		newListCmd(opts),
 		newImportCmd(opts),
 		newBackupCmd(opts),
+		newVacuumCmd(opts),
 		newReattributeCmd(opts),
 	)
 	return root

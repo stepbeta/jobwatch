@@ -457,7 +457,7 @@ export function CompanyPage({
             Search
             <input
               type="search"
-              placeholder="title or description (FTS)"
+              placeholder="Search titles…"
               value={offerSearch}
               onChange={(e) => setOfferSearch(e.target.value)}
             />

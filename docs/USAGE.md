@@ -258,9 +258,12 @@ Built with React + TypeScript (Vite). The pages are:
   state, remote policy, remote acceptance, minimum title/location affinity,
   a searchable company combobox, visibility, and debounced search), a column
   picker, header-click sorting (including the affinity sorts), a per-page
-  selector and pagination. Search matches the title by default; the
-  **Include descriptions** checkbox widens it to the stored description
-  and is kept as `search_in=all` in the URL. The **Hidden** filter
+  selector and pagination. Search matches the title by case-insensitive
+  substring and requires every whitespace-separated term, in any order;
+  title terms ignore case and accents, so `ingenieur` finds "Ingénieur".
+  The **Include descriptions** checkbox widens it to the stored description
+  by literal substring and is kept as `search_in=all` in the URL. The
+  **Hidden** filter
   excludes hidden offers by default, can include them, or can show only
   them (`hidden_only=true` in the URL). Each row has a **Hide** action
   that removes it optimistically and puts an **Undo** button in the
@@ -545,6 +548,19 @@ gets a new name instead of overwriting the first copy. A fresh database and
 a database that is already current are not backed up, and if the backup
 cannot be written or validated the command aborts without migrating.
 
+## Vacuum
+
+```sh
+./jobwatch vacuum
+```
+
+`VACUUM` rewrites the database file and reclaims the pages freed by
+dropped tables (migration 0023 drops the former full-text index). It
+needs exclusive access, so stop `serve` first and take a backup. The
+command prints the file size before and after and refuses with a clear
+message when another process holds the database. The data and schema are
+unchanged; only the file layout is rewritten.
+
 ## Command reference
 
 | Command | Description |
@@ -557,6 +573,7 @@ cannot be written or validated the command aborts without migrating.
 | `import <url \| json \| file.json \| ->` | Add an offer seen elsewhere. A bare URL is fetched for JSON-LD/Open Graph/title metadata (`--no-fetch` disables); JSON fields can be supplied manually |
 | `reattribute [--all \| --source <id>]` | Re-fetch a source and move offers matched by `(source, uid)` to the company and title the adapter now reports, preserving history; `--source` accepts a disabled source |
 | `backup <dest>` | Write and validate a consistent copy of the database (must not exist) |
+| `vacuum` | Rewrite the database file to reclaim free pages; stop `serve` first |
 
 All commands accept the global `--db <path>` flag (default
 `./jobwatch.db`). Run `./jobwatch <command> --help` for the exact flags.

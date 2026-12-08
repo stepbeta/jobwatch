@@ -8,10 +8,12 @@ export function CompanyCombobox({
   companies,
   value,
   onChange,
+  compact = false,
 }: {
   companies: Company[]
   value?: number
   onChange: (id: number | undefined) => void
+  compact?: boolean
 }) {
   const listID = useId()
   const inputID = useId()
@@ -51,8 +53,10 @@ export function CompanyCombobox({
   }
 
   return (
-    <div className="company-combobox" ref={ref}>
-      <label htmlFor={inputID}>Company</label>
+    <div className={compact ? 'company-combobox compact' : 'company-combobox'} ref={ref}>
+      <label htmlFor={inputID} className={compact ? 'sr-only' : undefined}>
+        Company
+      </label>
       <div className="combobox-control">
         <input
           id={inputID}

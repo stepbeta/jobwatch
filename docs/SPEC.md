@@ -156,8 +156,10 @@ snapshots (                       -- historical description snapshots
 )
 ```
 
-Enable SQLite FTS5 over `job_offers.title` and `job_offers.raw_text`,
-plus over `notes.body`, for full-text search.
+Offer search is specified by the `offer-lifecycle` capability
+([openspec/specs/offer-lifecycle/spec.md](../openspec/specs/offer-lifecycle/spec.md)):
+case-insensitive substring matching over the title, and over the
+description when `search_in=all`. There is no full-text index.
 
 Enum-like TEXT columns are validated in application code, not with
 CHECK constraints, so that adding a value never requires a table
@@ -259,7 +261,7 @@ dashboard. Optionally trigger via `jobwatch scan`.
 
 - CRUD `/api/sources`, `POST /api/sources/:id/scan`
 - `GET /api/offers?filters...` (state, scores, remote policy, company,
-  full-text query, `incomplete=true`); incomplete items are excluded by
+  substring text query, `incomplete=true`); incomplete items are excluded by
   default
 - `GET /api/offers/:id` (with snapshot version history;
   `?snapshot_id=N` returns that version's full text)

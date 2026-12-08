@@ -531,8 +531,8 @@ func TestQueryOffersFilters(t *testing.T) {
 		})
 	}
 
-	if _, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: `"unterminated`, Sort: SortLastSeen}); !errors.Is(err, ErrInvalidQuery) {
-		t.Errorf("invalid FTS query error = %v, want ErrInvalidQuery", err)
+	if _, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: `"unterminated`, Sort: SortLastSeen}); err != nil {
+		t.Errorf("punctuation query should be literal text, got %v", err)
 	}
 	// recent_event ordering: the offer with an event comes first.
 	got, err := QueryOffers(ctx, sqlDB, OfferQuery{HasApplication: true, Sort: SortRecentEvent})

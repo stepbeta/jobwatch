@@ -272,7 +272,7 @@ describe('SourcesPage table controls', () => {
     const user = userEvent.setup()
     const { view } = renderPage()
 
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
+    await user.click(screen.getByRole('button', { name: 'Choose columns' }))
     const menu = screen.getByRole('group', { name: 'Visible columns' })
     await user.click(within(menu).getByRole('checkbox', { name: 'Type' }))
 
@@ -281,7 +281,7 @@ describe('SourcesPage table controls', () => {
 
     view.unmount()
     renderPage()
-    await screen.findByRole('button', { name: 'Columns' })
+    await screen.findByRole('button', { name: 'Choose columns' })
     expect(screen.queryByRole('button', { name: 'Type' })).toBeNull()
   })
 

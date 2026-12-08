@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### Offers substring search (OpenSpec change `offers-substring-search`)
+
+#### Changed
+- Offer search is plain-text substring matching instead of FTS5 token
+  matching. `q` is split on whitespace and every term must match, in any
+  order. Title terms ignore case and accents (`ingenieur` finds
+  "Ingénieur"), so `eng` now finds every "Engineer" and `ale` finds "Sales".
+  Punctuation-bearing terms such as `C++` match literally.
+- `search_in=all` matches the stored description by literal case-insensitive
+  substring; descriptions do not fold accents.
+- The `400 invalid_query` response is gone: the query is plain text and has
+  no syntax to get wrong. `docs/API.md`, `docs/ARCHITECTURE.md` and
+  `docs/USAGE.md` describe the new behavior.
+- The offers filter bar is rebuilt as one compact toolbar: a search input
+  with a leading icon and an inline clear button, an inline "Include
+  descriptions" checkbox, a compact company combobox, a `Filters (N)` toggle,
+  a text `Reset filters` action and the columns icon at the far right, with a
+  collapsed Status/Remote/Affinity panel and removable active-filter chips.
+  The result count uses locale grouping (`1,274 matches`).
+- The redundant Sort select is removed; the column headers are the only sort
+  control. `Reset filters` clears the search and filters but keeps the sort.
+- The column picker trigger is an icon button labelled `Choose columns`, and
+  its checkbox rows are left-aligned on one line instead of stacking the
+  checkbox above the label.
+
+#### Removed
+- Migration 0023 drops the `job_offers_fts` and `notes_fts` FTS5 tables and
+  their six triggers. The base tables keep every row; `notes_fts` was never
+  queried by the application.
+
+#### Added
+- `jobwatch vacuum` runs SQLite `VACUUM`, prints the database file size
+  before and after, and refuses with a clear message when another process
+  holds the database. It reclaims the pages freed by migration 0023; stop
+  `serve` and take a backup first. Documented in `docs/USAGE.md` and the
+  README command table.
+
 ### Offer page templates (OpenSpec change `offer-page-templates`)
 
 #### Added
