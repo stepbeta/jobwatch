@@ -534,3 +534,12 @@ Page-level behavior, endpoints, components and procedures remain in
   "provenance always visible in the header's right column" rule. Components
   and the section grid remain documented in `docs/ARCHITECTURE.md`; no API
   or schema change.
+- 2026-12-08 (OpenSpec change `offer-page-templates`, implemented; archive
+  pending): configurable Offer page templates are owned by the new
+  `page-layout-templates` capability. The change also carries a MODIFIED delta
+  for `offer-page-layout` so its description placement and fixed density
+  arrangement defer to the active template; the default template preserves the
+  density layout and the 900px stack behavior. Components and the section grid
+  remain documented in `docs/ARCHITECTURE.md`; no API or schema change. On
+  archive, the synced `page-layout-templates` spec becomes authoritative for
+  template behavior while `offer-page-layout` keeps the default composition.

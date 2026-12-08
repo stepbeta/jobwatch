@@ -1473,6 +1473,9 @@ Done criteria (all met):
   order, widths, collapse and visibility after confirmation.
 - [x] The v1 scope is Offer page only: the registry and storage shape can
   support Dashboard and Company templates later, but no such editor exists.
+- [x] The `offer-page-layout` delta reconciles its fixed description placement
+  and density arrangement with the active template, so archiving leaves no
+  contradictory fixed-layout requirement.
 - [x] `make test`, `cd web && npm run build` and
   `openspec validate offer-page-templates` pass.
 - [x] `docs/ARCHITECTURE.md`, `CHANGELOG.md` and this section are current;

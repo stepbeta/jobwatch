@@ -1439,6 +1439,26 @@ describe('OfferPage template layout', () => {
     expect((document.getElementById('timeline') as HTMLDetailsElement).open).toBe(true)
   })
 
+  it('keeps collapse and visibility independent of the narrow stack rule', async () => {
+    // jsdom does not apply media queries, so assert the 900px rule itself and
+    // then verify the data-level states it must preserve on a narrow viewport.
+    storeTemplate({
+      contacts: { visible: false },
+      notes: { collapsed: true },
+      timeline: { collapsed: false },
+    })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(styles).toMatch(
+      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-4,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
+    )
+    expect(order()).not.toContain('contacts')
+    expect(document.getElementById('contacts')).toBeNull()
+    expect((document.getElementById('notes') as HTMLDetailsElement).open).toBe(false)
+    expect((document.getElementById('timeline') as HTMLDetailsElement).open).toBe(true)
+  })
+
   it('uses the default template when nothing is stored', async () => {
     renderPage()
 

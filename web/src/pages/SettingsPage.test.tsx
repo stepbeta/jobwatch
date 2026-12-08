@@ -484,11 +484,17 @@ describe('SettingsPage layout tab', () => {
     await user.click(screen.getByLabelText('Notes collapsed'))
     await user.click(screen.getByLabelText('Contacts visible'))
 
-    const stored = readOfferTemplate()
+    let stored = readOfferTemplate()
     expect(stored.sections.find((s) => s.id === 'notes')?.collapsed).toBe(true)
     expect(stored.sections.find((s) => s.id === 'contacts')?.visible).toBe(false)
     expect((screen.getByLabelText('Notes collapsed') as HTMLInputElement).checked).toBe(true)
     expect((screen.getByLabelText('Contacts visible') as HTMLInputElement).checked).toBe(false)
+
+    await user.click(screen.getByLabelText('Contacts visible'))
+
+    stored = readOfferTemplate()
+    expect(stored.sections.find((s) => s.id === 'contacts')?.visible).toBe(true)
+    expect((screen.getByLabelText('Contacts visible') as HTMLInputElement).checked).toBe(true)
   })
 
   it('reorders with Move up and Move down and disables boundary controls', async () => {
