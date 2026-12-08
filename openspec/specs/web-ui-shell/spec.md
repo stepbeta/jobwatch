@@ -10,11 +10,12 @@ for each page, and the user's theme selection.
 ### Requirement: Persistent navigation shell
 
 The application SHALL present a full-width header and a left sidebar. The
-header SHALL contain the brand mark and right-aligned controls. The sidebar
-SHALL link to Dashboard, Offers, Incomplete (with a pending count), Sources,
-Documents, Interview prep and Settings. It SHALL mark the section of the current
-route, and the Documents route SHALL mark Documents. The sidebar order SHALL
-place Documents next to the other record-browsing sections, not among settings.
+header SHALL contain the brand mark and right-aligned controls: a
+source-repository link and the theme control. The sidebar SHALL link to
+Dashboard, Offers, Incomplete (with a pending count), Sources, Documents,
+Interview prep and Settings. It SHALL mark the section of the current route,
+and the Documents route SHALL mark Documents. The sidebar order SHALL place
+Documents next to the other record-browsing sections, not among settings.
 
 #### Scenario: Offer detail marks Offers
 
@@ -41,6 +42,12 @@ place Documents next to the other record-browsing sections, not among settings.
 
 - **WHEN** any page is open
 - **THEN** the header shows the brand and its right-aligned controls
+
+#### Scenario: Header links to the source repository
+
+- **WHEN** any page is open
+- **THEN** the header shows a link to the source repository next to the theme control
+- **AND** the link opens the repository in a new tab
 
 #### Scenario: Narrow viewport collapses the sidebar
 

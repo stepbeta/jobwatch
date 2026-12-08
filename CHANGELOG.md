@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### README refresh and repository link (OpenSpec change `readme-refresh-and-repo-link`)
+
+#### Changed
+- README rewritten as a short, generic overview: features, install (prebuilt
+  binary and source build), quick start, commands (including `vacuum`),
+  development and documentation links. It describes editable search profiles
+  instead of a fixed role and geography.
+- The Status section and the release-publishing, CI-job and git-hook detail
+  are removed; release and CI behavior remains in `.github/workflows/`.
+
+#### Added
+- The header has a GitHub icon link next to the theme control. It opens the
+  source repository in a new tab and carries the accessible label
+  "View source on GitHub".
+
 ### Offers substring search (OpenSpec change `offers-substring-search`)
 
 #### Changed
