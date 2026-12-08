@@ -18,8 +18,8 @@
 
 ## 4. Integration
 
-- [ ] 4.1 Run `make test`, `cd web && npm run build` and `openspec validate offer-page-templates`; verify all pass
-- [ ] 4.2 Update `docs/MILESTONES.md` with the Offer-only v1 scope and verify the known-gaps table is current
+- [x] 4.1 Run `make test`, `cd web && npm run build` and `openspec validate offer-page-templates`; verify all pass
+- [x] 4.2 Update `docs/MILESTONES.md` with the Offer-only v1 scope and verify the known-gaps table is current
 
 ## Workflow follow-up
 
