@@ -545,3 +545,8 @@ Page-level behavior, endpoints, components and procedures remain in
   `docs/ARCHITECTURE.md`; no API or schema change. The synced
   `page-layout-templates` spec is authoritative for template behavior while
   `offer-page-layout` keeps the default composition.
+- 2026-12-08 (OpenSpec change `readme-refresh-and-repo-link`, archived):
+  the header carries a labelled source-repository link beside the theme
+  control. The delta was synced to `openspec/specs/web-ui-shell`, where the
+  header controls now include the link; section 9 remains a pointer. The
+  README is a short generic overview. No API or schema change.
