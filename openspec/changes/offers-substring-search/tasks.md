@@ -24,8 +24,8 @@
 
 ## 4. Integration and live database
 
-- [ ] 4.1 Run `go build ./...`, `go vet ./...`, `go test -count=1 ./...`, `cd web && npm test` and `npm run build`; verify all pass
-- [ ] 4.2 Take a `jobwatch backup` of the live `jobwatch.db`, start the new binary to apply migration 0023, stop `serve`, run `jobwatch vacuum`, and verify the file shrinks from about 132 MB to about 84 MB and `GET /api/offers?q=eng` returns results
+- [x] 4.1 Run `go build ./...`, `go vet ./...`, `go test -count=1 ./...`, `cd web && npm test` and `npm run build`; verify all pass
+- [x] 4.2 Take a `jobwatch backup` of the live `jobwatch.db`, start the new binary to apply migration 0023, stop `serve`, run `jobwatch vacuum`, and verify the file shrinks from about 132 MB to about 84 MB and `GET /api/offers?q=eng` returns results
 
 ## Workflow follow-up
 
