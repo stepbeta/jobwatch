@@ -157,6 +157,13 @@ the network. The documented smoke flow runs with
 `go test ./internal/api -run TestSmokeFlows -v`; manual UI steps are in
 [docs/SMOKE-TEST.md](docs/SMOKE-TEST.md).
 
+## Security
+
+JobWatch has no authentication and is meant to stay on localhost. Report
+a vulnerability through
+[private vulnerability reporting](https://github.com/stepbeta/jobwatch/security/advisories/new)
+instead of a public issue; see [SECURITY.md](SECURITY.md).
+
 ## Documentation
 
 See [`docs/`](docs/) for usage, API, architecture, data model, milestones

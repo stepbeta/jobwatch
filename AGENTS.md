@@ -56,7 +56,7 @@ company.
 ## Repository layout (keep it tidy)
 
 ```
-.github/             GitHub Actions: CI (Go, Web, Security) and tag-triggered release
+.github/             CI (Go, Web, Security), tag-triggered release, Dependabot, CODEOWNERS
 .githooks/           opt-in committed hooks (pre-commit, pre-push; install with `make hooks`)
 cmd/jobwatch/        main + subcommands
 internal/db/         sqlite setup, migrations runner, queries

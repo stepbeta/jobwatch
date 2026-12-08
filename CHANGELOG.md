@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Repository security hardening
+
+#### Added
+- `SECURITY.md` documents private vulnerability reporting, and the
+  repository now accepts reports through GitHub security advisories.
+- `.github/CODEOWNERS` assigns every path to the maintainer, and
+  `.github/dependabot.yml` opens weekly grouped updates for Go modules,
+  the web frontend and GitHub Actions.
+- The `main` ruleset requires the `Go`, `Web` and `Security` checks, one
+  approving review, code-owner review and a review of the last push.
+  Force-pushes and branch deletion stay blocked. A `release-tags` ruleset
+  blocks updating or deleting `v*` tags.
+- Secret scanning, push protection, Dependabot alerts, Dependabot
+  security updates and private vulnerability reporting are enabled on
+  the GitHub repository.
+
+#### Changed
+- Every GitHub Action used by CI and release is pinned to a full-length
+  commit SHA, and checkouts no longer persist git credentials, so a
+  moved tag cannot change what CI runs.
+
 ### README refresh and repository link (OpenSpec change `readme-refresh-and-repo-link`)
 
 #### Changed
