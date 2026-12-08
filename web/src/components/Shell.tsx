@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import type { Route } from '../router'
 import { BrandMark } from './BrandMark'
+import { GithubIcon } from './icons'
 import { ThemeControl } from './ThemeControl'
+
+const SOURCE_REPOSITORY = 'https://github.com/stepbeta/jobwatch'
 
 // Section identifies the sidebar entry a route belongs to. Detail pages
 // (offer and company) belong to Offers.
@@ -72,6 +75,16 @@ export function Shell({
         </a>
         <span className="spacer" />
         <div className="header-controls">
+          <a
+            className="icon-button"
+            href={SOURCE_REPOSITORY}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="View source on GitHub"
+            title="View source on GitHub"
+          >
+            <GithubIcon />
+          </a>
           <ThemeControl />
         </div>
       </header>

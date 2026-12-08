@@ -573,7 +573,7 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 |---|---|
 | `App.tsx` | application shell wiring, document title for list routes, source loading, sequential scan helpers (single source and batch), auto-dismissing toast stack with an optional inline action (Undo), routing, connection banner |
 | `health.ts` | `useConnectionIssue` probes `GET /api/health` on start, on `pageshow` and when the tab becomes visible; `connectionMessage` turns a refused host into the address to open plus the `--allow-host` hint, and any other failure into a "not responding" notice |
-| `components/Shell.tsx` | persistent full-width header (brand mark and right-aligned controls) plus left sidebar navigation in a full-height column with a sticky inner nav; maps the current route to the active section and renders the Incomplete pending count |
+| `components/Shell.tsx` | persistent full-width header (brand mark and right-aligned controls: a source-repository icon link and the theme control) plus left sidebar navigation in a full-height column with a sticky inner nav; maps the current route to the active section and renders the Incomplete pending count |
 | `brand.ts`, `components/BrandMark.tsx` | shared radar-mark geometry; the header mark follows the active palette through CSS variables |
 | `title.ts` | route labels and `useDocumentTitle`; detail pages own their entity title |
 | `favicon.ts` | runtime SVG favicon with the application-state badges, plus the link writer and `useOfferFavicon` |
@@ -601,7 +601,11 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 | `components/EditViewEditor.tsx` | shared Edit/View tabbed editor (textarea plus caller-rendered view), used by interview answers and offer descriptions |
 
 The shell (`components/Shell.tsx`) renders a full-width header with the
-brand and right-aligned controls, plus a 220px left sidebar. The sidebar
+brand and right-aligned controls, plus a 220px left sidebar. The controls
+hold a source-repository icon link (`GithubIcon` in
+`components/icons.tsx`) next to the theme control; the link is labelled
+"View source on GitHub" and opens the repository in a new tab with
+`rel="noreferrer"`. The sidebar
 column paints the full page height; its inner nav is sticky under the
 header and scrolls on its own when the viewport is short. Offer and
 company detail routes highlight Offers, and the Documents route highlights

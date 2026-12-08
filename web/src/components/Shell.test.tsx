@@ -97,6 +97,16 @@ describe('Shell', () => {
     expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(7)
   })
 
+  it('links the header to the source repository in a new tab', () => {
+    renderShell({ name: 'dashboard' })
+    const link = screen.getByRole('link', { name: 'View source on GitHub' })
+
+    expect(link.getAttribute('href')).toBe('https://github.com/stepbeta/jobwatch')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noreferrer')
+    expect(link.closest('.header-controls')?.querySelector('.theme-toggle')).toBeTruthy()
+  })
+
   it('collapses the sidebar through the shared 900px breakpoint', () => {
     expect(styles).toMatch(
       /@media \(max-width: 900px\) \{[\s\S]*?\.sidebar-inner\s*\{[\s\S]*?flex-direction: row;/,
