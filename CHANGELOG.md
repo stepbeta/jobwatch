@@ -4,6 +4,15 @@
 
 ### Offer page templates (OpenSpec change `offer-page-templates`)
 
+#### Added
+- Settings has a Layout tab with an Offer page template editor. It lists every
+  registered section and lets the user reorder it by dragging or with
+  `Move up` / `Move down`, choose a width (`1/3`, `1/2`, `2/3`, Full), mark it
+  collapsed or hide it. Every change is saved immediately in `localStorage`
+  under `jobwatch.offerPage.template`.
+- `Reset to default` restores the default section order, widths, collapse and
+  visibility after a confirmation.
+
 #### Changed
 - The offer detail sections now render from the saved Offer page template: the
   fixed identity header stays first, and Description, Links & duplicates,

@@ -1,7 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
 import { APP_STATES, appLabel, BUCKET_LABELS, remoteLabel } from '../format'
+import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
 import { currentRouteQuery, replaceRouteQuery } from '../router'
+import {
+  OFFER_SECTION_REGISTRY,
+  SECTION_SPANS,
+  SPAN_LABELS,
+  defaultOfferTemplate,
+  moveSection,
+  readOfferTemplate,
+  writeOfferTemplate,
+  type OfferTemplate,
+  type SectionID,
+  type SectionSpan,
+} from '../layout/offerTemplate'
 import type {
   ApplicationAgeRule,
   ApplicationAgeRuleInput,
@@ -23,7 +36,14 @@ const FIVE_BUCKETS: TermBucket[] = [
 ]
 const REMOTE_POLICIES_UI: RemotePolicy[] = ['remote', 'hybrid', 'onsite', 'unknown']
 
-type TabID = 'profile' | 'title' | 'location' | 'description' | 'remote' | 'tracking'
+type TabID =
+  | 'profile'
+  | 'title'
+  | 'location'
+  | 'description'
+  | 'remote'
+  | 'tracking'
+  | 'layout'
 
 const TABS: { id: TabID; label: string }[] = [
   { id: 'profile', label: 'Profile' },
@@ -32,6 +52,7 @@ const TABS: { id: TabID; label: string }[] = [
   { id: 'description', label: 'Description' },
   { id: 'remote', label: 'Remote' },
   { id: 'tracking', label: 'Tracking' },
+  { id: 'layout', label: 'Layout' },
 ]
 
 const TAB_IDS = TABS.map((tab) => tab.id)
@@ -155,6 +176,10 @@ export function SettingsPage({
   const [activeTab, setActiveTab] = useState<TabID>(readTab)
   const [saving, setSaving] = useState(false)
   const [savingRules, setSavingRules] = useState(false)
+  const [template, setTemplate] = useState<OfferTemplate>(readOfferTemplate)
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
+  const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const [dropIndex, setDropIndex] = useState<number | null>(null)
 
   useEffect(() => {
     writeTab(activeTab)
@@ -280,8 +305,71 @@ export function SettingsPage({
     setTerms((list) => list.filter((t) => t.key !== key))
   }
 
+  function applyTemplate(next: OfferTemplate) {
+    writeOfferTemplate(next)
+    setTemplate(next)
+  }
+
+  function patchSection(id: SectionID, patch: Partial<OfferTemplate['sections'][number]>) {
+    applyTemplate({
+      ...template,
+      sections: template.sections.map((section) =>
+        section.id === id ? { ...section, ...patch } : section,
+      ),
+    })
+  }
+
+  function reorderSection(from: number, to: number) {
+    const sections = moveSection(template.sections, from, to)
+    if (sections === template.sections) return
+    applyTemplate({ ...template, sections })
+  }
+
+  function resetTemplate() {
+    setConfirm({
+      title: 'Reset Offer page layout',
+      message:
+        'Restore the default section order, widths, collapse and visibility? Your current arrangement is discarded.',
+      confirmLabel: 'Reset to default',
+      danger: false,
+      onConfirm: async () => {
+        const next = defaultOfferTemplate()
+        applyTemplate(next)
+      },
+    })
+  }
+
+  function startSectionDrag(
+    e: DragEvent<HTMLElement>,
+    index: number,
+  ) {
+    setDragIndex(index)
+    e.dataTransfer?.setData('text/plain', String(index))
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+  }
+
+  function dragOverSection(e: DragEvent<HTMLElement>, index: number) {
+    if (dragIndex === null) return
+    e.preventDefault()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+    setDropIndex(index)
+  }
+
+  function dropOnSection(e: DragEvent<HTMLElement>, index: number) {
+    e.preventDefault()
+    if (dragIndex !== null) reorderSection(dragIndex, index)
+    setDragIndex(null)
+    setDropIndex(null)
+  }
+
+  function endSectionDrag() {
+    setDragIndex(null)
+    setDropIndex(null)
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault()
+    if (activeTab === 'layout') return
     if (activeTab === 'tracking') {
       await saveRules()
       return
@@ -624,6 +712,111 @@ export function SettingsPage({
                 )}
               </fieldset>
             )}
+
+            {activeTab === 'layout' && (
+              <fieldset className="profile-section">
+                <legend>Offer page sections</legend>
+                <div className="section-head">
+                  <p className="hint">
+                    The identity header stays fixed. Drag a row or use Move up / Move down;
+                    every change is saved immediately in this browser.
+                  </p>
+                  <button type="button" className="link-button" onClick={resetTemplate}>
+                    Reset to default
+                  </button>
+                </div>
+                <div className="layout-editor">
+                  {template.sections.map((section, index) => {
+                    const def = OFFER_SECTION_REGISTRY.find((entry) => entry.id === section.id)
+                    const label = def?.label ?? section.id
+                    const rowClass = [
+                      'layout-row',
+                      dragIndex === index ? 'is-dragging' : '',
+                      dropIndex === index ? 'is-drop-target' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+                    return (
+                      <div
+                        key={section.id}
+                        className={rowClass}
+                        data-section={section.id}
+                        draggable
+                        onDragStart={(e) => startSectionDrag(e, index)}
+                        onDragOver={(e) => dragOverSection(e, index)}
+                        onDrop={(e) => dropOnSection(e, index)}
+                        onDragEnd={endSectionDrag}
+                      >
+                        <span className="layout-grip" aria-hidden="true">
+                          ⠿
+                        </span>
+                        <span className="layout-label">{label}</span>
+                        <label className="layout-field">
+                          Width
+                          <select
+                            aria-label={`${label} width`}
+                            value={section.span}
+                            onChange={(e) =>
+                              patchSection(section.id, {
+                                span: Number(e.target.value) as SectionSpan,
+                              })
+                            }
+                          >
+                            {SECTION_SPANS.map((span) => (
+                              <option key={span} value={span}>
+                                {SPAN_LABELS[span]}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="checkbox">
+                          <input
+                            type="checkbox"
+                            aria-label={`${label} collapsed`}
+                            checked={section.collapsed}
+                            onChange={(e) =>
+                              patchSection(section.id, { collapsed: e.target.checked })
+                            }
+                          />
+                          Collapsed
+                        </label>
+                        <label className="checkbox">
+                          <input
+                            type="checkbox"
+                            aria-label={`${label} visible`}
+                            checked={section.visible}
+                            onChange={(e) =>
+                              patchSection(section.id, { visible: e.target.checked })
+                            }
+                          />
+                          Visible
+                        </label>
+                        <div className="layout-moves">
+                          <button
+                            type="button"
+                            aria-label={`Move ${label} up`}
+                            title={`Move ${label} up`}
+                            disabled={index === 0}
+                            onClick={() => reorderSection(index, index - 1)}
+                          >
+                            Move up
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${label} down`}
+                            title={`Move ${label} down`}
+                            disabled={index === template.sections.length - 1}
+                            onClick={() => reorderSection(index, index + 1)}
+                          >
+                            Move down
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </fieldset>
+            )}
           </div>
 
           <div className="form-actions">
@@ -636,6 +829,8 @@ export function SettingsPage({
               >
                 {savingRules ? 'Saving…' : 'Save tracking rules'}
               </button>
+            ) : activeTab === 'layout' ? (
+              <span className="muted small">Layout changes save immediately.</span>
             ) : (
               <button type="submit" className="primary" disabled={saving}>
                 {saving ? 'Saving…' : 'Save profile'}
@@ -644,6 +839,8 @@ export function SettingsPage({
           </div>
         </form>
       </section>
+
+      {confirm && <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />}
     </div>
   )
 }

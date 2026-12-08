@@ -2388,6 +2388,56 @@ details.panel > summary > .section-head {
   min-height: 120px;
 }
 
+/* Offer page template editor: one draggable row per section. */
+.layout-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.layout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-alt);
+  cursor: grab;
+}
+
+.layout-row.is-dragging {
+  opacity: 0.55;
+}
+
+.layout-row.is-drop-target {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.layout-grip {
+  color: var(--muted);
+  user-select: none;
+}
+
+.layout-label {
+  flex: 1 1 140px;
+  font-weight: 600;
+}
+
+.layout-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layout-moves {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
 @media (max-width: 900px) {
   .settings-tabs {
     flex-wrap: nowrap;

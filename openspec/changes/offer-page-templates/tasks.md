@@ -12,9 +12,9 @@
 
 ## 3. Settings editor
 
-- [ ] 3.1 Add the `layout` tab to `SettingsPage` and list every registry section with a width select (`1/3`, `1/2`, `2/3`, Full), Collapse and Visible controls; verify tests cover the tab, each control and immediate persistence
-- [ ] 3.2 Add the pure `moveSection` helper, `Move up` / `Move down` buttons and native HTML5 drag-and-drop with a grip and drop target; verify unit tests cover reorder and boundaries and component tests cover the keyboard path and persistence
-- [ ] 3.3 Add `Reset to default` with the existing confirmation pattern and verify it restores order, widths, collapse and visibility; add the `CHANGELOG.md` bullet for the editor and reset
+- [x] 3.1 Add the `layout` tab to `SettingsPage` and list every registry section with a width select (`1/3`, `1/2`, `2/3`, Full), Collapse and Visible controls; verify tests cover the tab, each control and immediate persistence
+- [x] 3.2 Add the pure `moveSection` helper, `Move up` / `Move down` buttons and native HTML5 drag-and-drop with a grip and drop target; verify unit tests cover reorder and boundaries and component tests cover the keyboard path and persistence
+- [x] 3.3 Add `Reset to default` with the existing confirmation pattern and verify it restores order, widths, collapse and visibility; add the `CHANGELOG.md` bullet for the editor and reset
 
 ## 4. Integration
 
