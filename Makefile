@@ -1,4 +1,6 @@
-.PHONY: ui build serve test test-go hooks
+.PHONY: ui build serve test test-go hooks tools
+
+GITLEAKS_VERSION ?= v8.30.1
 
 ui:
 	cd web && npm ci && npm run build
@@ -17,6 +19,18 @@ test-go:
 # Local contract: the same Go checks plus the frontend suite.
 test: test-go
 	cd web && npm test
+
+# Local dev tools. gitleaks lands in the gitignored ./bin so the pre-commit
+# hook can use it without changing the system PATH. The module still declares
+# its original github.com/zricethezav path.
+tools:
+	@mkdir -p bin
+	@if [ -x bin/gitleaks ]; then \
+		echo "gitleaks already installed at bin/gitleaks"; \
+	else \
+		GOBIN="$(CURDIR)/bin" go install github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION) && \
+		echo "installed bin/gitleaks"; \
+	fi
 
 # Opt in to the committed hooks (required once per clone).
 hooks:
