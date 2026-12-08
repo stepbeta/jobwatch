@@ -2,8 +2,8 @@
 
 ## 1. Template model and storage
 
-- [ ] 1.1 Add the template types, the ordered section registry, the default-template builder, validation and `mergeTemplate` for known/new/unknown IDs, span normalization and version mismatch; verify unit tests cover each case
-- [ ] 1.2 Add read/write helpers for `jobwatch.offerPage.template` with malformed-value and unavailable-storage fallbacks; verify tests cover reload persistence and both fallback paths, and update `docs/ARCHITECTURE.md` and the `AGENTS.md` layout note if a new frontend module is added
+- [x] 1.1 Add the template types, the ordered section registry, the default-template builder, validation and `mergeTemplate` for known/new/unknown IDs, span normalization and version mismatch; verify unit tests cover each case
+- [x] 1.2 Add read/write helpers for `jobwatch.offerPage.template` with malformed-value and unavailable-storage fallbacks; verify tests cover reload persistence and both fallback paths, and update `docs/ARCHITECTURE.md` and the `AGENTS.md` layout note if a new frontend module is added
 
 ## 2. Offer page rendering
 
