@@ -273,11 +273,14 @@ hidden. Splitting SHALL give the new offer the original's hidden time.
 - **WHEN** provenance is split from a hidden offer
 - **THEN** the new offer is hidden as well
 
-### Requirement: Offer search matches titles by default
+### Requirement: Offer search matches titles by substring
 
-The `q` search SHALL match the offer title. It SHALL match the description only
-when the request explicitly asks to include descriptions. An empty query SHALL
-apply no text filter. Company filtering SHALL remain a separate parameter.
+The `q` search SHALL match offer text by case-insensitive substring. It SHALL
+match the title by default and the description only when the request explicitly
+asks to include descriptions. Whitespace-separated terms SHALL all match (AND).
+Title terms SHALL fold case and diacritics; punctuation-bearing terms SHALL
+match literally. An empty query SHALL apply no text filter. Company filtering
+SHALL remain a separate parameter.
 
 #### Scenario: A description mention does not match
 
@@ -289,15 +292,45 @@ apply no text filter. Company filtering SHALL remain a separate parameter.
 - **WHEN** an offer titled "DevOps Engineer" matches "devops"
 - **THEN** the default search returns it
 
+#### Scenario: Substring inside a title word is returned
+
+- **WHEN** an offer is titled "Sales Engineer" and the query is "ale"
+- **THEN** the default search returns it
+
+#### Scenario: Diacritics are folded in titles
+
+- **WHEN** an offer is titled "Ingénieur Plateforme" and the query is "ingenieur"
+- **THEN** the default search returns it
+
+#### Scenario: Punctuation is matched literally
+
+- **WHEN** an offer is titled "C++ Developer" and the query is "c++"
+- **THEN** the default search returns it
+
+#### Scenario: Every term must match
+
+- **WHEN** an offer is titled "Senior Platform Engineer" and the query is "platform sales"
+- **THEN** the default search does not return it
+
+#### Scenario: Term order does not matter
+
+- **WHEN** an offer is titled "Senior Platform Engineer" and the query is "engineer senior"
+- **THEN** the default search returns it
+
 #### Scenario: Descriptions are opt-in
 
 - **WHEN** the request enables description search
 - **THEN** an offer whose description matches is returned
 
-#### Scenario: Invalid query is a client error
+#### Scenario: Description substring is matched
 
-- **WHEN** the text is not a valid full-text expression
-- **THEN** the request returns `400 invalid_query`
+- **WHEN** description search is enabled and the description contains "Kubernetes"
+- **THEN** the query "uber" returns the offer
+
+#### Scenario: Empty query applies no text filter
+
+- **WHEN** the query is empty or whitespace only
+- **THEN** every offer allowed by the other filters is returned
 
 ### Requirement: Possible duplicate suggestions can be dismissed locally
 
