@@ -10,6 +10,9 @@
 - `.github/CODEOWNERS` assigns every path to the maintainer, and
   `.github/dependabot.yml` opens weekly grouped updates for Go modules,
   the web frontend and GitHub Actions.
+- `make tools` installs gitleaks into the gitignored `bin/`, and the
+  `pre-commit` hook scans staged changes with it (falling back to a
+  `gitleaks` on `PATH`). The hook's skip message now names `make tools`.
 - The `main` ruleset requires the `Go`, `Web` and `Security` checks, one
   approving review, code-owner review and a review of the last push.
   Force-pushes and branch deletion stay blocked. A `release-tags` ruleset

@@ -141,6 +141,16 @@ make build    # make ui, then go build -tags ui -o jobwatch ./cmd/jobwatch
 make serve    # make build, then ./jobwatch serve
 ```
 
+Install the committed hooks once per clone. The `pre-commit` hook scans
+staged changes with gitleaks when the binary is available:
+
+```sh
+make tools    # go install gitleaks into the gitignored ./bin
+make hooks    # point git at .githooks
+```
+
+A `gitleaks` already on `PATH` is used as a fallback.
+
 `make test` mirrors the CI gate: `go vet`, `go test -count=1 ./...` and
 the frontend suite. CI and release behavior live in the workflow files
 under [`.github/workflows/`](.github/workflows/). Two processes for UI

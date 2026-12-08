@@ -35,13 +35,20 @@ else
 	echo "pre-commit: web/node_modules missing, skipping tsc --noEmit (run 'cd web && npm ci')"
 fi
 
-if command -v gitleaks >/dev/null 2>&1; then
-	if ! gitleaks protect --staged --redact --no-banner; then
+gitleaks_bin=""
+if [ -x ./bin/gitleaks ]; then
+	gitleaks_bin=./bin/gitleaks
+elif command -v gitleaks >/dev/null 2>&1; then
+	gitleaks_bin=$(command -v gitleaks)
+fi
+
+if [ -n "$gitleaks_bin" ]; then
+	if ! "$gitleaks_bin" git --staged --redact --no-banner; then
 		echo "pre-commit: gitleaks found a staged secret" >&2
 		status=1
 	fi
 else
-	echo "pre-commit: gitleaks not installed, skipping staged secret scan (CI still scans)"
+	echo "pre-commit: gitleaks not installed (run 'make tools'), skipping staged secret scan (CI still scans)"
 fi
 
 exit "$status"
