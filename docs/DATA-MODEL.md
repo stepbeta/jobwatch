@@ -12,7 +12,7 @@ constraints for their small fixed vocabularies.
 
 | Version | File | Content |
 |---|---|---|
-| 0001 | `0001_init.sql` | All tables below, indexes, FTS5 tables and triggers |
+| 0001 | `0001_init.sql` | All tables below, indexes, FTS5 tables and triggers (the FTS objects are dropped by 0023) |
 | 0002 | `0002_known_hard_sources.sql` | Data-only seed: four disabled source rows (Datadog/Cisco Workday, SAP SuccessFactors, WTTJ) with an explanatory `note`. `INSERT … WHERE NOT EXISTS` by URL, so it is safe to re-apply |
 | 0003 | `0003_seed_remote_sources.sql` | Data-only seed: the 65 sources decided in Milestones 5a/5b (37 enabled: 11 Greenhouse, 11 Ashby, 4 Lever, 1 Personio, 5 RSS, 5 HTML; 28 disabled not-trackable rows with a `note`). Reproduces each source's name, URL, type, enabled flag and full `config_json`. `INSERT … WHERE NOT EXISTS` by URL; never updates existing rows |
 | 0004 | `0004_seed_5c_sources.sql` | Audit-only, data-only no-op: Milestone 5c introduced no new source rows. The We Work Remotely rss row, the Workable search note row and the aggregator rows were already seeded by 0003. Contains no INSERT or UPDATE, so applying it changes nothing and it cannot overwrite or restore user edits |
@@ -28,12 +28,13 @@ constraints for their small fixed vocabularies.
 | 0014 | `0014_wwr_employer_rule.sql` | Data-only: adds `{"employer":{"separator":":"}}` to the registered We Work Remotely RSS config when no employer rule is present, so the adapter splits `Employer: Role` into company and title. Every other config key is kept; re-applying matches no row |
 | 0015 | `0015_search_profiles.sql` | OpenSpec change `classification-profiles`: creates `search_profiles`, `search_profile_terms` and `search_profile_remote` and seeds one default profile from the former hardcoded classifier tables (35 title, 79 location, 15 description terms with their exact weights; `remote` and `unknown` accepted). Additive: no `job_offers` row or column is changed; the legacy score columns stay unused |
 | 0016 | `0016_murena_detail_description.sql` | Data-only, idempotent: adds `detail_description_selector` to the seeded Murena HTML source when the key is absent. Every other config key is preserved and a user-edited selector is never overwritten |
-| 0017 | `0017_application_lifecycle.sql` | OpenSpec change `simplify-application-lifecycle`: rebuilds `job_offers` with `application_state DEFAULT 'none'`; maps `todo`/`maybe` → `none`, `responded` → `applied`, `positive` → `accepted`; turns bookmarked `todo`/`maybe` rows into `saved` and clears `saved_at` on other bookmarked rows; recreates indexes and FTS triggers and rebuilds the FTS index. Every offer ID and every child row is preserved |
+| 0017 | `0017_application_lifecycle.sql` | OpenSpec change `simplify-application-lifecycle`: rebuilds `job_offers` with `application_state DEFAULT 'none'`; maps `todo`/`maybe` → `none`, `responded` → `applied`, `positive` → `accepted`; turns bookmarked `todo`/`maybe` rows into `saved` and clears `saved_at` on other bookmarked rows; recreates indexes and FTS triggers and rebuilds the FTS index (the FTS objects are dropped by 0023). Every offer ID and every child row is preserved |
 | 0018 | `0018_offer_documents.sql` | OpenSpec change `offer-documents`: adds `attachment_blobs` (content-addressed PDF bytes and extracted metadata) and `offer_attachments` (one kind/filename row per offer and file), with indexes on `offer_id` and `blob_sha256`. Additive: no existing table, column, row or ID changes |
 | 0019 | `0019_offer_contacts.sql` | OpenSpec change `offer-contacts`: creates `offer_contacts` (one person per offer with required name, optional role and link) and an index on `offer_id`. Additive: no existing table, column, row or ID changes |
 | 0020 | `0020_application_timeline.sql` | OpenSpec change `application-timeline`: adds `job_offers.state_changed_at`, creates `state_changes` (append-only state history) and `application_age_rules`, and seeds one rule per application state. Additive: no existing row is rewritten; the Go backfill fills history and `state_changed_at` on the first open after the migration |
 | 0021 | `0021_backfill_source_company.sql` | OpenSpec change `source-company-attribution`: data-only, idempotent backfill of `sources.config_json.company` for sources without a declaration whose usable offers all resolve to exactly one company. The company's display name is copied with `json_set`; malformed config and existing declarations are skipped, and sources with no offers or several companies are unchanged. Every other config key is preserved |
 | 0022 | `0022_offer_visibility.sql` | OpenSpec change `offers-focus`: additive `ALTER TABLE job_offers ADD COLUMN hidden_at TEXT`. NULL means visible; a value is the UTC RFC3339 time the user hid the offer. Existing rows read as visible. The column is independent of `offer_state` and `application_state` |
+| 0023 | `0023_drop_fts.sql` | OpenSpec change `offers-substring-search`: drops the `job_offers_fts` and `notes_fts` FTS5 tables and their six triggers. The base tables keep every row. Dropping a table only frees pages; `jobwatch vacuum` reclaims the file space. Rollback is the pre-migration backup |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -647,14 +648,13 @@ Rules:
   link verbatim and does not re-validate it. Any future non-API writer
   must apply the same scheme list before inserting.
 
-### Full-text search
-- `job_offers_fts` — FTS5, external content `job_offers` (columns
-  `title`, `raw_text`), `content_rowid = id`.
-- `notes_fts` — FTS5, external content `notes` (column `body`).
-
-Both use `tokenize = 'unicode61 remove_diacritics 2'` and are kept in
-sync by AFTER INSERT / DELETE / UPDATE OF triggers
-(`job_offers_fts_ai|ad|au`, `notes_fts_ai|ad|au`).
+### Search
+There is no full-text index. `GET /api/offers?q=` matches the base columns
+by case-insensitive substring: alphanumeric terms against
+`job_offers.title_normalized`, punctuation-bearing terms against
+`lower(job_offers.title)`, and, with `search_in=all`,
+`lower(job_offers.raw_text)`. Migration 0023 dropped the former
+full-text tables and their triggers.
 
 ## Fingerprints
 
@@ -803,9 +803,9 @@ read-only and does not change either offer.
   The original canonical `url` is repaired to a remaining link when the
   moved row owned it.
 
-## Full-text search exposure
+## Search exposure
 
-`job_offers_fts` backs `GET /api/offers?q=`. The default query is scoped
-to the `title` column; `search_in=all` uses the raw query against both
-columns. `notes_fts` is maintained by
-the triggers but is not exposed through a search endpoint yet.
+`GET /api/offers?q=` matches the base columns by case-insensitive
+substring: alphanumeric terms against `title_normalized`, punctuation
+terms against `lower(title)`, and `search_in=all` also against
+`lower(raw_text)`. There is no FTS index and no notes search endpoint.

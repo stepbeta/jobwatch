@@ -27,6 +27,18 @@
   its checkbox rows are left-aligned on one line instead of stacking the
   checkbox above the label.
 
+#### Removed
+- Migration 0023 drops the `job_offers_fts` and `notes_fts` FTS5 tables and
+  their six triggers. The base tables keep every row; `notes_fts` was never
+  queried by the application.
+
+#### Added
+- `jobwatch vacuum` runs SQLite `VACUUM`, prints the database file size
+  before and after, and refuses with a clear message when another process
+  holds the database. It reclaims the pages freed by migration 0023; stop
+  `serve` and take a backup first. Documented in `docs/USAGE.md` and the
+  README command table.
+
 ### Offer page templates (OpenSpec change `offer-page-templates`)
 
 #### Added

@@ -183,6 +183,7 @@ flowchart TD
 | `import <url \| json \| file.json \| ->` | Add an offer seen elsewhere |
 | `reattribute [--all \| --source <id>]` | Re-fetch a source and move offers matched by `(source, uid)` to the company and title the adapter now reports, preserving history |
 | `backup <dest>` | Write and validate a consistent copy of the database |
+| `vacuum` | Rewrite the database file to reclaim free pages; stop `serve` first |
 
 All commands accept `--db <path>` (default `./jobwatch.db`). Run
 `./jobwatch <command> --help` for the exact flags; the full command

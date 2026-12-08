@@ -48,7 +48,7 @@ func TestOpenPragmasAndSchema(t *testing.T) {
 	for _, table := range []string{
 		"schema_migrations", "companies", "company_keys", "company_aliases",
 		"sources", "job_offers", "job_offer_provenance",
-		"events", "notes", "snapshots", "job_offers_fts", "notes_fts",
+		"events", "notes", "snapshots",
 	} {
 		var n int
 		if err := sqlDB.QueryRowContext(ctx,
@@ -57,6 +57,17 @@ func TestOpenPragmasAndSchema(t *testing.T) {
 		}
 		if n != 1 {
 			t.Errorf("table %s missing", table)
+		}
+	}
+	// Migration 0023 drops the FTS indexes; search is plain substring now.
+	for _, table := range []string{"job_offers_fts", "notes_fts"} {
+		var n int
+		if err := sqlDB.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("table %s still exists after migration 0023", table)
 		}
 	}
 }
@@ -893,9 +904,9 @@ func TestMigrationApplicationLifecycle(t *testing.T) {
 	}
 
 	seeds := []struct {
-		state    string
-		bookmark bool
-		want     model.ApplicationState
+		state     string
+		bookmark  bool
+		want      model.ApplicationState
 		wantSaved bool
 	}{
 		{"todo", false, model.AppNone, false},
@@ -1010,13 +1021,13 @@ func TestMigrationApplicationLifecycle(t *testing.T) {
 		}
 	}
 
-	var fts int
-	if err := sqlDB.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM job_offers_fts WHERE job_offers_fts MATCH 'searchable'`).Scan(&fts); err != nil {
+	// Substring search still finds the migrated description without FTS.
+	found, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: "searchable", SearchIn: SearchInAll, Sort: SortLastSeen})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if fts == 0 {
-		t.Error("FTS index did not return the migrated description")
+	if found.Total == 0 {
+		t.Error("substring search did not return the migrated description")
 	}
 
 	rows, err := sqlDB.QueryContext(ctx, `PRAGMA foreign_key_check`)
@@ -1219,8 +1230,6 @@ func TestMigrationAddsInterviewEntryCategory(t *testing.T) {
 		t.Errorf("created category = %v, want Behavioural", created.Category)
 	}
 }
-
-
 
 func countSnapshotsByOrigin(t *testing.T, sqlDB *sql.DB, offerID int64) map[model.SnapshotOrigin]int {
 	t.Helper()
@@ -1463,37 +1472,46 @@ func TestMigrationCompanyIdentity(t *testing.T) {
 		t.Fatalf("duplicate fingerprint rejected: %v", err)
 	}
 
-	// The rebuilt FTS table and its triggers still work.
+	// Migration 0023 removed the FTS tables; substring search still works.
+	for _, table := range []string{"job_offers_fts", "notes_fts"} {
+		var n int
+		if err := sqlDB.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("table %s still exists after migration 0023", table)
+		}
+	}
 	if _, err := sqlDB.ExecContext(ctx,
 		`INSERT INTO job_offers(company_id, title, title_normalized, fingerprint, first_seen_at, last_seen_at)
-		 VALUES (2, 'Unique FTS Token', 'unique fts token', '', '2026-11-21T00:00:00Z', '2026-11-21T00:00:00Z')`); err != nil {
+		 VALUES (2, 'Unique Search Token', 'unique search token', '', '2026-11-21T00:00:00Z', '2026-11-21T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
-	var hits int
-	if err := sqlDB.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM job_offers_fts WHERE job_offers_fts MATCH 'Unique'`).Scan(&hits); err != nil {
+	hits, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: "unique", Sort: SortLastSeen})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if hits != 1 {
-		t.Errorf("FTS hits after insert = %d, want 1", hits)
+	if hits.Total != 1 {
+		t.Errorf("substring hits after insert = %d, want 1", hits.Total)
 	}
 	if _, err := sqlDB.ExecContext(ctx,
-		`UPDATE job_offers SET title = 'Renamed FTS Token' WHERE title = 'Unique FTS Token'`); err != nil {
+		`UPDATE job_offers SET title = 'Renamed Search Token', title_normalized = 'renamed search token' WHERE title = 'Unique Search Token'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlDB.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM job_offers_fts WHERE job_offers_fts MATCH 'Unique'`).Scan(&hits); err != nil {
+	hits, err = QueryOffers(ctx, sqlDB, OfferQuery{Search: "unique", Sort: SortLastSeen})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if hits != 0 {
-		t.Errorf("FTS still finds the old title after update (%d hits)", hits)
+	if hits.Total != 0 {
+		t.Errorf("substring still finds the old title after update (%d hits)", hits.Total)
 	}
-	if err := sqlDB.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM job_offers_fts WHERE job_offers_fts MATCH 'Renamed'`).Scan(&hits); err != nil {
+	hits, err = QueryOffers(ctx, sqlDB, OfferQuery{Search: "renamed", Sort: SortLastSeen})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if hits != 1 {
-		t.Errorf("FTS hits for the new title = %d, want 1", hits)
+	if hits.Total != 1 {
+		t.Errorf("substring hits for the new title = %d, want 1", hits.Total)
 	}
 
 	// The rebuild left no dangling references.
@@ -1619,70 +1637,32 @@ func TestMigrateRejectsNewerDatabase(t *testing.T) {
 	}
 }
 
-func TestFTSTriggers(t *testing.T) {
+func TestFTSIndexesRemoved(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTest(t)
-	now := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 
-	c, _, err := ResolveCompany(ctx, sqlDB, CompanyInput{Name: "Acme SAS"}, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw := "Kubernetes clusters and Terraform"
-	o, err := InsertOffer(ctx, sqlDB, model.JobOffer{
-		CompanyID: &c.ID, Title: "Ingénieur Plateforme", TitleNormalized: "ingenieur plateforme",
-		Fingerprint: "fp1", RawText: &raw,
-	}, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	match := func(table, q string) int {
-		t.Helper()
+	for _, table := range []string{"job_offers_fts", "notes_fts"} {
 		var n int
-		if err := sqlDB.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE `+table+` MATCH ?`, q).Scan(&n); err != nil {
-			t.Fatalf("fts query %q: %v", q, err)
+		if err := sqlDB.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&n); err != nil {
+			t.Fatal(err)
 		}
-		return n
+		if n != 0 {
+			t.Errorf("table %s still exists after migration 0023", table)
+		}
 	}
-
-	if got := match("job_offers_fts", "kubernetes"); got != 1 {
-		t.Errorf("after insert: kubernetes matches = %d, want 1", got)
-	}
-	if got := match("job_offers_fts", "ingenieur"); got != 1 {
-		t.Errorf("diacritics folding: ingenieur matches = %d, want 1", got)
-	}
-
-	newRaw := "Nomad and Consul"
-	if err := UpdateOfferSighting(ctx, sqlDB, o.ID, o.Title, o.TitleNormalized, o.Location, model.OfferActive, &newRaw, nil, now); err != nil {
-		t.Fatal(err)
-	}
-	if got := match("job_offers_fts", "kubernetes"); got != 0 {
-		t.Errorf("after update: kubernetes matches = %d, want 0", got)
-	}
-	if got := match("job_offers_fts", "consul"); got != 1 {
-		t.Errorf("after update: consul matches = %d, want 1", got)
-	}
-
-	res, err := sqlDB.ExecContext(ctx, `INSERT INTO notes(entity_type, entity_id, body) VALUES ('company', ?, 'recruiter likes Go')`, c.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	noteID, _ := res.LastInsertId()
-	if got := match("notes_fts", "recruiter"); got != 1 {
-		t.Errorf("notes insert: matches = %d, want 1", got)
-	}
-	if _, err := sqlDB.ExecContext(ctx, `UPDATE notes SET body = 'hiring manager' WHERE id = ?`, noteID); err != nil {
-		t.Fatal(err)
-	}
-	if got := match("notes_fts", "recruiter"); got != 0 {
-		t.Errorf("notes update: old term matches = %d, want 0", got)
-	}
-	if _, err := sqlDB.ExecContext(ctx, `DELETE FROM notes WHERE id = ?`, noteID); err != nil {
-		t.Fatal(err)
-	}
-	if got := match("notes_fts", "hiring"); got != 0 {
-		t.Errorf("notes delete: matches = %d, want 0", got)
+	for _, trigger := range []string{
+		"job_offers_fts_ai", "job_offers_fts_ad", "job_offers_fts_au",
+		"notes_fts_ai", "notes_fts_ad", "notes_fts_au",
+	} {
+		var n int
+		if err := sqlDB.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ?`, trigger).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("trigger %s still exists after migration 0023", trigger)
+		}
 	}
 }
 

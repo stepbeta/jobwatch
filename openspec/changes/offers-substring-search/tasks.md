@@ -16,11 +16,11 @@
 
 ## 3. Remove the FTS index
 
-- [ ] 3.1 Add `migrations/0023_drop_fts.sql` dropping the `job_offers_fts_*` and `notes_fts_*` triggers plus the `job_offers_fts` and `notes_fts` tables; verify a migrated test database has neither table and `PRAGMA foreign_key_check` is clean
-- [ ] 3.2 Replace FTS-specific tests (`TestFTSTriggers`, the migration FTS rebuild checks, `ErrInvalidQuery` assertions and the malformed-query API cases) with substring-search coverage; verify `go test ./...` passes
-- [ ] 3.3 Update `docs/DATA-MODEL.md` (migration 0023, remove the FTS table and trigger entries) and replace the `docs/SPEC.md` FTS paragraph with a pointer to `openspec/specs/offer-lifecycle/spec.md`; verify no doc still lists the FTS tables
-- [ ] 3.4 Add the `vacuum` subcommand to `cmd/jobwatch` (run `VACUUM`, report the file size before and after, refuse with a clear message when the database is busy); verify `go build ./...` and `./jobwatch vacuum --help`
-- [ ] 3.5 Document `jobwatch vacuum` in `docs/USAGE.md` and the README command table; verify the documented command matches `--help`
+- [x] 3.1 Add `migrations/0023_drop_fts.sql` dropping the `job_offers_fts_*` and `notes_fts_*` triggers plus the `job_offers_fts` and `notes_fts` tables; verify a migrated test database has neither table and `PRAGMA foreign_key_check` is clean
+- [x] 3.2 Replace FTS-specific tests (`TestFTSTriggers`, the migration FTS rebuild checks, `ErrInvalidQuery` assertions and the malformed-query API cases) with substring-search coverage; verify `go test ./...` passes
+- [x] 3.3 Update `docs/DATA-MODEL.md` (migration 0023, remove the FTS table and trigger entries) and replace the `docs/SPEC.md` FTS paragraph with a pointer to `openspec/specs/offer-lifecycle/spec.md`; verify no doc still lists the FTS tables
+- [x] 3.4 Add the `vacuum` subcommand to `cmd/jobwatch` (run `VACUUM`, report the file size before and after, refuse with a clear message when the database is busy); verify `go build ./...` and `./jobwatch vacuum --help`
+- [x] 3.5 Document `jobwatch vacuum` in `docs/USAGE.md` and the README command table; verify the documented command matches `--help`
 
 ## 4. Integration and live database
 

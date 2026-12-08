@@ -548,6 +548,19 @@ gets a new name instead of overwriting the first copy. A fresh database and
 a database that is already current are not backed up, and if the backup
 cannot be written or validated the command aborts without migrating.
 
+## Vacuum
+
+```sh
+./jobwatch vacuum
+```
+
+`VACUUM` rewrites the database file and reclaims the pages freed by
+dropped tables (migration 0023 drops the former full-text index). It
+needs exclusive access, so stop `serve` first and take a backup. The
+command prints the file size before and after and refuses with a clear
+message when another process holds the database. The data and schema are
+unchanged; only the file layout is rewritten.
+
 ## Command reference
 
 | Command | Description |
@@ -560,6 +573,7 @@ cannot be written or validated the command aborts without migrating.
 | `import <url \| json \| file.json \| ->` | Add an offer seen elsewhere. A bare URL is fetched for JSON-LD/Open Graph/title metadata (`--no-fetch` disables); JSON fields can be supplied manually |
 | `reattribute [--all \| --source <id>]` | Re-fetch a source and move offers matched by `(source, uid)` to the company and title the adapter now reports, preserving history; `--source` accepts a disabled source |
 | `backup <dest>` | Write and validate a consistent copy of the database (must not exist) |
+| `vacuum` | Rewrite the database file to reclaim free pages; stop `serve` first |
 
 All commands accept the global `--db <path>` flag (default
 `./jobwatch.db`). Run `./jobwatch <command> --help` for the exact flags.
