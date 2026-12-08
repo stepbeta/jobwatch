@@ -103,6 +103,7 @@ export type ActionIconName =
   | 'plus'
   | 'chevron'
   | 'columns'
+  | 'search'
 
 const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
   edit: (
@@ -198,6 +199,12 @@ const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16M15 4v16" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
     </>
   ),
 }

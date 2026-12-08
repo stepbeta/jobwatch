@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, api, errorMessage, type OfferQuery } from '../api'
 import { ColumnPicker, PageSizeSelect, isPageSize, toggleSort, useColumnVisibility, useDebouncedValue, type SortOrder } from '../components/TableControls'
 import { CompanyCombobox } from '../components/CompanyCombobox'
+import { ActionIcon } from '../components/icons'
 import { Modal } from '../components/Modal'
 import { OFFER_COLUMNS, OFFER_SORT_VALUES, OfferTable, defaultOfferSortOrder } from '../components/OfferTable'
 import { APP_STATES, OFFER_STATES, REMOTE_POLICIES, appLabel } from '../format'
@@ -405,28 +406,29 @@ export function OffersPage({
           </div>
         </div>
 
-        <div className="offers-search">
-          <div className="offers-search-field">
-            <label htmlFor="offers-search">Search</label>
-            <div className="search-input">
-              <input
-                id="offers-search"
-                type="search"
-                placeholder="title"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search !== '' && (
-                <button
-                  type="button"
-                  className="search-clear"
-                  aria-label="Clear search"
-                  onClick={clearSearch}
-                >
-                  ×
-                </button>
-              )}
-            </div>
+        <div className="offers-toolbar">
+          <div className="offers-search">
+            <label htmlFor="offers-search" className="sr-only">
+              Search
+            </label>
+            <ActionIcon name="search" className="search-icon" />
+            <input
+              id="offers-search"
+              type="search"
+              placeholder="Search titles…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search !== '' && (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label="Clear search"
+                onClick={clearSearch}
+              >
+                ×
+              </button>
+            )}
           </div>
           <label className="checkbox-inline">
             <input
@@ -436,10 +438,8 @@ export function OffersPage({
             />
             Include descriptions
           </label>
-        </div>
-
-        <div className="offers-toolbar">
           <CompanyCombobox
+            compact
             companies={companies}
             value={view.company_id}
             onChange={(company_id) => patchView({ company_id })}
@@ -453,15 +453,16 @@ export function OffersPage({
           >
             Filters{advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ''}
           </button>
+          <button type="button" className="link-button" onClick={resetFilters}>
+            Reset filters
+          </button>
+          <div className="toolbar-spacer" />
           <ColumnPicker
             columns={OFFER_COLUMNS}
             visible={columns.visible}
             onToggle={columns.toggle}
             onReset={columns.reset}
           />
-          <button type="button" onClick={resetFilters}>
-            Reset filters
-          </button>
         </div>
 
         {filtersOpen && (

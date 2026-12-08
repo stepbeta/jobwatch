@@ -109,27 +109,34 @@ Plain text cannot be invalid. `ErrInvalidQuery` and the `invalid_query` API
 error code are removed, and the API documentation says the query is substring
 text rather than an FTS5 expression.
 
-### Filter bar: primary row, collapsible filters, active chips
+### Filter bar: compact toolbar, collapsible filters, active chips
 
 The bar becomes three layers:
 
-1. **Search row**: a wide search input with a clear button, and the
-   "Include descriptions" checkbox directly below it using the existing
-   `checkbox-inline` style. Fixing the class removes the vertical stacking.
-2. **Primary row**: Company, a `Filters (N)` toggle, the columns icon and
-   `Reset filters`.
-3. **Advanced panel**: Application, Offer, Hidden, Remote policy, Remote
-   accepted, Title affinity and Location affinity, grouped as Status, Remote
-   and Affinity. It is collapsed by default and rendered only while open.
+1. **Toolbar**: one wrapping row with a compact search input (max ~320px)
+   carrying a leading search icon and an inline clear button, the
+   "Include descriptions" checkbox, the company combobox with its label
+   visually hidden, a `Filters (N)` toggle, a text `Reset filters` action,
+   a flexible spacer, and the columns icon at the far right. The columns
+   icon is a table-display control, so it is separated from the filters
+   instead of sitting between `Filters` and `Reset filters`.
+2. **Advanced panel**: Application, Offer, Hidden, Remote policy, Remote
+   accepted, Title affinity and Location affinity, grouped as Status,
+   Remote and Affinity. It is collapsed by default and rendered only while
+   open.
+3. **Active-filter chips**: below the toolbar whenever at least one filter
+   is set.
 
-Active-filter chips appear below the primary row whenever at least one filter
-is set. Each chip names its filter and removes only that filter. The
-`Filters (N)` badge counts active advanced filters, so a collapsed panel still
-shows that filters are applied. A URL that restores filters does not force the
-panel open; the chips explain the narrowed result.
+The search input is deliberately narrower than the panel so the clear
+button stays close to the typed text. Active-filter chips appear below the
+toolbar whenever at least one filter is set. Each chip names its filter and
+removes only that filter. The `Filters (N)` badge counts active advanced
+filters, so a collapsed panel still shows that filters are applied. A URL
+that restores filters does not force the panel open; the chips explain the
+narrowed result.
 
-The search field keeps its visible label for accessibility. The result count
-uses locale grouping (`1,274 matches`).
+The search field keeps a visually hidden label for accessibility. The
+result count uses locale grouping (`1,274 matches`).
 
 ### Remove the Sort select
 
