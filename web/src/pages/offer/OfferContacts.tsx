@@ -29,6 +29,7 @@ export function OfferContacts({
   saveContact,
   startContactEdit,
   deleteContact,
+  collapsed,
 }: {
   contacts: Contact[]
   contactOpen: boolean
@@ -47,28 +48,31 @@ export function OfferContacts({
   saveContact: (e: FormEvent) => void
   startContactEdit: (c: Contact) => void
   deleteContact: (c: Contact) => void
+  collapsed: boolean
 }) {
   return (
-    <section className="panel contacts span-6" id="contacts">
-      <div className="section-head">
-        <h2>Contacts</h2>
-        <div className="documents-meta">
-          <span className="muted">
-            {contacts.length} contact{contacts.length === 1 ? '' : 's'}
-          </span>
-          {contacts.length > 0 && !contactOpen && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Add another contact"
-              title="Add another contact"
-              onClick={() => setContactOpen(true)}
-            >
-              <ActionIcon name="plus" />
-            </button>
-          )}
+    <details className="panel contacts span-6" id="contacts" open={collapsed ? undefined : true}>
+      <summary>
+        <div className="section-head">
+          <h2>Contacts</h2>
+          <div className="documents-meta">
+            <span className="muted">
+              {contacts.length} contact{contacts.length === 1 ? '' : 's'}
+            </span>
+            {contacts.length > 0 && !contactOpen && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Add another contact"
+                title="Add another contact"
+                onClick={() => setContactOpen(true)}
+              >
+                <ActionIcon name="plus" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </summary>
       <p className="muted small">
         People you talk to about this offer. The link must be an absolute http, https, mailto or
         tel address; it is shown as a link and never fetched by JobWatch.
@@ -198,6 +202,6 @@ export function OfferContacts({
           </button>
         </form>
       )}
-    </section>
+    </details>
   )
 }

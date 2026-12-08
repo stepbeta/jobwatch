@@ -7,23 +7,27 @@ import type { OfferDetail } from '../../types'
 export function OfferStateHistory({
   stateChanges,
   currentStageSeconds,
+  collapsed,
 }: {
   stateChanges: OfferDetail['state_changes']
   currentStageSeconds: number | null
+  collapsed: boolean
 }) {
   const lastChange = stateChanges[stateChanges.length - 1]
 
   return (
-    <section className="panel state-history span-6" id="state-history">
-      <div className="section-head">
-        <div>
-          <h2>State history</h2>
-          <span className="muted">
-            Application-stage transitions, separate from timeline events
-          </span>
+    <details className="panel state-history span-6" id="state-history" open={collapsed ? undefined : true}>
+      <summary>
+        <div className="section-head">
+          <div>
+            <h2>State history</h2>
+            <span className="muted">
+              Application-stage transitions, separate from timeline events
+            </span>
+          </div>
+          <span className="muted">{stateChanges.length} change(s)</span>
         </div>
-        <span className="muted">{stateChanges.length} change(s)</span>
-      </div>
+      </summary>
       {stateChanges.length === 0 ? (
         <p className="empty">No application-state changes recorded yet.</p>
       ) : (
@@ -73,6 +77,6 @@ export function OfferStateHistory({
           )}
         </>
       )}
-    </section>
+    </details>
   )
 }

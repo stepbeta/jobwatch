@@ -7,8 +7,8 @@
 
 ## 2. Offer page rendering
 
-- [ ] 2.1 Render the fixed identity header first, then the visible template sections in order with their span, collapse and visibility applied; verify tests cover order, a hidden section, a span class, a collapsed section, the default template and the header staying first
-- [ ] 2.2 Add the 900px responsive rule that ignores spans and stacks in template order while keeping collapse and visibility; verify a style assertion covers the media rule and add the `CHANGELOG.md` bullet for template-driven rendering
+- [x] 2.1 Render the fixed identity header first, then the visible template sections in order with their span, collapse and visibility applied; verify tests cover order, a hidden section, a span class, a collapsed section, the default template and the header staying first
+- [x] 2.2 Add the 900px responsive rule that ignores spans and stacks in template order while keeping collapse and visibility; verify a style assertion covers the media rule and add the `CHANGELOG.md` bullet for template-driven rendering
 
 ## 3. Settings editor
 

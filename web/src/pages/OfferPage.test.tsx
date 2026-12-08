@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { OfferPage } from './OfferPage'
 import styles from '../styles.css?raw'
 import { api } from '../api'
+import {
+  OFFER_TEMPLATE_KEY,
+  defaultOfferTemplate,
+  type SectionConfig,
+  type SectionID,
+} from '../layout/offerTemplate'
 import type { Attachment, Contact, Note, OfferDetail, OfferDuplicate } from '../types'
 
 vi.mock('../api', () => ({
@@ -161,6 +167,20 @@ function makeStateChange(overrides: Partial<OfferDetail['state_changes'][number]
     duration_seconds: null,
     ...overrides,
   }
+}
+
+function storeTemplate(
+  overrides: Partial<Record<SectionID, Partial<SectionConfig>>> = {},
+  order?: SectionID[],
+): void {
+  const base = defaultOfferTemplate()
+  const byID = new Map(base.sections.map((section) => [section.id, section]))
+  const ids = order ?? base.sections.map((section) => section.id)
+  const sections = ids.map((id) => ({ ...byID.get(id)!, ...overrides[id] }))
+  window.localStorage.setItem(
+    OFFER_TEMPLATE_KEY,
+    JSON.stringify({ version: 1, sections }),
+  )
 }
 
 function renderPage() {
@@ -696,7 +716,8 @@ describe('OfferPage description panel', () => {
     const header = document.querySelector('section.offer-header') as HTMLElement
     const grid = header.nextElementSibling as HTMLElement
     expect(grid.className).toContain('section-grid')
-    expect(grid.firstElementChild).toBe(panel)
+    expect(grid.firstElementChild?.getAttribute('data-section')).toBe('description')
+    expect(grid.firstElementChild?.firstElementChild).toBe(panel)
 
     const summary = panel.querySelector('summary') as HTMLElement
     expect(summary.textContent).toContain('3 versions')
@@ -1151,7 +1172,7 @@ describe('OfferPage contacts', () => {
     vi.mocked(api.getOffer).mockResolvedValue(makeDetail({ contacts: [marie, jean] }))
     renderPage()
 
-    const section = (await screen.findByText('Marie Dupont')).closest('section') as HTMLElement
+    const section = (await screen.findByText('Marie Dupont')).closest('#contacts') as HTMLElement
     expect(within(section).getByText('Recruiter')).toBeTruthy()
     const mail = within(section).getByRole('link', { name: 'mailto:marie@example.com' })
     expect(mail.getAttribute('href')).toBe('mailto:marie@example.com')
@@ -1251,7 +1272,7 @@ describe('OfferPage state history', () => {
     renderPage()
 
     const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
-      'section',
+      '#state-history',
     ) as HTMLElement
     const items = within(section).getAllByRole('listitem')
     expect(items).toHaveLength(3)
@@ -1284,7 +1305,7 @@ describe('OfferPage state history', () => {
     renderPage()
 
     const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
-      'section',
+      '#state-history',
     ) as HTMLElement
     expect(within(section).getByText(/Recorded/)).toBeTruthy()
     expect(section.textContent).toContain('Recorded')
@@ -1294,7 +1315,7 @@ describe('OfferPage state history', () => {
     renderPage()
 
     const section = (await screen.findByRole('heading', { name: 'State history' })).closest(
-      'section',
+      '#state-history',
     ) as HTMLElement
     expect(within(section).getByText('No application-state changes recorded yet.')).toBeTruthy()
   })
@@ -1360,6 +1381,91 @@ function expectIconButton(root: HTMLElement, name: string) {
   expect(el.textContent?.trim()).toBe('')
 }
 
+describe('OfferPage template layout', () => {
+  function grid(): HTMLElement {
+    return document.querySelector('.section-grid') as HTMLElement
+  }
+  function order(): (string | null)[] {
+    return Array.from(grid().children).map((el) => el.getAttribute('data-section'))
+  }
+
+  it('renders sections in the stored template order after the fixed header', async () => {
+    storeTemplate({}, [
+      'notes',
+      'timeline',
+      'description',
+      'links',
+      'state-history',
+      'contacts',
+      'documents',
+    ])
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    const header = document.querySelector('section.offer-header') as HTMLElement
+    expect(header).toBeTruthy()
+    expect(grid().previousElementSibling).toBe(header)
+    expect(order().slice(0, 2)).toEqual(['notes', 'timeline'])
+  })
+
+  it('does not render a hidden section', async () => {
+    storeTemplate({ contacts: { visible: false } })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(order()).not.toContain('contacts')
+    expect(document.getElementById('contacts')).toBeNull()
+  })
+
+  it('applies the stored width span to the section slot', async () => {
+    storeTemplate({ notes: { span: 4 }, timeline: { span: 8 } })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(
+      grid().querySelector('[data-section="notes"]')?.className,
+    ).toContain('span-4')
+    expect(
+      grid().querySelector('[data-section="timeline"]')?.className,
+    ).toContain('span-8')
+  })
+
+  it('starts a collapsed section closed and an open one expanded', async () => {
+    storeTemplate({ notes: { collapsed: true }, timeline: { collapsed: false } })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect((document.getElementById('notes') as HTMLDetailsElement).open).toBe(false)
+    expect((document.getElementById('timeline') as HTMLDetailsElement).open).toBe(true)
+  })
+
+  it('uses the default template when nothing is stored', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(order()).toEqual([
+      'description',
+      'links',
+      'timeline',
+      'state-history',
+      'notes',
+      'contacts',
+      'documents',
+    ])
+    expect((document.getElementById('description') as HTMLDetailsElement).open).toBe(false)
+    expect((document.getElementById('timeline') as HTMLDetailsElement).open).toBe(true)
+  })
+
+  it('falls back to the default template for malformed storage', async () => {
+    window.localStorage.setItem(OFFER_TEMPLATE_KEY, '{broken')
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    expect(order()[0]).toBe('description')
+    expect(order()).toHaveLength(7)
+  })
+})
+
 describe('OfferPage section layout', () => {
   it('places the sections on the 12-column grid with the density spans', async () => {
     renderPage()
@@ -1376,7 +1482,7 @@ describe('OfferPage section layout', () => {
     expect(classes('contacts')).toContain('span-6')
     expect(classes('documents')).toContain('span-12')
 
-    expect(Array.from(grid.children).map((el) => el.id)).toEqual([
+    expect(Array.from(grid.children).map((el) => el.getAttribute('data-section'))).toEqual([
       'description',
       'links',
       'timeline',
@@ -1399,7 +1505,7 @@ describe('OfferPage section layout', () => {
     expect(styles).not.toMatch(/\.state-history\s*\{[^}]*margin-top:/)
     expect(styles).toMatch(/\.section-grid > \.span-6\s*\{[^}]*grid-column:\s*span 6;/)
     expect(styles).toMatch(
-      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
+      /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-4,[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-8,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
     )
   })
 })

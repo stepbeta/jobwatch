@@ -956,6 +956,12 @@ details.panel > summary {
   margin-bottom: 8px;
 }
 
+/* Sections with their own heading inside the summary keep the heading row
+   compact and avoid doubling the disclosure spacing. */
+details.panel > summary > .section-head {
+  margin-bottom: 0;
+}
+
 /* offer detail */
 .breadcrumb {
   font-size: 13px;
@@ -1397,8 +1403,9 @@ details.panel > summary {
   padding: 1px 6px;
 }
 
-/* 12-column section grid. The density layout hardcodes the spans; every
-   section stacks in DOM order at the 900px breakpoint. */
+/* 12-column section grid. Each template section renders in a slot that carries
+   its configured span; every section stacks in DOM (template) order at the
+   900px breakpoint, regardless of its span. */
 .section-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));

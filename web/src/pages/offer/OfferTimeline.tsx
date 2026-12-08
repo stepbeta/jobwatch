@@ -36,6 +36,7 @@ export function OfferTimeline({
   rejectionShortcut,
   setRejectionShortcut,
   addEvent,
+  collapsed,
 }: {
   events: OfferDetail['events']
   notesByEvent: Map<number, Note[]>
@@ -59,13 +60,16 @@ export function OfferTimeline({
   rejectionShortcut: boolean
   setRejectionShortcut: (value: boolean) => void
   addEvent: (e: FormEvent) => void
+  collapsed: boolean
 }) {
   return (
-    <section className="panel span-6" id="timeline">
-      <div className="section-head">
-        <h2>Timeline</h2>
-        <span className="muted">{events.length} event(s)</span>
-      </div>
+    <details className="panel span-6" id="timeline" open={collapsed ? undefined : true}>
+      <summary>
+        <div className="section-head">
+          <h2>Timeline</h2>
+          <span className="muted">{events.length} event(s)</span>
+        </div>
+      </summary>
       {events.length === 0 ? (
         <p className="empty">No events yet.</p>
       ) : (
@@ -264,6 +268,6 @@ export function OfferTimeline({
           Add event
         </button>
       </form>
-    </section>
+    </details>
   )
 }

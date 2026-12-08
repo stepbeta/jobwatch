@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Offer page templates (OpenSpec change `offer-page-templates`)
+
+#### Changed
+- The offer detail sections now render from the saved Offer page template: the
+  fixed identity header stays first, and Description, Links & duplicates,
+  Timeline, State history, Notes, Contacts and Documents follow the configured
+  order, width span, collapse and visibility. Without a saved template the
+  previous density layout is the default. At 900px or narrower every section
+  stacks in template order while collapse and visibility still apply.
+
 ### Offer page density (OpenSpec change `offer-page-density`)
 
 #### Added

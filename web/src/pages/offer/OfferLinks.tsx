@@ -23,6 +23,7 @@ export function OfferLinks({
   setSplitLocation,
   splitting,
   splitSelected,
+  collapsed,
 }: {
   provenance: OfferDetail['provenance']
   duplicates: OfferDetail['possible_duplicates']
@@ -39,9 +40,10 @@ export function OfferLinks({
   setSplitLocation: (location: string) => void
   splitting: boolean
   splitSelected: () => void
+  collapsed: boolean
 }) {
   return (
-    <details className="panel links-duplicates span-12" id="links">
+    <details className="panel links-duplicates span-12" id="links" open={collapsed ? undefined : true}>
       <summary>
         <span className="links-summary">
           <span className="links-summary-title">Links &amp; duplicates</span>
