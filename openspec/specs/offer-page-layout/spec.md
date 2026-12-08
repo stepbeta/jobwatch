@@ -38,14 +38,15 @@ controls SHALL remain labelled text controls.
 
 ### Requirement: Description is available near the top
 
-The offer description SHALL appear directly below the identity header and SHALL
-be collapsible. Its summary SHALL show the version count, the last update time
-and a one-line preview. Expanding it SHALL reveal the existing version
-navigation, description text and edit control.
+The default Offer page template SHALL place the description directly below the
+identity header. The description SHALL be collapsible, and its summary SHALL
+show the version count, the last update time and a one-line preview. The active
+template MAY move the description; expanding it SHALL reveal the existing
+version navigation, description text and edit control.
 
 #### Scenario: Description starts collapsed
 
-- **WHEN** an offer with a captured description loads
+- **WHEN** an offer with a captured description loads with the default template
 - **THEN** the description panel is collapsed and its summary is visible
 
 #### Scenario: Summary names versions and recency
@@ -67,6 +68,11 @@ navigation, description text and edit control.
 
 - **WHEN** no description has been captured and the user expands the panel
 - **THEN** an action to add one is shown
+
+#### Scenario: Template may move the description
+
+- **WHEN** the active template places another section before the description
+- **THEN** the page follows the template order and the description is not required to be first
 
 ### Requirement: Provenance and duplicate evidence share one collapsible panel
 
@@ -103,24 +109,32 @@ duplicate candidates, their sources, and the open, merge and dismiss actions.
 
 ### Requirement: Offer detail sections are arranged for density
 
-The offer page SHALL place Timeline and State history side by side, then Notes
-and Contacts side by side, with Documents in a collapsible section. On viewports
-at most 900px wide each pair SHALL stack into one column.
+The default Offer page template SHALL place Timeline and State history side by
+side, then Notes and Contacts side by side, with Documents full width. The
+active template SHALL control the actual order, width span, collapse and
+visibility of the registered sections. On viewports at most 900px wide every
+section SHALL stack into one column in template order, while collapse and
+visibility still apply.
 
 #### Scenario: Wide layout pairs the sections
 
-- **WHEN** the viewport is wider than 900px
+- **WHEN** the viewport is wider than 900px and the default template is active
 - **THEN** Timeline and State history share a row and Notes and Contacts share a row
 
 #### Scenario: Narrow layout stacks the sections
 
 - **WHEN** the viewport is at most 900px wide
-- **THEN** Timeline, State history, Notes and Contacts stack in one column
+- **THEN** every section stacks in one column in template order
 
 #### Scenario: Documents collapse
 
 - **WHEN** the offer page renders attached documents
 - **THEN** the Documents section is collapsible
+
+#### Scenario: A saved template overrides the default arrangement
+
+- **WHEN** the saved template changes a section's order, width, collapse or visibility
+- **THEN** the Offer page follows the template instead of the default arrangement
 
 ### Requirement: Secondary offer actions use labelled icons
 
