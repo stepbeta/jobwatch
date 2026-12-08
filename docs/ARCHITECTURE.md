@@ -381,13 +381,16 @@ for import URL metadata, so a user-triggered import also honors
 robots.txt and the per-host interval.
 
 Offer listing is `db.QueryOffers`: a shared WHERE builder for the count
-and page queries, FTS5 `MATCH` against `job_offers_fts` (validated up
-front so a syntax error is a 400), enum lists, score minima,
+and page queries, per-term substring conditions, enum lists, score minima,
 `has_application`, company filter, the supported sort orders (`last_seen`,
 `first_seen`, `recent_event`, `title`, `company`, `location`, `saved`,
-`title_affinity`, `location_affinity`), `limit`/`offset`. Search defaults
-to the FTS `title` column (`title : (query)`); `SearchIn = all` uses the
-raw query across title and description. The visibility filter
+`title_affinity`, `location_affinity`), `limit`/`offset`. Search splits `q`
+on whitespace and requires every term (AND, any order). Alphanumeric terms
+match `instr(title_normalized, ...)`, so case and diacritics are folded;
+punctuation-bearing terms match `instr(lower(title), lower(...))` literally.
+`SearchIn = all` also matches `instr(lower(raw_text), lower(...))`, which is
+literal and does not fold diacritics. There is no FTS5 index and no
+invalid-query path. The visibility filter
 (`HideDefault`, `HideInclude`, `HideOnly`) is applied in SQL; only the
 offers list uses the default exclusion. The company endpoint opts into
 `HideInclude`, and the dashboard Applications/Saved requests, incomplete

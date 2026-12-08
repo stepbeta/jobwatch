@@ -185,8 +185,8 @@ Query parameters (all optional):
 
 | Param | Meaning |
 |---|---|
-| `q` | FTS5 query over the offer title by default. Invalid FTS syntax → `400 invalid_query` |
-| `search_in` | `title` (default) or `all`; `all` also matches the stored description. Invalid values → `400 validation_failed` |
+| `q` | Plain-text search over the offer title by default. Whitespace-separated terms must all match (AND), in any order, as case-insensitive substrings. Title terms fold case and diacritics; punctuation-bearing terms match literally |
+| `search_in` | `title` (default) or `all`; `all` also matches the stored description by literal case-insensitive substring. Invalid values → `400 validation_failed` |
 | `application_state` | one value or comma-separated list |
 | `offer_state` | one value or comma-separated list |
 | `remote_policy` | one value or comma-separated list (offer fact filter) |
@@ -1126,7 +1126,6 @@ Any of `question`, `answer`, `category`, `display_order`.
 | 400 | `invalid_json` | body is not one JSON object, or has unknown fields |
 | 400 | `invalid_id` | path ID is not a positive integer |
 | 400 | `validation_failed` | missing/invalid field, empty patch, self-merge |
-| 400 | `invalid_query` | invalid FTS5 search expression |
 | 400 | `unsupported_file_type` | an attachment upload does not start with the PDF header |
 | 413 | `file_too_large` | an attachment upload exceeds 2 MiB |
 | 422 | `metadata_incomplete` | URL import fetched the page but needs company/title from the user; response includes `metadata` |

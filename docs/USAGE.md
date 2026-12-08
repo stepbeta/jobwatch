@@ -258,9 +258,12 @@ Built with React + TypeScript (Vite). The pages are:
   state, remote policy, remote acceptance, minimum title/location affinity,
   a searchable company combobox, visibility, and debounced search), a column
   picker, header-click sorting (including the affinity sorts), a per-page
-  selector and pagination. Search matches the title by default; the
-  **Include descriptions** checkbox widens it to the stored description
-  and is kept as `search_in=all` in the URL. The **Hidden** filter
+  selector and pagination. Search matches the title by case-insensitive
+  substring and requires every whitespace-separated term, in any order;
+  title terms ignore case and accents, so `ingenieur` finds "Ingénieur".
+  The **Include descriptions** checkbox widens it to the stored description
+  by literal substring and is kept as `search_in=all` in the URL. The
+  **Hidden** filter
   excludes hidden offers by default, can include them, or can show only
   them (`hidden_only=true` in the URL). Each row has a **Hide** action
   that removes it optimistically and puts an **Undo** button in the

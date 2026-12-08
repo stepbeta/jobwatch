@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Offers substring search (OpenSpec change `offers-substring-search`)
+
+#### Changed
+- Offer search is plain-text substring matching instead of FTS5 token
+  matching. `q` is split on whitespace and every term must match, in any
+  order. Title terms ignore case and accents (`ingenieur` finds
+  "Ingénieur"), so `eng` now finds every "Engineer" and `ale` finds "Sales".
+  Punctuation-bearing terms such as `C++` match literally.
+- `search_in=all` matches the stored description by literal case-insensitive
+  substring; descriptions do not fold accents.
+- The `400 invalid_query` response is gone: the query is plain text and has
+  no syntax to get wrong. `docs/API.md`, `docs/ARCHITECTURE.md` and
+  `docs/USAGE.md` describe the new behavior.
+
 ### Offer page templates (OpenSpec change `offer-page-templates`)
 
 #### Added

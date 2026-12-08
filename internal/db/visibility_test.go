@@ -109,38 +109,58 @@ func TestQueryOffersHiddenFilter(t *testing.T) {
 	}
 }
 
-func TestQueryOffersSearchScope(t *testing.T) {
+func TestQueryOffersSubstringSearch(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTest(t)
 	acme := mustCompany(t, sqlDB, "Acme")
-	titleHit := mustOffer(t, sqlDB, acme, "DevOps Engineer", "Paris")
+	sales := mustOffer(t, sqlDB, acme, "Sales Engineer", "Paris")
+	ingenieur := mustOffer(t, sqlDB, acme, "Ingénieur Plateforme", "Lyon")
+	cpp := mustOffer(t, sqlDB, acme, "C++ Developer", "Nantes")
+	senior := mustOffer(t, sqlDB, acme, "Senior Platform Engineer", "Remote - France")
+	devops := mustOffer(t, sqlDB, acme, "DevOps Engineer", "Lille")
 	descriptionHit := mustOffer(t, sqlDB, acme, "Enterprise Account Executive", "Lyon")
 	if _, err := sqlDB.ExecContext(ctx,
-		`UPDATE job_offers SET raw_text = 'Nice to have: DevOps collaboration' WHERE id = ?`,
+		`UPDATE job_offers SET raw_text = 'Kubernetes and DevOps collaboration' WHERE id = ?`,
 		descriptionHit.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	titleOnly, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: "devops", Sort: SortTitle})
-	if err != nil {
-		t.Fatalf("title search: %v", err)
+	tests := []struct {
+		name     string
+		search   string
+		searchIn string
+		want     []int64
+	}{
+		{name: "substring of engineer", search: "eng", want: []int64{sales.ID, senior.ID, devops.ID}},
+		{name: "substring of sales", search: "ale", want: []int64{sales.ID}},
+		{name: "substring inside engineer", search: "gineer", want: []int64{sales.ID, senior.ID, devops.ID}},
+		{name: "punctuation is literal", search: "c++", want: []int64{cpp.ID}},
+		{name: "diacritics folded in titles", search: "ingenieur", want: []int64{ingenieur.ID}},
+		{name: "every term must match", search: "platform sales"},
+		{name: "term order does not matter", search: "engineer senior", want: []int64{senior.ID}},
+		{name: "title only by default", search: "devops", want: []int64{devops.ID}},
+		{name: "descriptions opt-in", search: "devops", searchIn: SearchInAll, want: []int64{devops.ID, descriptionHit.ID}},
+		{name: "description substring", search: "uber", searchIn: SearchInAll, want: []int64{descriptionHit.ID}},
+		{name: "empty query matches all", search: "  ", want: []int64{sales.ID, ingenieur.ID, cpp.ID, senior.ID, devops.ID, descriptionHit.ID}},
 	}
-	if titleOnly.Total != 1 || titleOnly.Offers[0].ID != titleHit.ID {
-		t.Errorf("default title search = %+v, want only title hit", titleOnly.Offers)
-	}
-
-	all, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: "devops", SearchIn: SearchInAll, Sort: SortTitle})
-	if err != nil {
-		t.Fatalf("description search: %v", err)
-	}
-	if all.Total != 2 {
-		t.Errorf("search_in=all total = %d, want 2", all.Total)
-	}
-
-	if _, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: `"unterminated`, Sort: SortTitle}); !errors.Is(err, ErrInvalidQuery) {
-		t.Errorf("malformed title query error = %v, want ErrInvalidQuery", err)
-	}
-	if _, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: `"unterminated`, SearchIn: SearchInAll, Sort: SortTitle}); !errors.Is(err, ErrInvalidQuery) {
-		t.Errorf("malformed all query error = %v, want ErrInvalidQuery", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := QueryOffers(ctx, sqlDB, OfferQuery{Search: tt.search, SearchIn: tt.searchIn, Sort: SortTitle})
+			if err != nil {
+				t.Fatalf("QueryOffers: %v", err)
+			}
+			if got.Total != len(tt.want) {
+				t.Errorf("total = %d, want %d (%+v)", got.Total, len(tt.want), got.Offers)
+			}
+			seen := map[int64]bool{}
+			for _, o := range got.Offers {
+				seen[o.ID] = true
+			}
+			for _, id := range tt.want {
+				if !seen[id] {
+					t.Errorf("missing offer %d in %+v", id, got.Offers)
+				}
+			}
+		})
 	}
 }

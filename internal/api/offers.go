@@ -211,10 +211,6 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 	// paginates and the total is the SQL count.
 	if !q.hasScoreWork() {
 		res, err := db.QueryOffers(ctx, s.DB, q.Filter)
-		if errors.Is(err, db.ErrInvalidQuery) {
-			writeError(w, http.StatusBadRequest, "invalid_query", err.Error())
-			return
-		}
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "internal", err.Error())
 			return
@@ -239,10 +235,6 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 	q.Filter.Limit = 0
 	q.Filter.Offset = 0
 	res, err := db.QueryOffers(ctx, s.DB, q.Filter)
-	if errors.Is(err, db.ErrInvalidQuery) {
-		writeError(w, http.StatusBadRequest, "invalid_query", err.Error())
-		return
-	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return

@@ -7,17 +7,15 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/stepbeta/jobwatch/internal/classify"
 	"github.com/stepbeta/jobwatch/internal/model"
 )
 
-// ErrInvalidQuery is returned when a full-text search expression is not
-// valid FTS5 syntax.
-var ErrInvalidQuery = errors.New("invalid search query")
-
 // OfferQuery narrows QueryOffers. Zero values mean "no filter". Search
-// runs against the job_offers FTS5 index, title-only by default.
+// matches the title by case-insensitive substring, and the description
+// only when SearchIn is SearchInAll.
 type OfferQuery struct {
 	Search            string
 	SearchIn          string
@@ -99,10 +97,7 @@ type OfferList struct {
 
 // QueryOffers returns offers matching f, ordered and paginated.
 func QueryOffers(ctx context.Context, q Querier, f OfferQuery) (OfferList, error) {
-	where, args, err := offerWhere(ctx, q, f)
-	if err != nil {
-		return OfferList{}, err
-	}
+	where, args := offerWhere(f)
 	var total int
 	if err := q.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM job_offers o LEFT JOIN companies c ON c.id = o.company_id`+where, args...).Scan(&total); err != nil {
@@ -153,7 +148,7 @@ func (l listScanner) Scan(dest ...any) error {
 	return l.rows.Scan(append([]any{l.company, l.lastEvent}, dest...)...)
 }
 
-func offerWhere(ctx context.Context, q Querier, f OfferQuery) (string, []any, error) {
+func offerWhere(f OfferQuery) (string, []any) {
 	var b strings.Builder
 	b.WriteString(" WHERE 1=1")
 	var args []any
@@ -164,22 +159,29 @@ func offerWhere(ctx context.Context, q Querier, f OfferQuery) (string, []any, er
 	}
 
 	if s := strings.TrimSpace(f.Search); s != "" {
-		// The default scope is the FTS title column; descriptions are
-		// searched only when the caller explicitly asks for them.
-		expr := s
-		if f.SearchIn != SearchInAll {
-			expr = "title : (" + s + ")"
+		// Plain-text search: every whitespace-separated term must match,
+		// in any order. Title terms are folded through title_normalized
+		// when they are alphanumeric; punctuation-bearing terms match the
+		// raw title literally. Descriptions are opt-in and literal.
+		var conds []string
+		for _, term := range strings.Fields(s) {
+			var titleCond, titleArg string
+			if isAlnumTerm(term) {
+				titleCond = `instr(o.title_normalized, ?) > 0`
+				titleArg = model.NormalizeTitle(term)
+			} else {
+				titleCond = `instr(lower(o.title), lower(?)) > 0`
+				titleArg = term
+			}
+			if f.SearchIn == SearchInAll {
+				conds = append(conds, `(`+titleCond+` OR instr(lower(o.raw_text), lower(?)) > 0)`)
+				args = append(args, titleArg, term)
+			} else {
+				conds = append(conds, titleCond)
+				args = append(args, titleArg)
+			}
 		}
-		// Validate the FTS5 expression up front so a syntax error is a
-		// client error rather than an internal one.
-		rows, err := q.QueryContext(ctx,
-			`SELECT COUNT(*) FROM job_offers_fts WHERE job_offers_fts MATCH ?`, expr)
-		if err != nil {
-			return "", nil, fmt.Errorf("%w: %v", ErrInvalidQuery, err)
-		}
-		rows.Close()
-		b.WriteString(` AND o.id IN (SELECT rowid FROM job_offers_fts WHERE job_offers_fts MATCH ?)`)
-		args = append(args, expr)
+		b.WriteString(` AND ` + strings.Join(conds, ` AND `))
 	}
 	switch f.Hidden {
 	case HideInclude:
@@ -214,7 +216,18 @@ func offerWhere(ctx context.Context, q Querier, f OfferQuery) (string, []any, er
 	if f.HasApplication {
 		b.WriteString(` AND o.application_state NOT IN ('none', 'saved')`)
 	}
-	return b.String(), args, nil
+	return b.String(), args
+}
+
+// isAlnumTerm reports whether term contains only letters and digits, so it
+// can be matched against the accent-folded title_normalized column.
+func isAlnumTerm(term string) bool {
+	for _, r := range term {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			return false
+		}
+	}
+	return true
 }
 
 func offerOrder(sortBy, order string) string {

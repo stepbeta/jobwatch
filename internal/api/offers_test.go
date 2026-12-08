@@ -125,7 +125,9 @@ func TestListOffers(t *testing.T) {
 	for _, path := range bad {
 		wantErrorCode(t, ts.do(t, "GET", path, nil), 400, "validation_failed")
 	}
-	wantErrorCode(t, ts.do(t, "GET", `/api/offers?q="unterminated`, nil), 400, "invalid_query")
+	// The query is plain text, not FTS5 syntax: a quote is a literal
+	// character and must not produce a client error.
+	wantCode(t, ts.do(t, "GET", `/api/offers?q="unterminated`, nil), 200)
 }
 
 func TestOfferDetail(t *testing.T) {
@@ -1109,7 +1111,11 @@ func TestListOffersSearchScope(t *testing.T) {
 	if all.Total != 2 {
 		t.Errorf("search_in=all total = %d, want 2", all.Total)
 	}
+	substring := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers?q=eng", nil))
+	if substring.Total != 1 || substring.Offers[0].ID != titleHit.ID {
+		t.Errorf("substring search = %+v, want only title hit", substring.Offers)
+	}
 	wantErrorCode(t, ts.do(t, "GET", "/api/offers?search_in=bogus", nil), 400, "validation_failed")
-	wantErrorCode(t, ts.do(t, "GET", `/api/offers?q="unterminated`, nil), 400, "invalid_query")
-	wantErrorCode(t, ts.do(t, "GET", `/api/offers?q="unterminated&search_in=all`, nil), 400, "invalid_query")
+	wantCode(t, ts.do(t, "GET", `/api/offers?q="unterminated`, nil), 200)
+	wantCode(t, ts.do(t, "GET", `/api/offers?q="unterminated&search_in=all`, nil), 200)
 }
