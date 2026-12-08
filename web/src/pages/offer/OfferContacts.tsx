@@ -53,24 +53,22 @@ export function OfferContacts({
   return (
     <details className="panel contacts span-6" id="contacts" open={collapsed ? undefined : true}>
       <summary>
-        <div className="section-head">
-          <h2>Contacts</h2>
-          <div className="documents-meta">
-            <span className="muted">
-              {contacts.length} contact{contacts.length === 1 ? '' : 's'}
-            </span>
-            {contacts.length > 0 && !contactOpen && (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Add another contact"
-                title="Add another contact"
-                onClick={() => setContactOpen(true)}
-              >
-                <ActionIcon name="plus" />
-              </button>
-            )}
-          </div>
+        <div className="section-summary-row">
+          <span className="section-summary">
+            <h2 className="section-summary-title">Contacts</h2>
+            <span className="muted section-summary-count">{contacts.length} contact(s)</span>
+          </span>
+          {contacts.length > 0 && !contactOpen && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Add another contact"
+              title="Add another contact"
+              onClick={() => setContactOpen(true)}
+            >
+              <ActionIcon name="plus" />
+            </button>
+          )}
         </div>
       </summary>
       <p className="muted small">

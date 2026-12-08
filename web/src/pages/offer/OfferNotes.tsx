@@ -50,10 +50,10 @@ export function OfferNotes({
   return (
     <details className="panel span-6" id="notes" open={collapsed ? undefined : true}>
       <summary>
-        <div className="section-head">
-          <h2>Notes</h2>
-          <span className="muted">{notes.length} note(s)</span>
-        </div>
+        <span className="section-summary">
+          <h2 className="section-summary-title">Notes</h2>
+          <span className="muted section-summary-count">{notes.length} note(s)</span>
+        </span>
       </summary>
       {notes.length === 0 ? (
         <p className="empty">No notes yet.</p>

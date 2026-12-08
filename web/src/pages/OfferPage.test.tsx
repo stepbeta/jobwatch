@@ -482,8 +482,8 @@ describe('OfferPage links and duplicates', () => {
     expect(panel.open).toBe(false)
     const summary = panel.querySelector('summary') as HTMLElement
     expect(summary.textContent).toContain('Links & duplicates')
-    expect(summary.textContent).toContain('2 links')
-    expect(summary.textContent).toContain('1 possible duplicate')
+    expect(summary.textContent).toContain('2 link(s)')
+    expect(summary.textContent).toContain('1 possible duplicate(s)')
   })
 
   it('expands to the provenance cards, duplicate rows and split controls', async () => {
@@ -519,7 +519,7 @@ describe('OfferPage links and duplicates', () => {
 
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     const panel = linksPanel()
-    expect(panel.querySelector('summary')?.textContent).toContain('0 links')
+    expect(panel.querySelector('summary')?.textContent).toContain('0 link(s)')
     await user.click(panel.querySelector('summary') as HTMLElement)
     expect(within(panel).getByText('No provenance rows.')).toBeTruthy()
     expect(within(panel).getByText('Possible duplicate offers')).toBeTruthy()
@@ -646,7 +646,7 @@ describe('OfferPage links and duplicates', () => {
         window.localStorage.getItem('jobwatch.dismissed-offer-duplicates:7') ?? 'null',
       ),
     ).toEqual([9, 10])
-    expect(linksPanel().querySelector('summary')?.textContent).toContain('2 links')
+    expect(linksPanel().querySelector('summary')?.textContent).toContain('2 link(s)')
   })
 
   it('scopes dismissal to the current offer', async () => {
@@ -683,7 +683,7 @@ describe('OfferPage links and duplicates', () => {
     await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
     // Offer 9 has its own dismissal list, so its suggestion stays visible.
     expect(linksPanel().querySelector('summary')?.textContent).toContain(
-      '1 possible duplicate',
+      '1 possible duplicate(s)',
     )
     await user.click(linksPanel().querySelector('summary') as HTMLElement)
     expect(within(linksPanel()).getByText('Acme careers')).toBeTruthy()
@@ -720,7 +720,7 @@ describe('OfferPage description panel', () => {
     expect(grid.firstElementChild?.firstElementChild).toBe(panel)
 
     const summary = panel.querySelector('summary') as HTMLElement
-    expect(summary.textContent).toContain('3 versions')
+    expect(summary.textContent).toContain('3 version(s)')
     expect(summary.textContent).toContain('last updated')
     expect(summary.textContent).toContain('Platform work')
     expect(summary.textContent).not.toContain('second line')
@@ -974,7 +974,7 @@ describe('OfferPage documents', () => {
     expect(panel.open).toBe(false)
     const summary = panel.querySelector('summary') as HTMLElement
     expect(summary.textContent).toContain('Documents')
-    expect(summary.textContent).toContain('2 files')
+    expect(summary.textContent).toContain('2 file(s)')
     expect(within(summary).queryByRole('button')).toBeNull()
 
     await user.click(summary)
@@ -1059,7 +1059,7 @@ describe('OfferPage documents', () => {
 
     await screen.findByText('cv-2026.pdf')
     const section = document.getElementById('documents') as HTMLElement
-    expect(within(section).getByText('2 files')).toBeTruthy()
+    expect(within(section).getByText('2 file(s)')).toBeTruthy()
     const badges = Array.from(section.querySelectorAll('.kind-badge')).map((b) => b.textContent)
     expect(badges).toEqual(['CV', 'Cover letter'])
     expect(within(section).getByText('cv-2026.pdf')).toBeTruthy()
@@ -1179,7 +1179,7 @@ describe('OfferPage contacts', () => {
     expect(mail.getAttribute('rel')).toBe('noreferrer')
     expect(within(section).getByText('Jean Martin')).toBeTruthy()
     expect(within(section).getByRole('link', { name: 'tel:+33612345678' })).toBeTruthy()
-    expect(within(section).getByText('2 contacts')).toBeTruthy()
+    expect(within(section).getByText('2 contact(s)')).toBeTruthy()
   })
 
   it('edits a contact inline without changing its position', async () => {
@@ -1527,6 +1527,23 @@ describe('OfferPage section layout', () => {
     expect(styles).toMatch(
       /@media \(max-width: 900px\) \{[\s\S]*?\.section-grid > \.span-4,[\s\S]*?\.section-grid > \.span-6,[\s\S]*?\.section-grid > \.span-8,[\s\S]*?\.section-grid > \.span-12\s*\{[^}]*grid-column:\s*span 12;/,
     )
+  })
+})
+
+describe('OfferPage section summaries', () => {
+  it('keeps every quantity next to its title with the (s) suffix', async () => {
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Site Reliability Engineer' })
+    for (const id of ['links', 'timeline', 'state-history', 'notes', 'contacts', 'documents']) {
+      const summary = document.getElementById(id)?.querySelector('summary') as HTMLElement
+      expect(summary).toBeTruthy()
+      expect(summary.querySelector('.section-summary')).toBeTruthy()
+      const title = summary.querySelector('.section-summary-title') as HTMLElement
+      const count = title.nextElementSibling as HTMLElement
+      expect(count.className).toContain('section-summary-count')
+      expect(count.textContent).toContain('(s)')
+    }
   })
 })
 

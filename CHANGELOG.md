@@ -14,6 +14,9 @@
   visibility after a confirmation.
 
 #### Changed
+- Section summaries now keep the quantity next to the title with one uniform
+  `(s)` suffix: `1 link(s)`, `3 event(s)`, `0 change(s)`, `3 note(s)`,
+  `2 contact(s)` and `1 file(s)` all sit beside their section title.
 - The offer detail sections now render from the saved Offer page template: the
   fixed identity header stays first, and Description, Links & duplicates,
   Timeline, State history, Notes, Contacts and Documents follow the configured

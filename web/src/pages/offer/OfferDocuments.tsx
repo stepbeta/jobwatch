@@ -58,11 +58,9 @@ export function OfferDocuments({
   return (
     <details className="panel documents span-12" id="documents" open={collapsed ? undefined : true}>
       <summary>
-        <span className="documents-summary">
-          <span className="documents-summary-title">Documents</span>
-          <span className="muted summary-count">
-            {attachments.length} file{attachments.length === 1 ? '' : 's'}
-          </span>
+        <span className="section-summary">
+          <h2 className="section-summary-title">Documents</h2>
+          <span className="muted section-summary-count">{attachments.length} file(s)</span>
         </span>
       </summary>
       <div className="section-head">

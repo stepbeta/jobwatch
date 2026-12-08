@@ -71,7 +71,7 @@ export function OfferDescription({
 }) {
   const summaryTitle =
     snapshotCount > 0
-      ? `Description · ${snapshotCount} version${snapshotCount === 1 ? '' : 's'}${
+      ? `Description · ${snapshotCount} version(s)${
           latestSnapshot ? ` · last updated ${fmtDateTime(latestSnapshot.captured_at)}` : ''
         }`
       : 'Description · not captured yet'

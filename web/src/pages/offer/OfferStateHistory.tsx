@@ -18,15 +18,13 @@ export function OfferStateHistory({
   return (
     <details className="panel state-history span-6" id="state-history" open={collapsed ? undefined : true}>
       <summary>
-        <div className="section-head">
-          <div>
-            <h2>State history</h2>
-            <span className="muted">
-              Application-stage transitions, separate from timeline events
-            </span>
-          </div>
-          <span className="muted">{stateChanges.length} change(s)</span>
-        </div>
+        <span className="section-summary">
+          <h2 className="section-summary-title">State history</h2>
+          <span className="muted section-summary-count">{stateChanges.length} change(s)</span>
+          <span className="muted section-summary-note">
+            Application-stage transitions, separate from timeline events
+          </span>
+        </span>
       </summary>
       {stateChanges.length === 0 ? (
         <p className="empty">No application-state changes recorded yet.</p>

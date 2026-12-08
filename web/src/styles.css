@@ -318,6 +318,34 @@ main {
   margin-bottom: 8px;
 }
 
+/* Section summaries keep the title and its quantity together on one line,
+   matching the Documents panel. */
+.section-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.section-summary-count {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.section-summary-note {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.section-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -993,18 +1021,6 @@ details.panel > summary > .section-head {
 }
 
 /* offer documents */
-.documents-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-}
-
-.documents-summary .summary-count {
-  font-size: 13px;
-  font-weight: 400;
-}
-
 .documents-hint {
   margin: 0;
 }
@@ -1194,12 +1210,6 @@ details.panel > summary > .section-head {
   border: none;
 }
 
-.documents-meta {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
 .kind-filters {
   display: flex;
   flex-wrap: wrap;
@@ -1356,17 +1366,6 @@ details.panel > summary > .section-head {
 }
 
 /* links & duplicates panel */
-.links-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.links-summary-counts {
-  font-size: 12px;
-  font-weight: 400;
-}
-
 .duplicates {
   margin-top: 10px;
   padding-top: 10px;

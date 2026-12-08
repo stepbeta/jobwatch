@@ -65,10 +65,10 @@ export function OfferTimeline({
   return (
     <details className="panel span-6" id="timeline" open={collapsed ? undefined : true}>
       <summary>
-        <div className="section-head">
-          <h2>Timeline</h2>
-          <span className="muted">{events.length} event(s)</span>
-        </div>
+        <span className="section-summary">
+          <h2 className="section-summary-title">Timeline</h2>
+          <span className="muted section-summary-count">{events.length} event(s)</span>
+        </span>
       </summary>
       {events.length === 0 ? (
         <p className="empty">No events yet.</p>
