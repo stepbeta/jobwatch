@@ -76,8 +76,8 @@ because `schema_migrations` records version 15.
 
 Migration 0018 is additive: it creates `attachment_blobs` and
 `offer_attachments` and their two indexes. `job_offers` and every
-existing child table are untouched, so there is no rebuild, no FTS
-rebuild and no ID churn. Rolling back drops the two tables (or restores
+existing child table are untouched, so there is no table rebuild and no
+ID churn. Rolling back drops the two tables (or restores
 the pre-migration backup); no pre-existing row depends on them.
 
 Migration 0020 is additive: it adds one nullable column, two tables and

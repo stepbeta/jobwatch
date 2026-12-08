@@ -973,6 +973,7 @@ Done criteria (all met):
       version browser are unchanged.
 - [x] The company-page offers panel has debounced FTS search, header-click
       server sorting, pagination, a per-page selector and URL state.
+      (Superseded by `offers-substring-search`: substring search.)
 - [x] Root `Makefile` provides `ui`, `build` and `serve`, documented in the
       README.
 - [x] `go build ./...`, `go vet ./...`, `go test ./...`, `npm test` and
@@ -1362,6 +1363,8 @@ Done criteria (all met):
   split copies the original hidden time.
 - [x] Search matches titles by default and descriptions with
   `search_in=all`; malformed queries stay `400 invalid_query`.
+  (Superseded by `offers-substring-search`: plain-text substring matching,
+  no `invalid_query`.)
 - [x] The offers rows and offer header hide with optimistic removal and
   toast Undo; a failed hide restores the row.
 - [x] The Hidden filter and Include descriptions checkbox round-trip in
@@ -1512,7 +1515,7 @@ Done criteria (all met):
 | ~~`notes_fts` not exposed~~ — closed by OpenSpec change `offers-substring-search`: the unused FTS index is dropped and offer search is substring-based | §4 | there is no notes search |
 | Description search does not fold diacritics | §4 | By design after OpenSpec change `offers-substring-search`: title terms use `title_normalized`, but descriptions have no normalized column, so `developpeur` matches a title with "Développeur" and not a description with "développeur". Description search scans the stored text and grows linearly |
 | Hiding is a discovery-list action | §4 | By design after OpenSpec change `offers-focus`: the default offers list excludes hidden offers, but the dashboard, company page and saved views keep them. There is no bulk hide by company/source/search, no automatic hiding and no separate ignored state |
-| No FTS search over companies in the UI | §9 | Open. `GET /api/companies?q=` matches the name; no full-text company search |
+| No company-wide offer search in the UI | §9 | Open. `GET /api/companies?q=` matches the company name only; there is no search across a company's offers by text |
 | Offer page templates are Offer-only and browser-local | §9 | By design for v1 after OpenSpec change `offer-page-templates`: section order, width, collapse and visibility are configurable for the Offer page and stored per browser in `localStorage`; Dashboard and Company templates, multiple named templates and import/export are deferred. Height resizing is not supported. Duplicate dismissal remains per browser (same limitation as company dismissal) |
 | Contacts are per offer and have no history | §4, §9 | By design after OpenSpec change `offer-contacts`: no company-level directory, no sharing one person across offers and no audit trail; a merge can leave two rows for the same person and the user deletes one by hand. A stored link is rendered but never fetched |
 | Pre-0020 state history is approximate | §9 | By design after OpenSpec change `application-timeline`: history is derived from existing events, and a stored state the events cannot explain gets one labelled `migration` row at the offer's last update time. A manual change made before the migration has no true transition time, so it is never fabricated |
