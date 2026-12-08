@@ -1,36 +1,35 @@
+<p align="center">
+  <img src="web/public/favicon.svg" alt="JobWatch logo" width="96" height="96">
+</p>
+
 # JobWatch
 
-JobWatch is a local, single-user web application that tracks job offers
-during a job search. The target role, geography and accepted remote
-policies are editable search profiles, so it is not tied to a particular
-position or country. It scans ATS boards (Greenhouse, Lever, Ashby,
-Personio, Workable, BambooHR), Welcome to the Jungle company pages,
-RSS/Atom feeds and CSS-selector career pages, and records new, updated
-and disappeared offers. Classification is deterministic and rule-based —
-there is no LLM in the scan loop — and offers, states, timeline events,
-notes, description versions and attached PDFs all live in one SQLite
-file. The server binds to localhost, honors `robots.txt`, rate-limits
-each host, and ships as a single Go binary with the React UI embedded.
+JobWatch is a local, single-user web application for tracking a job search.
+It scans the sources you configure, records new, updated and disappeared
+offers, and keeps the whole application process in one place.
+
+Everything runs on your machine:
+
+- No account, no telemetry, no external services — the server binds to
+  localhost.
+- Deterministic, rule-based classification with no LLM in the scan loop.
+- Editable search profiles for role, geography and remote policy.
+- One Go binary with the React UI embedded and one SQLite database.
 
 ## Features
 
-- **Sources** — seeded ATS boards plus RSS/Atom, HTML and Welcome to the
-  Jungle pages; per-source configuration, status and polite fetching.
-- **Scans** — manual scans detect new, changed and disappeared offers in
-  one transaction per source; a failing source is marked without stopping
-  the others.
-- **Search profiles** — editable title, location and description terms
-  plus accepted remote policies; title and location affinity are computed
-  when an offer is read.
-- **Offers and applications** — a filterable offer table, offer and
-  application states, timeline events, notes, state-history durations and
-  staleness badges.
-- **Documents** — attach the CV, cover letter or other PDF (2 MiB each)
-  to an offer; downloads are byte-identical and backups include them.
-- **Interview prep** — a personal FAQ of anticipated questions with
-  markdown answers.
-- **Single file** — embedded UI, one SQLite database, no external service,
-  no Docker and no required config file.
+- **Sources** — ATS boards (Greenhouse, Lever, Ashby, Personio, Workable,
+  BambooHR), Welcome to the Jungle, RSS/Atom and HTML career pages.
+- **Scans** — detect new, changed and disappeared offers; a failing source
+  never stops the scan.
+- **Search profiles** — editable role, location, description and
+  remote-policy terms; affinity is computed whenever an offer is read.
+- **Applications** — offer and application states, timeline, notes, state
+  history and staleness badges.
+- **Documents** — attach the CV, cover letter or other PDF to an offer.
+- **Interview prep** — a personal FAQ with markdown answers.
+- **Single file** — embedded UI, one SQLite database, no Docker and no
+  required config file.
 
 ## Install
 
@@ -46,12 +45,7 @@ chmod +x jobwatch
 ./jobwatch --version
 ```
 
-Replace the asset name with `jobwatch-linux-arm64`,
-`jobwatch-darwin-amd64`, `jobwatch-darwin-arm64` or
-`jobwatch-windows-amd64.exe` as needed. Each target is also published as
-an archive that preserves the executable bit, for example
-`jobwatch_0.3.0_linux_amd64.tar.gz`, and `sha256sums.txt` covers both the
-raw binaries and the archives.
+See [Releases](https://github.com/stepbeta/jobwatch/releases) for more information.
 
 ### Build from source
 
@@ -165,12 +159,5 @@ the network. The documented smoke flow runs with
 
 ## Documentation
 
-- [docs/USAGE.md](docs/USAGE.md): sources, web UI, import, states, CLI, backups
-- [docs/SPEC.md](docs/SPEC.md): product specification
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components and data flow
-- [docs/DATA-MODEL.md](docs/DATA-MODEL.md): tables, fingerprints, state machines
-- [docs/API.md](docs/API.md): REST endpoints
-- [docs/MILESTONES.md](docs/MILESTONES.md): progress, deviations, known gaps
-- [docs/SMOKE-TEST.md](docs/SMOKE-TEST.md): automated and manual smoke-test steps
-- [docs/SOURCE-DECISIONS.md](docs/SOURCE-DECISIONS.md): per-URL source decisions
-- [CHANGELOG.md](CHANGELOG.md): session-by-session changes
+See [`docs/`](docs/) for usage, API, architecture, data model, milestones
+and smoke-test notes.
