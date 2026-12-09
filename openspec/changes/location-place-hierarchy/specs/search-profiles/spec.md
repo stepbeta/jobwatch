@@ -97,6 +97,23 @@ the place still has children.
 - **WHEN** the user adds or removes an alias on a place
 - **THEN** the editor stores it immediately, because aliases belong to the shared vocabulary rather than to one profile
 
+#### Scenario: Add-under lists only parents that accept children
+
+- **WHEN** the user opens the `Add under` menu
+- **THEN** it lists only globe, region and country places
+- **AND** it never lists a city or a timezone
+
+#### Scenario: Collapsing a place hides its subtree
+
+- **WHEN** the user collapses a region or country
+- **THEN** its children are hidden
+- **AND** the collapsed state survives reopening the Settings page
+
+#### Scenario: Icon-only actions expose an accessible name
+
+- **WHEN** a place action is shown as an icon
+- **THEN** it exposes an accessible name naming both the action and the place
+
 ## MODIFIED Requirements
 
 ### Requirement: Search profiles are persisted

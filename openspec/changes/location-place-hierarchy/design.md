@@ -263,6 +263,15 @@ does not verify work authorization or whether the employer hires abroad.
 The same explanation is available from the offer page, where the location
 badge popover lists the alternatives and marks the best one.
 
+Tree affordances: rename, aliases, delete and clear are icon buttons
+reusing `components/icons.tsx`, each with an accessible name that includes
+the place; a caret on globe, region and country rows collapses their
+subtree, and the collapsed set is kept in `localStorage` like the page
+layouts. The `Add under` menu offers only places whose kind accepts a
+child (`Kind.AllowsChild`), so cities and timezones never appear as
+parents; the API rejects them regardless, so the filtered menu and the
+validation cannot drift.
+
 ## Risks / Trade-offs
 
 | Risk | Mitigation |
