@@ -189,13 +189,17 @@ Manual split remains not yet captured as a capability.
 
 ## 6. Classification engine (deterministic, read-time)
 
-Classification and search profiles are specified by the `classification`
-and `search-profiles` capabilities
+Classification and search profiles are specified by the `classification`,
+`search-profiles` and `place-preferences` capabilities
 ([openspec/specs/classification/spec.md](../openspec/specs/classification/spec.md),
-[openspec/specs/search-profiles/spec.md](../openspec/specs/search-profiles/spec.md)):
+[openspec/specs/search-profiles/spec.md](../openspec/specs/search-profiles/spec.md),
+[openspec/specs/place-preferences/spec.md](../openspec/specs/place-preferences/spec.md)):
 offer facts separate from user preferences, read-time title and location
-affinity, remote policy as a fact plus a profile membership check, and
-the profile terms, buckets, validation and default seed.
+affinity, remote policy as a fact plus a profile membership check, a
+shared editable place hierarchy with one absolute employment-fit value
+per profile and place, per-alternative best-value aggregation, description
+geography as a fallback, and the title terms, buckets, validation and
+seeded fit ladder.
 
 ## 7. Sources & fetching architecture
 

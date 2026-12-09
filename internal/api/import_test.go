@@ -67,10 +67,11 @@ func TestImportOfferFromURL(t *testing.T) {
 	if len(detail.Provenance) != 1 || detail.Provenance[0].URL != srv.URL+"/job" {
 		t.Errorf("provenance = %+v", detail.Provenance)
 	}
-	if detail.Offer.TitleAffinity != 85 || detail.Offer.LocationAffinity != 60 {
-		t.Errorf("read-time affinity = %d/%d, want 85/60", detail.Offer.TitleAffinity, detail.Offer.LocationAffinity)
+	if detail.Offer.TitleAffinity != 85 || detail.Offer.LocationAffinity != 50 {
+		t.Errorf("read-time affinity = %d/%d, want 85/50", detail.Offer.TitleAffinity, detail.Offer.LocationAffinity)
 	}
-	if len(detail.Offer.MatchReasons.Title) == 0 || len(detail.Offer.MatchReasons.Location) == 0 {
+	if len(detail.Offer.MatchReasons.Title) == 0 || detail.Offer.MatchReasons.Location.Winner == nil ||
+		len(detail.Offer.MatchReasons.Location.Alternatives) == 0 {
 		t.Errorf("match reasons missing: %+v", detail.Offer.MatchReasons)
 	}
 

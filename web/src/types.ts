@@ -181,9 +181,59 @@ export interface MatchReason {
   bucket: TermBucket
 }
 
+export type PlaceKind = 'globe' | 'region' | 'country' | 'city' | 'timezone'
+
+export interface PlaceNode {
+  id: number
+  name: string
+  kind: PlaceKind
+  sort_order: number
+  aliases: string[]
+  children: PlaceNode[]
+}
+
+export interface PlaceValue {
+  place_id: number
+  value: number
+}
+
+export interface PlaceInput {
+  parent_id: number
+  name: string
+  kind: PlaceKind
+}
+
+export interface PlaceUpdate {
+  name?: string
+  parent_id?: number
+  kind?: PlaceKind
+}
+
+export interface LocationWinner {
+  alternative: string
+  place: string
+  value: number
+  policy: RemotePolicy
+}
+
+export interface LocationAlternative {
+  alternative: string
+  place: string
+  value: number
+  policy: RemotePolicy
+}
+
+export interface LocationReasons {
+  score: number
+  winner: LocationWinner | null
+  alternatives: LocationAlternative[]
+  unmapped: string[]
+  source: 'location' | 'description' | ''
+}
+
 export interface MatchReasons {
   title: MatchReason[]
-  location: MatchReason[]
+  location: LocationReasons
 }
 
 export interface SearchProfileTerm {
@@ -209,6 +259,7 @@ export interface SearchProfile {
   bucket_scale: BucketScale
   is_default: boolean
   terms: SearchProfileTerm[]
+  places: PlaceValue[]
   remote: SearchProfileRemote[]
   created_at: string | null
   updated_at: string | null
@@ -240,6 +291,7 @@ export interface SearchProfileInput {
     term: string
     weight: number
   }[]
+  places?: PlaceValue[]
   remote: SearchProfileRemote[]
 }
 

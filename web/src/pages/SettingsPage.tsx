@@ -1,7 +1,8 @@
-import { useEffect, useState, type DragEvent, type FormEvent } from 'react'
+import { Fragment, useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
 import { APP_STATES, appLabel, BUCKET_LABELS, remoteLabel } from '../format'
 import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
+import { ActionIcon } from '../components/icons'
 import { currentRouteQuery, replaceRouteQuery } from '../router'
 import {
   OFFER_SECTION_REGISTRY,
@@ -19,6 +20,8 @@ import type {
   ApplicationAgeRule,
   ApplicationAgeRuleInput,
   BucketScale,
+  PlaceKind,
+  PlaceNode,
   RemotePolicy,
   SearchProfile,
   SearchProfileInput,
@@ -39,8 +42,7 @@ const REMOTE_POLICIES_UI: RemotePolicy[] = ['remote', 'hybrid', 'onsite', 'unkno
 type TabID =
   | 'profile'
   | 'title'
-  | 'location'
-  | 'description'
+  | 'places'
   | 'remote'
   | 'tracking'
   | 'layout'
@@ -48,8 +50,7 @@ type TabID =
 const TABS: { id: TabID; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'title', label: 'Title terms' },
-  { id: 'location', label: 'Location terms' },
-  { id: 'description', label: 'Description' },
+  { id: 'places', label: 'Places' },
   { id: 'remote', label: 'Remote' },
   { id: 'tracking', label: 'Tracking' },
   { id: 'layout', label: 'Layout' },
@@ -57,9 +58,13 @@ const TABS: { id: TabID; label: string }[] = [
 
 const TAB_IDS = TABS.map((tab) => tab.id)
 
+// The old term tabs are gone; a bookmarked URL opens the Places editor.
+const LEGACY_TABS: Record<string, TabID> = { location: 'places', description: 'places' }
+
 function readTab(): TabID {
-  const raw = currentRouteQuery().get('tab')
-  return TAB_IDS.includes(raw as TabID) ? (raw as TabID) : 'profile'
+  const raw = currentRouteQuery().get('tab') ?? ''
+  const mapped = LEGACY_TABS[raw] ?? (raw as TabID)
+  return TAB_IDS.includes(mapped) ? mapped : 'profile'
 }
 
 function writeTab(tab: TabID): void {
@@ -72,8 +77,7 @@ function writeTab(tab: TabID): void {
 // the offending field, so the error is never hidden behind another tab.
 function tabForServerError(message: string): TabID | null {
   if (/title term/i.test(message)) return 'title'
-  if (/location term/i.test(message)) return 'location'
-  if (/description term/i.test(message)) return 'description'
+  if (/place|kind/i.test(message)) return 'places'
   if (/remote/i.test(message)) return 'remote'
   if (/age|threshold|clock|tracking/i.test(message)) return 'tracking'
   if (/profile name|\bname\b/i.test(message)) return 'profile'
@@ -100,8 +104,9 @@ export function mapBucket(bucket: TermBucket, to: BucketScale): TermBucket {
   return bucket
 }
 
-// bucketWeight is the default numeric weight of a bucket. Title and
-// location/description use separate scales, matching the seeded profile.
+// bucketWeight is the default numeric weight of a bucket. The editor uses
+// the title scale; the legacy location/description scale is retained for
+// mapping old input, not for scoring.
 export function bucketWeight(affinity: TermAffinity, bucket: TermBucket): number {
   const title = affinity === 'title'
   switch (bucket) {
@@ -153,6 +158,79 @@ function remoteMap(p: SearchProfile): Record<RemotePolicy, boolean> {
   return out
 }
 
+function placeKey(placeID: number): string {
+  return String(placeID)
+}
+
+export function childKinds(parent: PlaceNode['kind']): PlaceKind[] {
+  switch (parent) {
+    case 'globe':
+      return ['region', 'timezone']
+    case 'region':
+      return ['region', 'country', 'timezone']
+    case 'country':
+      return ['city']
+    default:
+      return []
+  }
+}
+
+function placeValuesFromProfile(p: SearchProfile): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const value of p.places ?? []) out[placeKey(value.place_id)] = value.value
+  return out
+}
+
+interface FlatPlace {
+  node: PlaceNode
+  depth: number
+  parent: PlaceNode | null
+}
+
+const COLLAPSED_PLACES_KEY = 'jobwatch.places.collapsed'
+
+function readCollapsedPlaces(): Set<number> {
+  try {
+    const raw = window.localStorage.getItem(COLLAPSED_PLACES_KEY)
+    const ids = raw ? (JSON.parse(raw) as unknown) : []
+    return new Set(Array.isArray(ids) ? ids.filter((id): id is number => typeof id === 'number') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function writeCollapsedPlaces(ids: Set<number>): void {
+  try {
+    window.localStorage.setItem(COLLAPSED_PLACES_KEY, JSON.stringify([...ids]))
+  } catch {
+    // Storage can be unavailable; collapsing still works for this visit.
+  }
+}
+
+function flattenPlaces(roots: PlaceNode[]): FlatPlace[] {
+  const out: FlatPlace[] = []
+  const walk = (nodes: PlaceNode[], depth: number, parent: PlaceNode | null) => {
+    for (const node of nodes) {
+      out.push({ node, depth, parent })
+      walk(node.children, depth + 1, node)
+    }
+  }
+  walk(roots, 0, null)
+  return out
+}
+
+function visiblePlaces(roots: PlaceNode[], collapsed: Set<number>): FlatPlace[] {
+  const out: FlatPlace[] = []
+  const walk = (nodes: PlaceNode[], depth: number, parent: PlaceNode | null) => {
+    for (const node of nodes) {
+      out.push({ node, depth, parent })
+      if (!collapsed.has(node.id)) walk(node.children, depth + 1, node)
+    }
+  }
+  walk(roots, 0, null)
+  return out
+}
+
 export function SettingsPage({
   onNotice,
 }: {
@@ -164,6 +242,16 @@ export function SettingsPage({
   const [locationLabel, setLocationLabel] = useState('')
   const [scale, setScale] = useState<BucketScale>('five')
   const [terms, setTerms] = useState<EditableTerm[]>([])
+  const [places, setPlaces] = useState<PlaceNode[]>([])
+  const [placeValues, setPlaceValues] = useState<Record<string, number>>({})
+  const [newPlaceParentID, setNewPlaceParentID] = useState(0)
+  const [newPlaceKind, setNewPlaceKind] = useState<PlaceKind>('city')
+  const [newPlaceName, setNewPlaceName] = useState('')
+  const [renamingID, setRenamingID] = useState<number | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [aliasPlaceID, setAliasPlaceID] = useState<number | null>(null)
+  const [aliasDraft, setAliasDraft] = useState('')
+  const [collapsedPlaces, setCollapsedPlaces] = useState<Set<number>>(readCollapsedPlaces)
   const [remote, setRemote] = useState<Record<RemotePolicy, boolean>>({
     remote: true,
     hybrid: false,
@@ -202,7 +290,23 @@ export function SettingsPage({
         setLocationLabel(def.location_label)
         setScale(def.bucket_scale)
         setTerms(editableTerms(def))
+        setPlaceValues(placeValuesFromProfile(def))
         setRemote(remoteMap(def))
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errorMessage(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .listPlaces()
+      .then((r) => {
+        if (!cancelled) setPlaces(r.places)
       })
       .catch((e) => {
         if (!cancelled) setError(errorMessage(e))
@@ -379,13 +483,11 @@ export function SettingsPage({
     if (name.trim() === '') {
       problems.push({ tab: 'profile', message: 'Profile name is required.' })
     }
-    for (const affinity of ['title', 'location', 'description'] as TermAffinity[]) {
-      if (terms.some((t) => t.affinity === affinity && t.term.trim() === '')) {
-        problems.push({
-          tab: affinity,
-          message: 'Every term needs a value; remove empty rows or fill them in.',
-        })
-      }
+    if (terms.some((t) => t.affinity === 'title' && t.term.trim() === '')) {
+      problems.push({
+        tab: 'title',
+        message: 'Every term needs a value; remove empty rows or fill them in.',
+      })
     }
     if (problems.length > 0) {
       const next: Partial<Record<TabID, string>> = {}
@@ -408,6 +510,10 @@ export function SettingsPage({
         term: t.term.trim(),
         weight: t.weight,
       })),
+      places: Object.entries(placeValues).map(([id, value]) => ({
+        place_id: Number(id),
+        value,
+      })),
       remote: REMOTE_POLICIES_UI.map((policy) => ({ policy, accepted: remote[policy] })),
     }
     setSaving(true)
@@ -416,6 +522,7 @@ export function SettingsPage({
       setProfile(r.profile)
       setName(r.profile.name)
       setTerms(editableTerms(r.profile))
+      setPlaceValues(placeValuesFromProfile(r.profile))
       setRemote(remoteMap(r.profile))
       setTabErrors({})
       onNotice('success', 'Search profile saved. Offer affinities update on the next view.')
@@ -441,17 +548,175 @@ export function SettingsPage({
   }
 
   const buckets = profileBuckets(scale)
-  const section = (affinity: TermAffinity, explanation: string) => {
-    const list = terms.filter((t) => t.affinity === affinity)
+  const flatPlaces = flattenPlaces(places)
+  const renderedPlaces = visiblePlaces(places, collapsedPlaces)
+  const placeParents = new Map<number, PlaceNode | null>()
+  for (const row of flatPlaces) placeParents.set(row.node.id, row.parent)
+  const parentOptions = flatPlaces.filter((row) => childKinds(row.node.kind).length > 0)
+  const addParent = parentOptions.find((row) => row.node.id === newPlaceParentID) ?? parentOptions[0]
+  const addKinds = addParent ? childKinds(addParent.node.kind) : []
+  const addKind: PlaceKind = addKinds.includes(newPlaceKind)
+    ? newPlaceKind
+    : (addKinds[0] ?? 'city')
+
+  function toggleCollapsed(placeID: number) {
+    setCollapsedPlaces((current) => {
+      const next = new Set(current)
+      if (next.has(placeID)) next.delete(placeID)
+      else next.add(placeID)
+      writeCollapsedPlaces(next)
+      return next
+    })
+  }
+
+  function inheritedValue(node: PlaceNode): { value: number; from: string } | null {
+    let parent = placeParents.get(node.id) ?? null
+    while (parent) {
+      const value = placeValues[placeKey(parent.id)]
+      if (value !== undefined) return { value, from: parent.name }
+      parent = placeParents.get(parent.id) ?? null
+    }
+    return null
+  }
+
+  function setPlaceValue(placeID: number, raw: string) {
+    setPlaceValues((current) => {
+      const next = { ...current }
+      const key = placeKey(placeID)
+      if (raw.trim() === '') {
+        delete next[key]
+      } else {
+        const value = Number(raw)
+        if (Number.isFinite(value)) next[key] = value
+      }
+      return next
+    })
+  }
+
+  function clearPlaceValue(placeID: number) {
+    setPlaceValues((current) => {
+      const next = { ...current }
+      delete next[placeKey(placeID)]
+      return next
+    })
+  }
+
+  async function refreshPlaces(): Promise<PlaceNode[]> {
+    const r = await api.listPlaces()
+    setPlaces(r.places)
+    return r.places
+  }
+
+  async function addPlace() {
+    const parent = flatPlaces.find((row) => row.node.id === newPlaceParentID) ?? flatPlaces[0]
+    if (!parent) {
+      onNotice('error', 'Choose a parent place first.')
+      return
+    }
+    const allowed = childKinds(parent.node.kind)
+    if (allowed.length === 0) {
+      onNotice('error', `${parent.node.name} cannot contain another place.`)
+      return
+    }
+    const kind = allowed.includes(newPlaceKind) ? newPlaceKind : allowed[0]
+    const name = newPlaceName.trim()
+    if (name === '') {
+      onNotice('error', 'Enter a name for the new place.')
+      return
+    }
+    try {
+      await api.createPlace({ parent_id: parent.node.id, name, kind })
+      setNewPlaceName('')
+      await refreshPlaces()
+      onNotice('success', `${name} added under ${parent.node.name}.`)
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  function startRename(node: PlaceNode) {
+    setRenamingID(node.id)
+    setRenameDraft(node.name)
+  }
+
+  async function saveRename(node: PlaceNode) {
+    const name = renameDraft.trim()
+    if (name === '') {
+      onNotice('error', 'Place name is required.')
+      return
+    }
+    try {
+      await api.updatePlace(node.id, { name })
+      setRenamingID(null)
+      await refreshPlaces()
+      onNotice('success', 'Place renamed.')
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  function startAliases(node: PlaceNode) {
+    setAliasPlaceID(node.id)
+    setAliasDraft('')
+  }
+
+  async function addAlias(node: PlaceNode) {
+    const alias = aliasDraft.trim()
+    if (alias === '') return
+    try {
+      await api.addPlaceAlias(node.id, alias)
+      setAliasDraft('')
+      await refreshPlaces()
+      onNotice('success', `Alias added to ${node.name}.`)
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  async function removeAlias(node: PlaceNode, alias: string) {
+    try {
+      await api.deletePlaceAlias(node.id, alias)
+      await refreshPlaces()
+      onNotice('success', `Alias removed from ${node.name}.`)
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  function requestDeletePlace(node: PlaceNode) {
+    if (node.children.length > 0) {
+      onNotice(
+        'error',
+        `Cannot delete ${node.name}: remove its children first (${node.children
+          .map((child) => child.name)
+          .join(', ')}).`,
+      )
+      return
+    }
+    setConfirm({
+      title: `Delete ${node.name}`,
+      message:
+        'The place, its aliases and its profile values will be removed. Offers are untouched: they store location text and become unmapped on the next read.',
+      confirmLabel: 'Delete place',
+      danger: true,
+      onConfirm: async () => {
+        await api.deletePlace(node.id)
+        setPlaceValues((current) => {
+          const next = { ...current }
+          delete next[placeKey(node.id)]
+          return next
+        })
+        await refreshPlaces()
+        onNotice('success', `${node.name} deleted.`)
+      },
+    })
+  }
+
+  const titleSection = (explanation: string) => {
+    const list = terms.filter((t) => t.affinity === 'title')
     return (
       <fieldset className="profile-section">
-        <legend>
-          {affinity === 'title'
-            ? 'Title terms'
-            : affinity === 'location'
-              ? 'Location terms'
-              : 'Description terms'}
-        </legend>
+        <legend>Title terms</legend>
         <p className="hint">{explanation}</p>
         <table className="grid profile-terms">
           <thead>
@@ -467,14 +732,14 @@ export function SettingsPage({
               <tr key={t.key}>
                 <td>
                   <input
-                    aria-label={`${affinity} term`}
+                    aria-label="title term"
                     value={t.term}
                     onChange={(e) => setTerm(t.key, { term: e.target.value })}
                   />
                 </td>
                 <td>
                   <select
-                    aria-label={`${affinity} bucket for ${t.term || 'new term'}`}
+                    aria-label={`title bucket for ${t.term || 'new term'}`}
                     value={t.bucket}
                     onChange={(e) => changeBucket(t, e.target.value as TermBucket)}
                   >
@@ -488,7 +753,7 @@ export function SettingsPage({
                 <td>
                   <input
                     type="number"
-                    aria-label={`${affinity} weight for ${t.term || 'new term'}`}
+                    aria-label={`title weight for ${t.term || 'new term'}`}
                     value={t.weight}
                     onChange={(e) => setTerm(t.key, { weight: Number(e.target.value) })}
                   />
@@ -502,8 +767,8 @@ export function SettingsPage({
             ))}
           </tbody>
         </table>
-        <button type="button" onClick={() => addTerm(affinity)}>
-          Add {affinity} term
+        <button type="button" onClick={() => addTerm('title')}>
+          Add title term
         </button>
       </fieldset>
     )
@@ -591,28 +856,253 @@ export function SettingsPage({
             )}
 
             {activeTab === 'title' &&
-              section(
-                'title',
+              titleSection(
                 'Positive title terms raise title affinity, negative terms lower it. Neutral terms only appear in the reasons.',
               )}
 
-            {activeTab === 'location' &&
-              section(
-                'location',
-                'Location terms match the offer location. Positive terms add evidence for the target geography, negative terms subtract it.',
-              )}
-
-            {activeTab === 'description' && (
-              <>
-                <p className="hint">
-                  Description terms add weaker location evidence only. They never change the
-                  detected remote policy.
-                </p>
-                {section(
-                  'description',
-                  'Description terms are matched against the offer description and add to location affinity. They do not affect remote detection.',
-                )}
-              </>
+            {activeTab === 'places' && (
+              <fieldset className="profile-section">
+                <legend>Places</legend>
+                <div className="hint">
+                  <p>
+                    A place value is an <strong>employment-fit</strong> score: how plausible it is
+                    that an employer based there can employ you, given where you live. A higher
+                    value means a more plausible employer base.
+                  </p>
+                  <p>
+                    A deeper place should carry the stronger value: a more specific match is a
+                    stronger statement.
+                  </p>
+                  <p>
+                    A place without its own value inherits the nearest ancestor's value. Clearing an
+                    explicit value falls back to that ancestor.
+                  </p>
+                  <p>
+                    These values affect location affinity only and never change the detected remote
+                    policy. Location text matching no place scores nothing and is reported as
+                    unmapped.
+                  </p>
+                  <p>
+                    The score is a hint, not a guarantee: it does not verify work authorization or
+                    whether the employer only hires in its own country.
+                  </p>
+                </div>
+                <div className="filters place-admin">
+                  <label>
+                    Add under
+                    <select
+                      aria-label="New place parent"
+                      value={addParent?.node.id ?? ''}
+                      onChange={(e) => {
+                        const parentID = Number(e.target.value)
+                        setNewPlaceParentID(parentID)
+                        const parent = flatPlaces.find((row) => row.node.id === parentID)
+                        const kinds = parent ? childKinds(parent.node.kind) : []
+                        if (kinds.length > 0 && !kinds.includes(newPlaceKind)) setNewPlaceKind(kinds[0])
+                      }}
+                    >
+                      {parentOptions.map(({ node, depth }) => (
+                        <option key={node.id} value={node.id}>
+                          {'—'.repeat(depth)} {node.name} ({node.kind})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Kind
+                    <select
+                      aria-label="New place kind"
+                      value={addKind}
+                      onChange={(e) => setNewPlaceKind(e.target.value as PlaceKind)}
+                      disabled={addKinds.length === 0}
+                    >
+                      {addKinds.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {kind}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Name
+                    <input
+                      aria-label="New place name"
+                      value={newPlaceName}
+                      onChange={(e) => setNewPlaceName(e.target.value)}
+                    />
+                  </label>
+                  <button type="button" onClick={() => void addPlace()} disabled={addKinds.length === 0}>
+                    Add place
+                  </button>
+                </div>
+                <table className="grid place-tree">
+                  <thead>
+                    <tr>
+                      <th>Place</th>
+                      <th>Fit</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {renderedPlaces.map(({ node, depth }) => {
+                      const key = placeKey(node.id)
+                      const explicit = placeValues[key]
+                      const inherited = inheritedValue(node)
+                      const weaker =
+                        explicit !== undefined && inherited !== null && explicit < inherited.value
+                      return (
+                        <Fragment key={node.id}>
+                          <tr data-place-id={node.id}>
+                            <td style={{ paddingLeft: `${depth * 16}px` }}>
+                              {node.children.length > 0 ? (
+                                <button
+                                  type="button"
+                                  className="icon-button place-caret"
+                                  aria-label={`${collapsedPlaces.has(node.id) ? 'Expand' : 'Collapse'} ${node.name}`}
+                                  aria-expanded={!collapsedPlaces.has(node.id)}
+                                  title={`${collapsedPlaces.has(node.id) ? 'Expand' : 'Collapse'} ${node.name}`}
+                                  onClick={() => toggleCollapsed(node.id)}
+                                >
+                                  <ActionIcon name="chevron" />
+                                </button>
+                              ) : (
+                                <span className="place-caret-spacer" aria-hidden="true" />
+                              )}
+                              {renamingID === node.id ? (
+                                <>
+                                  <input
+                                    aria-label={`Rename ${node.name}`}
+                                    value={renameDraft}
+                                    onChange={(e) => setRenameDraft(e.target.value)}
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label={`Save rename ${node.name}`}
+                                    onClick={() => void saveRename(node)}
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Cancel rename ${node.name}`}
+                                    onClick={() => setRenamingID(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  {node.name} <span className="muted">{node.kind}</span>
+                                </>
+                              )}
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                min={-100}
+                                max={100}
+                                aria-label={`${node.name} value`}
+                                value={explicit ?? ''}
+                                placeholder={inherited ? String(inherited.value) : ''}
+                                onChange={(e) => setPlaceValue(node.id, e.target.value)}
+                              />
+                              {explicit === undefined && inherited && (
+                                <span className="muted">
+                                  {' '}
+                                  inherited from {inherited.from}: {inherited.value}
+                                </span>
+                              )}
+                              {explicit !== undefined && (
+                                <button
+                                  type="button"
+                                  className="icon-button"
+                                  aria-label={`Clear ${node.name} value`}
+                                  title={`Clear ${node.name} value`}
+                                  onClick={() => clearPlaceValue(node.id)}
+                                >
+                                  <ActionIcon name="dismiss" />
+                                </button>
+                              )}
+                              {weaker && inherited && (
+                                <span className="hint">
+                                  {' '}
+                                  Weaker than {inherited.from} ({inherited.value})
+                                </span>
+                              )}
+                            </td>
+                            <td className="place-actions">
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={`Rename ${node.name} place`}
+                                title={`Rename ${node.name}`}
+                                onClick={() => startRename(node)}
+                              >
+                                <ActionIcon name="edit" />
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={`Edit aliases for ${node.name}`}
+                                title={`Edit aliases for ${node.name}`}
+                                onClick={() => startAliases(node)}
+                              >
+                                <ActionIcon name="alias" />
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-button danger"
+                                aria-label={`Delete ${node.name} place`}
+                                title={`Delete ${node.name}`}
+                                onClick={() => requestDeletePlace(node)}
+                              >
+                                <ActionIcon name="trash" />
+                              </button>
+                            </td>
+                          </tr>
+                          {aliasPlaceID === node.id && (
+                            <tr className="alias-row">
+                              <td colSpan={3}>
+                                <div className="hint">
+                                  Aliases match location text and save immediately in the shared
+                                  vocabulary.
+                                </div>
+                                <ul className="alias-list">
+                                  {node.aliases.map((alias) => (
+                                    <li key={alias}>
+                                      {alias}{' '}
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove alias ${alias} of ${node.name}`}
+                                        onClick={() => void removeAlias(node, alias)}
+                                      >
+                                        Remove
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                                <input
+                                  aria-label={`New alias for ${node.name}`}
+                                  value={aliasDraft}
+                                  onChange={(e) => setAliasDraft(e.target.value)}
+                                  placeholder="add an alias"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Add alias to ${node.name}`}
+                                  onClick={() => void addAlias(node)}
+                                >
+                                  Add alias
+                                </button>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </fieldset>
             )}
 
             {activeTab === 'remote' && (

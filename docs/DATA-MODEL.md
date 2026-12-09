@@ -5,8 +5,8 @@ numbered migrations in `migrations/` (embedded in the binary) and
 tracked in `schema_migrations`. All timestamps are RFC3339 TEXT in UTC,
 second precision. Enum-like TEXT columns on the core tables are validated
 in Go (`internal/model`), not with CHECK constraints, so new values do not
-require a table rebuild. The timeline and age-rule tables below use CHECK
-constraints for their small fixed vocabularies.
+require a table rebuild. The timeline, age-rule and place tables below
+use CHECK constraints for their small fixed vocabularies.
 
 ## Migrations
 
@@ -35,6 +35,10 @@ constraints for their small fixed vocabularies.
 | 0021 | `0021_backfill_source_company.sql` | OpenSpec change `source-company-attribution`: data-only, idempotent backfill of `sources.config_json.company` for sources without a declaration whose usable offers all resolve to exactly one company. The company's display name is copied with `json_set`; malformed config and existing declarations are skipped, and sources with no offers or several companies are unchanged. Every other config key is preserved |
 | 0022 | `0022_offer_visibility.sql` | OpenSpec change `offers-focus`: additive `ALTER TABLE job_offers ADD COLUMN hidden_at TEXT`. NULL means visible; a value is the UTC RFC3339 time the user hid the offer. Existing rows read as visible. The column is independent of `offer_state` and `application_state` |
 | 0023 | `0023_drop_fts.sql` | OpenSpec change `offers-substring-search`: drops the `job_offers_fts` and `notes_fts` FTS5 tables and their six triggers. The base tables keep every row. Dropping a table only frees pages; `jobwatch vacuum` reclaims the file space. Rollback is the pre-migration backup |
+| 0024 | `0024_place_hierarchy.sql` | OpenSpec change `location-place-hierarchy`: creates the shared place vocabulary `places` (single-parent tree, `kind` checked, one root), `place_aliases` (unique normalized alias) and the first `search_profile_places` value table; seeds 71 places and 83 aliases from the 0015 terms. Additive: legacy term rows stay in place and are no longer read |
+| 0025 | `0025_single_fit_value.sql` | OpenSpec change `location-place-hierarchy`, group 9: rebuilds `search_profile_places` as one `fit` value per profile and place (no axis column), moves the timezone nodes under Europe, and reseeds the default profile with the 13-value ladder (France 50, Europe/EMEA 35, UK/Switzerland 25, globe 20, distant regions/countries 0). Rollback requires the pre-migration backup |
+| 0026 | `0026_place_sort_order.sql` | Data-only tree-order fix: gives Europe's timezone rows sort orders 110–140 so they follow the country rows instead of interleaving. Names, parents, aliases and values are unchanged |
+| 0027 | `0027_emea_parent_of_europe.sql` | Data-only graph-order fix: moves Europe under EMEA and orders the globe's remaining children (EMEA, APAC, LATAM, North America). EMEA and Europe both carry 35, so inherited values and every offer are unchanged |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -313,7 +317,7 @@ selection. The schema supports several profiles; the UI edits one.
 | id | INTEGER PK | autoincrement |
 | name | TEXT NOT NULL | display name; validated non-empty in Go |
 | title_label | TEXT NOT NULL DEFAULT '' | optional heading for the title term list |
-| location_label | TEXT NOT NULL DEFAULT '' | optional heading for the location term list |
+| location_label | TEXT NOT NULL DEFAULT '' | optional heading for the Places editor |
 | bucket_scale | TEXT NOT NULL DEFAULT 'five' | `three` (`positive` `neutral` `negative`) or `five` (`strong_positive` `mild_positive` `neutral` `mild_negative` `strong_negative`). A display choice: the scorer always adds `search_profile_terms.weight` |
 | is_default | INTEGER NOT NULL DEFAULT 0 | 0/1; a partial unique index `idx_search_profiles_default` allows at most one default |
 | created_at, updated_at | TEXT NOT NULL | |
@@ -329,7 +333,7 @@ location label `France / full remote`, five-bucket scale.
 |---|---|---|
 | id | INTEGER PK | autoincrement |
 | profile_id | INTEGER NOT NULL → search_profiles ON DELETE CASCADE | |
-| affinity | TEXT NOT NULL | `title`, `location` or `description` (validated in Go). Description terms add location evidence only |
+| affinity | TEXT NOT NULL | `title`, `location` or `description` (validated in Go). Since the place-vocabulary change only `title` rows are loaded, written or scored; `location` and `description` rows are legacy and kept for rollback |
 | bucket | TEXT NOT NULL | display label; must belong to the profile's `bucket_scale` |
 | term | TEXT NOT NULL | term as entered (outer whitespace trimmed). Matching normalizes with `model.NormalizeKeywords` |
 | weight | INTEGER NOT NULL | score added when the term matches. Neutral terms must be 0; a non-neutral bucket needs a non-zero weight |
@@ -339,7 +343,8 @@ location label `France / full remote`, five-bucket scale.
 `idx_search_profile_terms_profile(profile_id, affinity, sort_order)`.
 Validation rejects empty terms, duplicate terms after normalization,
 buckets outside the scale and neutral/non-neutral weight mismatches. A
-profile update replaces these rows in one transaction.
+profile update replaces its `title` rows in one transaction and leaves the
+legacy `location` and `description` rows untouched.
 
 The seed copies the former hardcoded tables exactly: 35 title terms
 (strong positive 60, weak technology/role terms 15–25, management −20,
@@ -359,6 +364,92 @@ clearly incompatible countries −35) and 15 description terms (5–20).
 check, never a weighted score: `job_offers.remote_policy` is detected from
 the offer text and `accepted` says whether the current profile wants it.
 The seed accepts `remote` and `unknown` and rejects `hybrid` and `onsite`.
+
+### places
+
+The shared place vocabulary. Every profile matches against the same
+hierarchy and aliases.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | autoincrement; the seed uses stable explicit ids |
+| parent_id | INTEGER NULL → places ON DELETE (no action) | NULL only for the single root; a place has at most one parent |
+| name | TEXT NOT NULL | display name and the source of the default alias |
+| kind | TEXT NOT NULL | `globe`, `region`, `country`, `city` or `timezone` (CHECK) |
+| sort_order | INTEGER NOT NULL DEFAULT 0 | position among siblings in the Places tree |
+
+`idx_places_single_root` is a partial unique index on `(parent_id IS NULL)
+WHERE parent_id IS NULL`, so at most one root row exists. A place cannot
+gain a second parent because `parent_id` is a single column; a cycle is
+rejected by the `internal/places` loader when the graph is loaded, because
+SQLite cannot express it as a table constraint. `idx_places_parent` orders
+children.
+
+The 0024 seed has 71 places: Globe (root), seven regions (Europe, EMEA,
+APAC, LATAM, North America, Asia, Oceania), 19 countries, 40 cities and
+four timezones. EMEA is the only region directly under the globe besides
+APAC, LATAM and North America; Europe hangs under EMEA, Asia and Oceania
+under APAC, and the four timezones under Europe after the country rows in
+tree order.
+North America, Asia and Oceania carry an explicit fit of 0, so an unknown
+country in those regions does not inherit the globe's 20.
+
+The vocabulary is editable. A new place needs an existing parent and a
+kind the parent allows: globe → region/timezone; region →
+region/country/timezone; country → city; cities and timezones are leaves.
+Moving a place under its own descendant is rejected, and a kind that
+cannot hold the current children is rejected. The globe root cannot change
+parent or kind and cannot be deleted. A leaf delete removes the place, its
+aliases and all `search_profile_places` rows in one transaction; a delete
+with children is refused. Offers store location text, never place IDs, so
+no offer row changes.
+
+### place_aliases
+
+What location text is matched against. Aliases are matched after
+`model.NormalizeKeywords` (case, accents, punctuation and whitespace
+normalized) as whole tokens.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | autoincrement |
+| place_id | INTEGER NOT NULL → places ON DELETE CASCADE | |
+| alias | TEXT NOT NULL | alias as entered (seed values are already lowercase) |
+| alias_normalized | TEXT NOT NULL UNIQUE | normalized form used for matching; one owner per normalized alias |
+
+`idx_place_aliases_place` lists the aliases of a place. The seed gives
+every place at least one alias and uses 83 rows. Equivalent terms share
+one node: `europe` / `european union` / `eu`; `worldwide` / `global` /
+`anywhere` (Globe); `latam` / `south america`; `central european time` /
+`cet` / `cest`; and `european time zones` / `eu time zones` /
+`paris time`.
+
+### search_profile_places
+
+The per-profile employment-fit values that location affinity is built
+from. The hierarchy is shared; these values are not.
+
+| Column | Type | Notes |
+|---|---|---|
+| profile_id | INTEGER NOT NULL → search_profiles ON DELETE CASCADE | |
+| place_id | INTEGER NOT NULL → places ON DELETE CASCADE | |
+| value | INTEGER NOT NULL | employment fit, −100..100; CHECK |
+
+`PRIMARY KEY(profile_id, place_id)` allows at most one value per place.
+`idx_search_profile_places_place` supports deleting a place's values.
+Values are absolute: the contribution of a place is the value of the
+nearest place in its ancestor-or-self chain that has an explicit value,
+never a sum along the path. A higher value means a more plausible
+employer base for the user; it is not a residence preference and does
+not change with the offer's remote policy.
+
+Migration 0025 gives the default profile 13 explicit values: France 50,
+Europe and EMEA 35, United Kingdom and Switzerland 25, the globe 20, and
+APAC, LATAM, North America, Asia, Oceania, United States and Canada at 0.
+Cities, timezones and every other country store no row and inherit:
+`Paris` is 50 through France, `Berlin` is 35 through Europe, and `CET` is
+35 through Europe. The explicit zeros for the distant regions stop an
+unknown country there from inheriting "worldwide is fine".
 
 ### Manual description edits
 
@@ -668,8 +759,10 @@ an identity carrier, it is not used for matching, and two offers may
 share one. Do not add new dependencies on its uniqueness.
 
 - The base fingerprint has no bucket.
-- `model.LocationBucket`: first location segment (split on `, ; | / ( )`
-  and `" - "`), normalized; if that segment is only a workplace word
+- `model.LocationBucket`: first location segment from
+  `model.SplitLocation` (split on `, ; · | / ( )` and `" - "`),
+  normalized; a middle dot stays inside the bucket segment for fingerprint
+  compatibility. If that segment is only a workplace word
   (`remote`, `hybrid`, `onsite`, `anywhere`, `teletravail`, …), the next
   segment is appended (`"Remote, United States"` → `remote united states`).
   Empty = unknown.

@@ -239,16 +239,24 @@ request without a reclassification pass.
     "title": "Site Reliability Engineer", "location": "Paris, France",
     "remote_policy": "remote", "remote_policy_accepted": true,
     "url": "https://boards.greenhouse.io/acme/jobs/7",
-    "title_affinity": 85, "location_affinity": 60,
+    "title_affinity": 85, "location_affinity": 50,
     "match_reasons": {
       "title": [
         { "term": "site reliability", "weight": 60, "bucket": "strong_positive" },
         { "term": "reliability", "weight": 25, "bucket": "mild_positive" }
       ],
-      "location": [
-        { "term": "france", "weight": 35, "bucket": "strong_positive" },
-        { "term": "paris", "weight": 25, "bucket": "mild_positive" }
-      ]
+      "location": {
+        "score": 50,
+        "winner": {
+          "alternative": "Paris, France", "place": "Paris",
+          "value": 50, "policy": "unknown"
+        },
+        "alternatives": [
+          { "alternative": "Paris, France", "place": "Paris", "value": 50, "policy": "unknown" }
+        ],
+        "unmapped": [],
+        "source": "location"
+      }
     },
     "offer_state": "active", "application_state": "applied",
     "first_seen_at": "2026-11-10T08:00:00Z",
@@ -266,10 +274,16 @@ request without a reclassification pass.
 `remote_policy` is the offer fact derived by the fixed detector;
 `remote_policy_accepted` says whether the selected profile accepts it.
 `title_affinity` and `location_affinity` are computed from the current
-profile on every read (0–100) and are never stored. `match_reasons` lists
-the profile terms that matched, with weight and bucket; neutral terms
-appear with weight 0. The legacy `title_confidence`,
-`location_confidence` and stored reason JSON are gone from the response.
+profile on every read (0–100) and are never stored. `match_reasons.title`
+lists the profile terms that matched, with weight and bucket; neutral
+terms appear with weight 0. `match_reasons.location` is not a term list:
+it carries the score, the winning alternative (`alternative`, `place`,
+`value`, `policy`), every resolved alternative, the unmapped alternatives
+and `source` (`location`, `description`, or `""`). The value is the
+place's employment-fit contribution; the policy never changes it. The
+winner is `null` when nothing resolved. The legacy
+`title_confidence`, `location_confidence` and stored reason JSON are gone
+from the response.
 
 `staleness` is computed at read time from `application_age_rules`:
 `level` is `ok`, `warn` or `stale`, `days` is the whole 24-hour age that
@@ -761,11 +775,13 @@ unknown or malformed.
 
 ## Search profiles
 
-Profiles store the user's title, location and description terms with
-weights, the bucket scale and the accepted remote policies. Title and
-location affinity is computed from a profile at read time; changing a
-profile changes the next offer read with no reclassification. Offer
-queries use the default profile when `profile_id` is absent.
+Profiles store weighted title terms, absolute employment-fit place values,
+the bucket scale and the accepted remote policies.
+Title affinity and location affinity are computed from a profile at read
+time; changing a profile changes the next offer read with no
+reclassification. Offer queries use the default profile when `profile_id`
+is absent. The legacy `location` and `description` term rows are kept in
+the database for rollback but are never returned, written or scored.
 
 ### GET /api/search-profiles
 
@@ -780,6 +796,11 @@ queries use the default profile when `profile_id` is absent.
       { "id": 1, "profile_id": 1, "affinity": "title", "bucket": "strong_positive",
         "term": "platform engineer", "weight": 60, "sort_order": 0 }
     ],
+    "places": [
+      { "place_id": 10, "value": 50 },
+      { "place_id": 2, "value": 35 },
+      { "place_id": 1, "value": 20 }
+    ],
     "remote": [
       { "policy": "remote", "accepted": true },
       { "policy": "hybrid", "accepted": false },
@@ -792,9 +813,10 @@ queries use the default profile when `profile_id` is absent.
 }
 ```
 
-Ordered default first, then by name. `affinity` is `title`, `location` or
-`description`; description terms add location affinity only and never
-change the remote policy.
+Ordered default first, then by name. `terms` contains title terms only
+(`affinity` is always `title` in a response). `places` is the profile's
+absolute employment-fit value per place; the seeded default profile has
+13 values. Use `GET /api/places` for names, kinds, aliases and the hierarchy.
 
 ### GET /api/search-profiles/:id
 
@@ -803,19 +825,24 @@ change the remote policy.
 
 ### PUT /api/search-profiles/:id
 
-Replaces the profile's name, labels, bucket scale, terms and remote
-selection in one transaction; `id`, `is_default` and timestamps are kept
-from the stored row. The body accepts the same profile object returned by
-`GET` (`id`, `profile_id`, `sort_order`, `is_default`, `created_at` and
-`updated_at` are ignored), so a read-modify-write round trip is valid.
+Replaces the profile's name, labels, bucket scale, title terms, place
+values (when sent) and remote selection in one transaction; `id`,
+`is_default` and timestamps are kept from the stored row. The body accepts
+the same profile object returned by `GET` (`id`, `profile_id`,
+`sort_order`, `is_default`, `created_at` and `updated_at` are ignored), so
+a read-modify-write round trip is valid.
 
 ```json
 {
   "name": "Platform / SRE", "title_label": "Platform", "location_label": "France",
   "bucket_scale": "three",
   "terms": [
-    { "affinity": "title", "bucket": "positive", "term": "platform engineer", "weight": 60 },
-    { "affinity": "location", "bucket": "positive", "term": "france", "weight": 35 }
+    { "affinity": "title", "bucket": "positive", "term": "platform engineer", "weight": 60 }
+  ],
+  "places": [
+    { "place_id": 10, "value": 50 },
+    { "place_id": 100, "value": 60 },
+    { "place_id": 2, "value": 35 }
   ],
   "remote": [
     { "policy": "remote", "accepted": true },
@@ -827,11 +854,136 @@ from the stored row. The body accepts the same profile object returned by
 ```
 
 - `200 { "profile": { … } }` with the stored profile.
+- `places` is replaced only when the field is present: omitted keeps the
+  stored values, `[]` clears them, and an array replaces them.
+- `terms` is stored as title terms only. A client may still send
+  `location` or `description` terms; they are accepted for compatibility,
+  ignored, never returned and never scored.
 - `400 validation_failed` for an empty name, an empty term, a duplicate
   term after normalization, a bucket outside the selected scale, a neutral
-  term with a non-zero weight, a non-neutral term with weight 0, or an
-  unknown policy. The stored profile is unchanged.
+  term with a non-zero weight, a non-neutral term with weight 0, an
+  unknown policy, an unknown place id, a place value outside −100..100,
+  or two values for the same place. The stored profile is unchanged.
 - `404 not_found` for an unknown id.
+
+### GET /api/places
+
+The shared place vocabulary as one nested tree. Parents precede children;
+leaf `children` arrays are empty. `aliases` is the matching vocabulary for
+the place (lowercase, already normalized).
+
+```json
+{
+  "places": [ {
+    "id": 1, "name": "Globe", "kind": "globe", "sort_order": 0,
+    "aliases": ["anywhere", "global", "worldwide"],
+    "children": [
+      {
+        "id": 3, "name": "EMEA", "kind": "region", "sort_order": 10,
+        "aliases": ["emea"],
+        "children": [ {
+          "id": 2, "name": "Europe", "kind": "region", "sort_order": 10,
+          "aliases": ["eu", "europe", "european union"],
+          "children": [ {
+            "id": 10, "name": "France", "kind": "country", "sort_order": 10,
+            "aliases": ["france"],
+            "children": [ {
+              "id": 100, "name": "Paris", "kind": "city", "sort_order": 10,
+              "aliases": ["paris"], "children": []
+            } ]
+          } ]
+        } ]
+      },
+      { "id": 4, "name": "APAC", "kind": "region", "sort_order": 20,
+        "aliases": ["apac"], "children": [] },
+      { "id": 5, "name": "LATAM", "kind": "region", "sort_order": 30,
+        "aliases": ["latam", "south america"], "children": [] },
+      { "id": 6, "name": "North America", "kind": "region", "sort_order": 40,
+        "aliases": ["north america"], "children": [] }
+    ]
+  } ]
+}
+```
+
+The example is abridged; the seeded tree also contains countries, cities
+and timezones under these regions, with Europe's timezone rows ordered
+after its countries. `kind` is `globe`, `region`, `country`, `city` or
+`timezone`. The hierarchy is shared by every profile; values are read and
+written through the profile's `places` field.
+
+Allowed children by parent kind:
+
+| Parent kind | Child kinds |
+|---|---|
+| `globe` | `region`, `timezone` |
+| `region` | `region`, `country`, `timezone` |
+| `country` | `city` |
+| `city`, `timezone` | none (leaves) |
+
+### POST /api/places
+
+Creates a child place and its first alias (the name) immediately in the
+shared vocabulary.
+
+```json
+{ "parent_id": 3, "name": "Lyon", "kind": "city" }
+```
+
+- `201 { "place": { … } }` with the new subtree node.
+- `400 validation_failed` for an empty name, an unknown kind, a missing
+  parent, a kind the parent does not allow, or a name whose normalized
+  alias already belongs to a place. Nothing is created.
+- `404 not_found` is not used for a missing parent; it is a validation
+  error.
+
+### PATCH /api/places/:id
+
+Renames a place and optionally moves it or changes its kind. Omitted
+fields are unchanged. Every referenced parent must exist.
+
+```json
+{ "name": "Paris Centre", "parent_id": 10, "kind": "city" }
+```
+
+- `200 { "place": { … } }`.
+- `400 validation_failed` for an empty name, an unknown kind, a parent
+  kind that does not allow the kind, moving a place under its own
+  descendant (cycle), a kind that cannot hold the current children, or a
+  parent/kind change on the globe root. Nothing changes.
+- `404 not_found` for an unknown place id.
+
+### DELETE /api/places/:id
+
+`204`. Deletes a leaf place and removes its aliases and every profile
+value that references it, in one transaction. Offers are untouched: they
+store location text, so offers that used the place become unmapped on the
+next read.
+
+- `400 validation_failed` while the place still has children; the message
+  lists them and nothing changes. The globe root cannot be deleted.
+- `404 not_found` for an unknown place id.
+
+### POST /api/places/:id/aliases
+
+Adds one alias to a place and saves it immediately, because aliases
+belong to the shared vocabulary rather than to a profile.
+
+```json
+{ "alias": "Ville Lumière" }
+```
+
+- `200 { "place": { … } }` with the updated alias list.
+- `400 validation_failed` for an empty alias or one whose normalized form
+  already belongs to any place.
+- `404 not_found` for an unknown place id.
+
+### DELETE /api/places/:id/aliases/:alias
+
+Removes one alias (the path value is URL-decoded, then normalized).
+
+- `200 { "place": { … } }` with the updated alias list.
+- `400 validation_failed` when it is the place's only alias.
+- `404 not_found` for an unknown place or alias.
 
 ## Settings
 

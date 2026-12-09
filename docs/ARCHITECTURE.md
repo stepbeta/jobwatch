@@ -7,18 +7,44 @@ Single Go binary (`cmd/jobwatch`), SQLite via `modernc.org/sqlite`
 
 | Package | Role |
 |---|---|
-| `cmd/jobwatch` | Cobra root + subcommands: `serve`, `scan`, `add-source`, `add-sources`, `list`, `import`, `backup` |
+| `cmd/jobwatch` | Cobra root + subcommands: `serve`, `scan`, `add-source`, `add-sources`, `list`, `import`, `backup`, `vacuum`, `rederive-policy` |
 | `migrations` | Numbered `NNNN_name.sql` files embedded with `go:embed` |
 | `internal/db` | `Open`/`OpenWithOptions` (DSN pragmas: WAL, foreign_keys, busy_timeout 5s, `_txlock=immediate`), migration runner and pending-migration detection, `Backup` (`VACUUM INTO`), queries over a `Querier` (`*sql.DB` or `*sql.Tx`) |
-| `internal/model` | Table structs, enum constants, `normalize.go` (company/title keyword normalization, location bucket, fingerprint, text hash), time helpers |
+| `internal/model` | Table structs, enum constants, `normalize.go` (company/title keyword normalization, shared location splitter and bucket, fingerprint, text hash), time helpers |
+| `internal/places` | Shared place vocabulary: loads and validates the single-parent graph and its aliases, resolves a location segment to one place, and looks up a profile's nearest absolute employment-fit value. Pure after load |
 | `internal/sources` | `Fetcher` interface, `RawOffer`, `Config` (config_json), `Registry`, polite HTTP `Client`, robots.txt parser, URL type detection, adapters |
 | `internal/scan` | Scan pipeline and manual import; depends on `db`, `classify` and `sources`, shared by CLI and API |
 | `internal/importmeta` | Lightweight metadata extraction from a job page (JSON-LD, Open Graph, meta tags, title) for URL imports |
 | `internal/pdfmeta` | Best-effort PDF metadata extraction for offer documents: header version, `/Info` strings and dates, page count. Standard library only; never fails an upload |
 | `internal/classify` | Pure read-time scoring: title affinity, location affinity, fixed remote-policy detector and term reasons, from a search-profile value |
 | `internal/diff` | Small line diff used for snapshot version comparisons |
-| `internal/api` | REST handlers under `/api`: sources, offers, events, notes, companies, import, health |
+| `internal/api` | REST handlers under `/api`: sources, offers, events, notes, companies, search profiles, places, import, health |
 | `web/` | React + TypeScript SPA source and its Go embedding (`Handler`) |
+
+## Place vocabulary (`internal/places`)
+
+`internal/places` owns the shared place graph used for location affinity.
+`Load` reads the `places` and `place_aliases` rows once; `NewVocabulary`
+then validates that the graph has exactly one globe root, one parent per
+place, no cycle, at least one alias per place and one owner per
+normalized alias, and rejects the input otherwise. `Resolve` normalizes a
+location segment with `model.NormalizeKeywords`, matches whole tokens,
+prefers the most specific ancestor-related place and otherwise the longest
+alias span, returning at most one place per segment (so `Berlin, Germany`
+charges Berlin alone and `London, United Kingdom` resolves to London).
+`Value` walks the ancestor-or-self chain and returns the nearest explicit
+employment-fit value without adding anything along the path.
+`LoadValues` reads one profile's absolute values. Only `Load` and
+`LoadValues` perform I/O; resolution and value lookup are pure.
+
+Places and aliases are editable through the API and the Places tab. A new
+place needs an existing parent and a kind the parent allows (globe →
+region/timezone; region → region/country/timezone; country → city; cities
+and timezones are leaves). Moves that would create a cycle, a kind that
+cannot hold the current children, and a parent/kind change on the globe
+root are rejected. Deleting a leaf removes its aliases and profile values
+in one transaction; a delete with children is refused and lists them.
+Offers are never touched because they store location text, not place IDs.
 
 ## Fetching
 
@@ -221,23 +247,25 @@ enabled sources; the CLI adds `--all` and `--source <id>`.
 ## Classification (`internal/classify`)
 
 The classifier is deterministic and pure. It holds no term tables and has
-no I/O: the term weights are user preferences stored in
-`search_profile_terms`, and the caller passes a `model.SearchProfile`.
-The same facts and profile always produce the same result. Nothing is
-scored by an LLM or in the background.
+no I/O: title term weights are user preferences stored in
+`search_profile_terms`, place values in `search_profile_places`, and the
+caller passes a `model.SearchProfile` plus the loaded `places.Vocabulary`.
+The same facts, profile and vocabulary always produce the same result.
+Nothing is scored by an LLM or in the background.
 
 The model separates three things:
 
 - **Facts** on `job_offers`: title, location, description and
   `remote_policy`.
-- **Preferences** in a search profile: title, location and description
-  terms with weights, a 3/5 bucket display scale, and the accepted remote
-  policies.
+- **Preferences** in a search profile: weighted title terms, absolute
+  employment-fit place values, a 3/5 bucket display scale and the accepted
+  remote policies. Legacy location and description term
+  rows stay in the database but are not loaded or scored.
 - **Scores** computed at read time: title affinity, location affinity and
   remote policy acceptance. No affinity score is written to an offer.
 
-`classify.Score(title, location, description, profile)` returns the three
-signals:
+`classify.Score(title, location, description, profile, vocabulary)`
+returns the three signals:
 
 - **Title affinity** (`ScoreTitle`): the offer title is normalized with
   `model.NormalizeTitle`, each `title` term of the profile is matched as a
@@ -245,27 +273,41 @@ signals:
   0–100. Negative terms therefore lower the score and can bury an
   otherwise good title, while neutral terms (weight 0) only appear in the
   reasons.
-- **Location affinity** (`ScoreLocation`): the location is normalized with
-  `model.NormalizeKeywords` and matched against the profile's `location`
-  terms; the description is normalized separately and matched against its
-  `description` terms. Both sets add into one 0–100 score. Description
-  terms add weaker geographical evidence and never influence the remote
-  policy.
-- **Remote policy** (`DeriveRemotePolicy`): a fixed phrase detector over
-  the location and description produces `remote`, `hybrid`, `onsite` or
-  `unknown`. A hybrid phrase, or remote and onsite phrases together, is
-  hybrid. The user cannot edit the phrase lists. `RemoteAccepted` is a
-  profile membership check on the derived policy: remote is a fact plus a
-  checkbox preference, never a weighted score.
+- **Location affinity** (`ScoreLocation`): the location is split into
+  top-level alternatives (`;`, `·`, `|`, `/`, parentheses; a comma and
+  `" - "` stay inside an alternative). Each alternative is resolved to one
+  place with the shared vocabulary: the deepest ancestor-related match
+  wins, otherwise the longest alias span. Every alternative uses that
+  place's single employment-fit value; the offer's remote policy never
+  changes the value, because policy is a separate acceptance gate. Values
+  are nearest-ancestor absolute values, never sums. The highest
+  alternative wins and the score is clamped to 0–100. Description
+  geography is scored only when the location resolves no place; it splits
+  on commas and `" - "` in addition to the hard separators, because prose
+  separates place mentions with commas. It runs through the same place
+  model, never changes a place value or the remote policy, and sets the
+  reason `source` to `description`.
+- **Remote policy** (`DeriveRemotePolicy`): a fixed phrase detector runs
+  on each location alternative independently and on the description as
+  one text. When alternatives disagree, the most permissive policy wins
+  (`remote` > `hybrid` > `onsite` > `unknown`); remote in one alternative
+  and onsite in another do not combine into hybrid. The user cannot edit
+  the phrase lists. `RemoteAccepted` is a profile membership check on the
+  derived policy: remote is a fact plus a checkbox preference, never a
+  weighted score.
 
-Each affinity also returns its reasons as structured matches (term,
-weight, bucket). The API serializes them; the SPA only displays them.
+Location reasons carry the winning alternative, the resolved place, its
+value and that alternative's policy, plus every resolved alternative and
+the unmapped alternatives. Title reasons carry the
+matched term, weight and bucket. The API serializes them; the SPA only
+displays them.
 
 The removed pieces: the Go title/location/description term tables, the
 policy points and caps on the location score, the stored `title_confidence`
 / `location_confidence` / `match_reasons_json` writes, and the
 `jobwatch reclassify` command. A profile edit changes the next read with
-no reclassification pass.
+no reclassification pass; stored `remote_policy` facts are re-derived by
+the later explicit command.
 
 ## Search profiles
 
@@ -275,17 +317,24 @@ separate from the offer facts in `job_offers`:
 | Table | Columns | Relationship |
 |---|---|---|
 | `search_profiles` | `id`, `name`, `title_label`, `location_label`, `bucket_scale`, `is_default`, `created_at`, `updated_at` | root |
-| `search_profile_terms` | `id`, `profile_id`, `affinity` (`title`/`location`/`description`), `bucket`, `term`, `weight`, `sort_order` | `profile_id → search_profiles` ON DELETE CASCADE |
+| `places` | `id`, `parent_id`, `name`, `kind`, `sort_order` | shared single-parent vocabulary, one globe root |
+| `place_aliases` | `id`, `place_id`, `alias`, `alias_normalized` | `place_id → places` ON DELETE CASCADE; one owner per normalized alias |
+| `search_profile_terms` | `id`, `profile_id`, `affinity` (`title`/`location`/`description`), `bucket`, `term`, `weight`, `sort_order` | `profile_id → search_profiles` ON DELETE CASCADE; only `title` rows are loaded or written |
+| `search_profile_places` | `profile_id`, `place_id`, `value` | both columns cascade; one absolute employment-fit value per profile and place |
 | `search_profile_remote` | `profile_id`, `policy`, `accepted` | `profile_id → search_profiles` ON DELETE CASCADE |
 
 A partial unique index enforces at most one `is_default = 1` profile;
-`search_profile_terms` is unique on `(profile_id, affinity, term)` and
-`search_profile_remote` is keyed on `(profile_id, policy)`. Migration 0015
-seeds one default profile, name `Default`, five-bucket scale, with the
-exact former classifier term tables: 35 title, 79 location and 15
-description terms; it accepts the `remote` and `unknown` policies and
-rejects `hybrid` and `onsite`. The `bucket` column is a display label
-(three- or five-bucket scale); the scorer adds `weight`.
+`search_profile_terms` is unique on `(profile_id, affinity, term)`,
+`place_aliases` is unique on `alias_normalized` and
+`search_profile_places` is keyed on `(profile_id, place_id)`.
+Migration 0015 seeds one default profile, name `Default`, five-bucket
+scale, with the former classifier term tables; migration 0024 seeds the
+place graph and migration 0025 reseeds the default profile with the
+13-value fit ladder. Legacy `location` and
+`description` term rows stay in the database for rollback and are never
+loaded, written or scored; their tabs are replaced by the Places editor.
+The `bucket` column is a display label (three- or five-bucket scale); the
+scorer adds `weight`.
 
 The legacy `job_offers.title_confidence`, `location_confidence` and
 `match_reasons_json` columns are deprecated and unused from 0015 on: the
@@ -584,12 +633,12 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 | `pages/IncompletePage.tsx` | incomplete offers with the count, the source-reported company/title/location, the reason and source link; a repair modal reuses the manual import layout and company combobox and calls `POST /api/offers/:id/repair` |
 | `pages/SourcesPage.tsx` | source list with enabled/type/status/name filters, URL-restored client sorting and pagination, column picker, row selection with bulk refresh/delete, right-aligned enable switch, icon row actions, a company line showing declared → resolved → "unattributed", header Refresh all, and an add/edit modal with type-dependent config fields (personio/workable/rss/html included), a source-name company suggestion for single-employer types, an aggregator-optional label, a non-blocking missing-company warning, and explanatory notes on seeded sources |
 | `layout/offerTemplate.ts` | page layout template model: the ordered `OFFER_SECTION_REGISTRY` (id, label, default span/collapse/visibility), `defaultOfferTemplate`, `parseOfferTemplate` validation (shape, version, allowed spans), `mergeOfferTemplate` (known sections keep their settings, missing sections append with defaults, unknown ids drop), `readOfferTemplate`/`writeOfferTemplate` under `jobwatch.offerPage.template` with malformed/unavailable-storage fallback, and the pure `moveSection` reorder helper |
-| `pages/OfferPage.tsx` | orchestrator of the offer detail: loads the detail, owns every editor/dialog/form state and passes data and callbacks to the section components in `pages/offer/`. It composes a full-width identity header (editable states/location, title, title/location affinity badges with term reasons, remote policy and staleness badges in one wrapping row, location/remote/first-seen/version metadata on a secondary line, hide/unhide action with toast Undo, a hidden marker, merge/split actions), a collapsed description panel directly below it (version count, last update and one-line preview in the summary; version navigation, on-demand diff and Add/Edit manual save through the shared Edit/View editor inside), a collapsed Links & duplicates panel (provenance cards, duplicate suggestions dismissed per candidate or all at once into `localStorage`, split controls, and a merge picker that marks candidates with their sources and preselects the first), then the timeline with backdating, inline event editing and message event labels, a second compact state-history timeline (from → to pills, source, effective/recorded date, previous-stage duration, current-stage age), notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a collapsed documents panel (file count in the summary) that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document, and a contacts panel that lists each person with role and a safe link, adds a contact, edits it inline and deletes it after confirmation. The sections sit on a 12-column `.section-grid`: the page reads the saved Offer page template from `layout/offerTemplate.ts`, keeps the identity header first, and maps each visible template section to its component in the stored order with its span, initial collapse and visibility; every section stacks at 900px and collapse/visibility continue to apply |
+| `pages/OfferPage.tsx` | orchestrator of the offer detail: loads the detail, owns every editor/dialog/form state and passes data and callbacks to the section components in `pages/offer/`. It composes a full-width identity header (editable states/location, title, title/location affinity badges with grouped reasons, remote policy and staleness badges in one wrapping row, location/remote/first-seen/version metadata on a secondary line, hide/unhide action with toast Undo, a hidden marker, merge/split actions), a collapsed description panel directly below it (version count, last update and one-line preview in the summary; version navigation, on-demand diff and Add/Edit manual save through the shared Edit/View editor inside), a collapsed Links & duplicates panel (provenance cards, duplicate suggestions dismissed per candidate or all at once into `localStorage`, split controls, and a merge picker that marks candidates with their sources and preselects the first), then the timeline with backdating, inline event editing and message event labels, a second compact state-history timeline (from → to pills, source, effective/recorded date, previous-stage duration, current-stage age), notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a collapsed documents panel (file count in the summary) that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document, and a contacts panel that lists each person with role and a safe link, adds a contact, edits it inline and deletes it after confirmation. The sections sit on a 12-column `.section-grid`: the page reads the saved Offer page template from `layout/offerTemplate.ts`, keeps the identity header first, and maps each visible template section to its component in the stored order with its span, initial collapse and visibility; every section stacks at 900px and collapse/visibility continue to apply. The location badge tooltip groups reasons by alternative, marks the winner with its value and policy, lists unmapped text and names whether the score came from the location or the description fallback |
 | `pages/offer/` | presentational sections of the offer detail, each a plain props-in component with an `id` matching the layout registry and a `collapsed` initial state: `OfferHeader` (identity, state form, header actions), `OfferDescription` (`description`), `OfferLinks` (`links`, provenance, duplicate suggestions and split controls), `OfferTimeline` (`timeline`), `OfferStateHistory` (`state-history`), `OfferNotes` (`notes`), `OfferContacts` (`contacts`), `OfferDocuments` (`documents`, a collapsed panel with the file count in the summary); `ClampedText` renders a four-line note preview with a measured `Show more`/`Show less` toggle (character-count fallback when no layout is available); `utils.ts` holds the shared hostname/source-summary helpers and the per-offer duplicate dismissal storage |
 | `pages/DocumentsPage.tsx` | read-only Documents aggregate: one card per stored file with its intrinsic PDF metadata, first upload time, download link and every referencing offer (title link, company, kind, attach time); kind filters count distinct files by the kinds their references carry, so a file used with two kinds appears under both; no upload, rename or delete action |
 | `components/icons.tsx` | dependency-free inline SVG event-type, action and theme icons (system, light, dark) |
 | `pages/CompanyPage.tsx` | one two-column header block: company identity (including its attested keys), actions and possible-duplicate banner on the left, company notes (list, new-note form, add/delete) on the right; a separate offers panel below with URL-restored substring search, server-side sorting, per-page selector and pagination. The grid collapses at 900px (same breakpoint as `.detail-columns`) |
-| `pages/SettingsPage.tsx` | edits the default search profile in five tabs (Profile, Title terms, Location terms, Description, Remote) with one shared form state and one Save, plus a Tracking tab with its own Save for per-state age clocks and warning/stale thresholds (client-side non-negative/integer/warn≤stale validation) and a Layout tab that edits the Offer page template (drag or Move up/down, width span, collapse and visibility, immediate `localStorage` persistence, Reset to default with confirmation); the active tab lives in `tab=<id>` in the hash query. Name/labels and the 3/5 bucket scale are on Profile, title/location/description terms on their own tabs (bucket plus numeric weight), remote policy checkboxes on Remote, and the eight age rules on Tracking. Validation switches to the first offending tab and marks every invalid tab. It is a display/edit layer: the API computes affinity and staleness |
+| `pages/SettingsPage.tsx` | edits the default search profile in six tabs (Profile, Title terms, Places, Remote, Tracking, Layout) with one shared form state and one Save, plus a Tracking tab with its own Save for per-state age clocks and warning/stale thresholds (client-side non-negative/integer/warn≤stale validation) and a Layout tab that edits the Offer page template (drag or Move up/down, width span, collapse and visibility, immediate `localStorage` persistence, Reset to default with confirmation); the active tab lives in `tab=<id>` in the hash query and the old `location`/`description` ids open Places. Name/labels and the 3/5 bucket scale are on Profile, title terms on Title terms (bucket plus numeric weight), the shared place tree on Places with one `fit` value column, inherited values shown muted with their ancestor, explicit values editable and clearable through icon buttons, add/rename/delete controls and per-place alias editing (aliases save immediately), a confirmation for leaf deletes and a children refusal, a caret that collapses a subtree and persists the collapsed ids in `localStorage`, an `Add under` menu limited to parents whose kind accepts a child, a non-blocking hint when a child is weaker than its parent, and the plain-language explanation of employment fit, inheritance, deeper-is-stronger, the affinity-only effect and the eligibility caveat; remote policy checkboxes on Remote, and the eight age rules on Tracking. Validation switches to the first offending tab and marks every invalid tab. It is a display/edit layer: the API computes affinity and staleness |
 | `pages/InterviewPrepPage.tsx` | personal interview FAQ grouped into category sections, with an empty-answer cue, native HTML5 drag-and-drop for entries and sections (persisting `display_order`/`category` through PATCH; section order in `localStorage`), per-entry Edit/Delete, and an Add/Edit modal with a category dropdown and the shared Edit/View answer editor |
 | `components/Markdown.tsx` | deliberately small markdown renderer for interview answers: headings, bold, italic, inline code, fenced code blocks and lists, emitted as React elements (never HTML) |
 | `components/ConfirmDialog.tsx` | shared confirmation dialog used for every destructive action (delete source(s)/event/note/company) |
@@ -644,17 +693,26 @@ no-JS default and is copied into `dist/` by Vite, so the embedded SPA
 serves it at `/favicon.svg`.
 
 The Settings page (`#/settings`) edits the default profile through
-`GET`/`PUT /api/search-profiles`. The editor is split into Profile,
-Title terms, Location terms, Description and Remote tabs while keeping
-one form state and one Save; switching tabs preserves unsaved edits and
-the active tab is stored as `tab=<id>` in the hash query. Choosing a
-bucket sets a default numeric weight and the number stays editable;
-switching the bucket scale maps existing buckets (strong/mild positives
-collapse to `positive`, strong/mild negatives to `negative`). Description
-terms live on their own tab and the copy states that they affect
-location affinity only, never remote detection. Client validation
-switches to the first offending tab and marks every tab that has an
-error; a server validation message is mapped to its tab by term type.
+`GET`/`PUT /api/search-profiles` and `GET /api/places`. The editor is
+split into Profile, Title terms, Places, Remote, Tracking and Layout tabs
+while keeping one profile form state and one Save; switching tabs
+preserves unsaved edits and the active tab is stored as `tab=<id>` in the
+hash query. Choosing a bucket sets a default numeric weight and the
+number stays editable; switching the bucket scale maps existing buckets
+(strong/mild positives collapse to `positive`, strong/mild negatives to
+`negative`). The Places tab renders the shared hierarchy as a tree with
+one `fit` value column: an inherited value is shown muted with its
+ancestor, explicit values are editable and clearable, and a child weaker
+than its parent gets a non-blocking hint. Its explanation states that a
+value measures employment fit, that a higher value is a more plausible
+employer base, why deeper is stronger, how inheritance works, that values
+affect location affinity only and never the detected remote policy, that
+unmapped text scores nothing, and that the value does not verify work
+authorization or in-country-only hiring. The old Location terms and
+Description tabs are gone; `tab=location` and `tab=description` open
+Places. Client validation switches to the first offending tab and marks
+every tab that has an error; a server validation message is mapped to its
+tab, including place errors to Places.
 Saving a profile does not rewrite offers: the SPA reloads affinities from
 the API, which computes them from the current profile.
 

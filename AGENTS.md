@@ -51,7 +51,8 @@ company.
   setup, no heavyweight framework ceremony. Built output is embedded
   into the binary via `go:embed` under `web/dist`.
 - CLI: Cobra with subcommands (`serve`, `scan`, `add-source`,
-  `add-sources`, `list`, `import`, `backup`, `reattribute`).
+  `add-sources`, `list`, `import`, `backup`, `rederive-policy`,
+  `reattribute`).
 
 ## Repository layout (keep it tidy)
 
@@ -64,6 +65,7 @@ internal/sources/    Fetcher interface + per-type adapters
 internal/scan/       scan pipeline + manual import + classifier backfill (uses db + sources + classify)
 internal/importmeta/ URL job-page metadata extraction for manual import
 internal/pdfmeta/    best-effort PDF metadata extraction for offer documents
+internal/places/     shared place vocabulary: hierarchy load/validation, alias resolution, single fit value lookup
 internal/classify/   scoring engine + keyword tables
 internal/diff/       line diff for changed-offer snapshots
 internal/api/        REST handlers

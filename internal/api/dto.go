@@ -7,6 +7,7 @@ import (
 	"github.com/stepbeta/jobwatch/internal/classify"
 	"github.com/stepbeta/jobwatch/internal/db"
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 )
 
 type sourceJSON struct {
@@ -88,10 +89,34 @@ type matchReasonJSON struct {
 	Bucket string `json:"bucket"`
 }
 
-// matchReasonsJSON is the read-time explanation of both affinities.
+// matchReasonsJSON is the read-time explanation of both affinities. The
+// location side carries the winning alternative and the per-alternative
+// evidence; it is not a flat term list.
 type matchReasonsJSON struct {
-	Title    []matchReasonJSON `json:"title"`
-	Location []matchReasonJSON `json:"location"`
+	Title    []matchReasonJSON   `json:"title"`
+	Location locationReasonsJSON `json:"location"`
+}
+
+type locationWinnerJSON struct {
+	Alternative string `json:"alternative"`
+	Place       string `json:"place"`
+	Value       int    `json:"value"`
+	Policy      string `json:"policy"`
+}
+
+type locationAlternativeJSON struct {
+	Alternative string `json:"alternative"`
+	Place       string `json:"place"`
+	Value       int    `json:"value"`
+	Policy      string `json:"policy"`
+}
+
+type locationReasonsJSON struct {
+	Score        int                       `json:"score"`
+	Winner       *locationWinnerJSON       `json:"winner"`
+	Alternatives []locationAlternativeJSON `json:"alternatives"`
+	Unmapped     []string                  `json:"unmapped"`
+	Source       string                    `json:"source"`
 }
 
 // stalenessJSON is the computed age of the current application stage.
@@ -131,8 +156,8 @@ type offerJSON struct {
 	IncompleteRaw        json.RawMessage  `json:"incomplete_raw,omitempty"`
 }
 
-func offerToJSON(o db.OfferListItem, p model.SearchProfile) offerJSON {
-	out := offerModelToJSON(o.JobOffer, o.CompanyName, p)
+func offerToJSON(o db.OfferListItem, p model.SearchProfile, vocab *places.Vocabulary) offerJSON {
+	out := offerModelToJSON(o.JobOffer, o.CompanyName, p, vocab)
 	if o.LastEventAt != nil {
 		out.LastEventAt = timeString(*o.LastEventAt)
 	}
@@ -142,8 +167,8 @@ func offerToJSON(o db.OfferListItem, p model.SearchProfile) offerJSON {
 // offerModelToJSON serializes an offer and computes its title and
 // location affinity from the given profile. Scores are never read from
 // the (deprecated) stored columns.
-func offerModelToJSON(o model.JobOffer, companyName string, p model.SearchProfile) offerJSON {
-	res := classify.Score(o.Title, derefString(o.Location), derefString(o.RawText), p)
+func offerModelToJSON(o model.JobOffer, companyName string, p model.SearchProfile, vocab *places.Vocabulary) offerJSON {
+	res := classify.Score(o.Title, derefString(o.Location), derefString(o.RawText), p, vocab)
 	return offerJSON{
 		ID:                   o.ID,
 		CompanyID:            o.CompanyID,
@@ -170,14 +195,34 @@ func offerModelToJSON(o model.JobOffer, companyName string, p model.SearchProfil
 
 // matchReasonsToJSON converts the structured classifier reasons.
 func matchReasonsToJSON(res classify.Result) matchReasonsJSON {
-	match := func(ms []classify.Match) []matchReasonJSON {
-		out := make([]matchReasonJSON, 0, len(ms))
-		for _, m := range ms {
-			out = append(out, matchReasonJSON{Term: m.Term, Weight: m.Weight, Bucket: string(m.Bucket)})
-		}
-		return out
+	title := make([]matchReasonJSON, 0, len(res.TitleAffinity.Matches))
+	for _, m := range res.TitleAffinity.Matches {
+		title = append(title, matchReasonJSON{Term: m.Term, Weight: m.Weight, Bucket: string(m.Bucket)})
 	}
-	return matchReasonsJSON{Title: match(res.TitleAffinity.Matches), Location: match(res.LocationAffinity.Matches)}
+	loc := res.LocationAffinity
+	out := locationReasonsJSON{
+		Score:        loc.Score,
+		Alternatives: make([]locationAlternativeJSON, 0, len(loc.Alternatives)),
+		Unmapped:     append([]string{}, loc.Unmapped...),
+		Source:       loc.Source,
+	}
+	if loc.Winner != nil {
+		out.Winner = &locationWinnerJSON{
+			Alternative: loc.Winner.Alternative,
+			Place:       loc.Winner.Place,
+			Value:       loc.Winner.Value,
+			Policy:      string(loc.Winner.Policy),
+		}
+	}
+	for _, a := range loc.Alternatives {
+		out.Alternatives = append(out.Alternatives, locationAlternativeJSON{
+			Alternative: a.Alternative,
+			Place:       a.Place,
+			Value:       a.Value,
+			Policy:      string(a.Policy),
+		})
+	}
+	return matchReasonsJSON{Title: title, Location: out}
 }
 
 func derefString(p *string) string {

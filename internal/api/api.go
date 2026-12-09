@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 	"github.com/stepbeta/jobwatch/internal/sources"
 )
 
@@ -43,6 +44,17 @@ type Server struct {
 	defaultClient  *sources.Client
 }
 
+// vocabulary loads the shared place graph for a read that scores offers.
+// A failure is reported as an internal error by the caller.
+func (s *Server) vocabulary(w http.ResponseWriter, r *http.Request) (*places.Vocabulary, bool) {
+	v, err := places.Load(r.Context(), s.DB)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return nil, false
+	}
+	return v, true
+}
+
 // Handler returns the HTTP handler for the API.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -61,6 +73,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/search-profiles", s.listSearchProfiles)
 	mux.HandleFunc("GET /api/search-profiles/{id}", s.getSearchProfile)
 	mux.HandleFunc("PUT /api/search-profiles/{id}", s.replaceSearchProfile)
+	mux.HandleFunc("GET /api/places", s.listPlaces)
+	mux.HandleFunc("POST /api/places", s.createPlace)
+	mux.HandleFunc("PATCH /api/places/{id}", s.patchPlace)
+	mux.HandleFunc("DELETE /api/places/{id}", s.deletePlace)
+	mux.HandleFunc("POST /api/places/{id}/aliases", s.addPlaceAlias)
+	mux.HandleFunc("DELETE /api/places/{id}/aliases/{alias}", s.deletePlaceAlias)
 
 	mux.HandleFunc("GET /api/offers", s.listOffers)
 	mux.HandleFunc("POST /api/offers/import", s.importOffer)

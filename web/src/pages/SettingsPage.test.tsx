@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ApplicationAgeRule, SearchProfile } from '../types'
+import type { ApplicationAgeRule, PlaceNode, SearchProfile } from '../types'
 import { defaultOfferTemplate, readOfferTemplate } from '../layout/offerTemplate'
 
 vi.mock('../api', async (importOriginal) => {
@@ -11,6 +11,12 @@ vi.mock('../api', async (importOriginal) => {
     api: {
       listSearchProfiles: vi.fn(),
       replaceSearchProfile: vi.fn(),
+      listPlaces: vi.fn(),
+      createPlace: vi.fn(),
+      updatePlace: vi.fn(),
+      deletePlace: vi.fn(),
+      addPlaceAlias: vi.fn(),
+      deletePlaceAlias: vi.fn(),
       getApplicationAgeRules: vi.fn(),
       updateApplicationAgeRules: vi.fn(),
     },
@@ -38,24 +44,10 @@ function makeProfile(overrides: Partial<SearchProfile> = {}): SearchProfile {
         weight: 60,
         sort_order: 0,
       },
-      {
-        id: 2,
-        profile_id: 1,
-        affinity: 'location',
-        bucket: 'mild_positive',
-        term: 'france',
-        weight: 35,
-        sort_order: 0,
-      },
-      {
-        id: 3,
-        profile_id: 1,
-        affinity: 'description',
-        bucket: 'mild_positive',
-        term: 'paris',
-        weight: 15,
-        sort_order: 0,
-      },
+    ],
+    places: [
+      { place_id: 2, value: 35 },
+      { place_id: 3, value: 50 },
     ],
     remote: [
       { policy: 'remote', accepted: true },
@@ -69,6 +61,87 @@ function makeProfile(overrides: Partial<SearchProfile> = {}): SearchProfile {
   }
 }
 
+function makePlaceTree(): PlaceNode[] {
+  return [
+    {
+      id: 1,
+      name: 'Globe',
+      kind: 'globe',
+      sort_order: 0,
+      aliases: ['anywhere', 'global', 'worldwide'],
+      children: [
+        {
+          id: 30,
+          name: 'EMEA',
+          kind: 'region',
+          sort_order: 10,
+          aliases: ['emea'],
+          children: [
+            {
+              id: 2,
+              name: 'Europe',
+              kind: 'region',
+              sort_order: 10,
+              aliases: ['eu', 'europe'],
+              children: [
+                {
+                  id: 3,
+                  name: 'France',
+                  kind: 'country',
+                  sort_order: 10,
+                  aliases: ['france'],
+                  children: [
+                    {
+                      id: 4,
+                      name: 'Paris',
+                      kind: 'city',
+                      sort_order: 10,
+                      aliases: ['paris'],
+                      children: [],
+                    },
+                  ],
+                },
+                {
+                  id: 11,
+                  name: 'Central European Time',
+                  kind: 'timezone',
+                  sort_order: 110,
+                  aliases: ['cet', 'central european time'],
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: 31,
+          name: 'APAC',
+          kind: 'region',
+          sort_order: 20,
+          aliases: ['apac'],
+          children: [
+            {
+              id: 32,
+              name: 'Asia',
+              kind: 'region',
+              sort_order: 10,
+              aliases: ['asia'],
+              children: [],
+            },
+          ],
+        },
+        {
+          id: 40,
+          name: 'North America',
+          kind: 'region',
+          sort_order: 30,
+          aliases: ['north america'],
+          children: [],
+        },
+      ],
+    },
+  ]
+}
 function makeRules(): ApplicationAgeRule[] {
   return [
     { state: 'none', clock: 'state', warn_after_days: 0, stale_after_days: 0, updated_at: null },
@@ -103,12 +176,20 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   window.location.hash = '#/settings'
+  window.localStorage.removeItem('jobwatch.places.collapsed')
   vi.mocked(api.listSearchProfiles).mockResolvedValue({ profiles: [makeProfile()] })
+  vi.mocked(api.listPlaces).mockResolvedValue({ places: makePlaceTree() })
+  vi.mocked(api.createPlace).mockResolvedValue({ place: makePlaceTree()[0].children[0] })
+  vi.mocked(api.updatePlace).mockResolvedValue({ place: makePlaceTree()[0].children[0].children[0] })
+  vi.mocked(api.deletePlace).mockResolvedValue(undefined)
+  vi.mocked(api.addPlaceAlias).mockResolvedValue({ place: makePlaceTree()[0].children[0].children[0] })
+  vi.mocked(api.deletePlaceAlias).mockResolvedValue({ place: makePlaceTree()[0].children[0].children[0] })
   vi.mocked(api.replaceSearchProfile).mockImplementation(async (_id, input) => ({
     profile: makeProfile({
       name: input.name,
       bucket_scale: input.bucket_scale,
       terms: input.terms.map((t, i) => ({ ...t, id: i + 1, profile_id: 1, sort_order: i })),
+      places: input.places ?? makeProfile().places,
       remote: input.remote,
     }),
   }))
@@ -126,8 +207,7 @@ describe('SettingsPage', () => {
     expect(screen.getByDisplayValue('Platform Engineer / SRE')).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tab', { name: 'Title terms' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Location terms' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Description' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Places' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Remote' })).toBeTruthy()
     expect(screen.getByText(/Buckets are editor labels/)).toBeTruthy()
   })
@@ -141,16 +221,266 @@ describe('SettingsPage', () => {
     expect(screen.getAllByLabelText('title term')[0]).toHaveProperty('value', 'platform engineer')
     expect(screen.getByText(/Positive title terms raise title affinity/)).toBeTruthy()
 
-    await user.click(screen.getByRole('tab', { name: 'Location terms' }))
-    expect(screen.getByDisplayValue('france')).toBeTruthy()
-    expect(screen.getByText(/Location terms match the offer location/)).toBeTruthy()
-
-    await user.click(screen.getByRole('tab', { name: 'Description' }))
-    expect(screen.getByText(/Description terms add weaker location evidence only/)).toBeTruthy()
-    expect(screen.getByDisplayValue('paris')).toBeTruthy()
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    expect(screen.getByText(/employment-fit/)).toBeTruthy()
+    expect(screen.getByLabelText('France value')).toHaveProperty('value', '50')
 
     await user.click(screen.getByRole('tab', { name: 'Remote' }))
     expect(screen.getByText(/membership check, not a weighted score/)).toBeTruthy()
+  })
+
+  it('browses the place tree with inherited values', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const france = screen.getByLabelText('France value') as HTMLInputElement
+    expect(france.value).toBe('50')
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
+    expect(paris.value).toBe('')
+    expect(paris.placeholder).toBe('50')
+    const parisRow = paris.closest('tr') as HTMLElement
+    expect(within(parisRow).getByText(/inherited from France: 50/)).toBeTruthy()
+    expect(screen.queryByText('live')).toBeNull()
+    expect(screen.queryByText('window')).toBeNull()
+  })
+
+  it('aligns sibling names and indents cities deeper than their country', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const row = (id: number) => document.querySelector(`tr[data-place-id="${id}"]`) as HTMLElement
+    const padding = (id: number) =>
+      parseInt((row(id).querySelector('td') as HTMLElement).style.paddingLeft || '0', 10)
+
+    const apac = row(31)
+    const northAmerica = row(40)
+    expect(northAmerica.querySelector('.place-caret')).toBeNull()
+    expect(northAmerica.querySelector('.place-caret-spacer')).not.toBeNull()
+    expect(apac.querySelector('.place-caret')).not.toBeNull()
+    expect(padding(31)).toBe(padding(40))
+    expect(padding(4)).toBeGreaterThan(padding(3))
+
+    const ids = [...document.querySelectorAll('tr[data-place-id]')].map((tr) =>
+      Number((tr as HTMLElement).dataset.placeId),
+    )
+    expect(ids).toEqual([1, 30, 2, 3, 4, 11, 31, 32, 40])
+  })
+
+  it('overrides and clears an inherited place value', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
+    fireEvent.change(paris, { target: { value: '50' } })
+    expect(paris.value).toBe('50')
+    const parisRow = paris.closest('tr') as HTMLElement
+    expect(within(parisRow).queryByText(/inherited from France: 50/)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Clear Paris value' }))
+    expect(paris.value).toBe('')
+    expect(within(parisRow).getByText(/inherited from France: 50/)).toBeTruthy()
+  })
+
+  it('keeps a place edit when switching tabs', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
+    fireEvent.change(paris, { target: { value: '70' } })
+    await user.click(screen.getByRole('tab', { name: 'Remote' }))
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    expect((screen.getByLabelText('Paris value') as HTMLInputElement).value).toBe('70')
+  })
+
+  it('explains both axes, inheritance and the effect on policy', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    expect(screen.getByText(/employment-fit/)).toBeTruthy()
+    expect(screen.getByText(/A higher\s+value means a more plausible employer base/)).toBeTruthy()
+    expect(screen.getByText(/deeper place should carry the stronger value/)).toBeTruthy()
+    expect(screen.getByText(/inherits the nearest ancestor's value/)).toBeTruthy()
+    expect(screen.getByText(/affect location affinity only and never change the detected remote policy/)).toBeTruthy()
+    expect(screen.getByText(/matching no place scores nothing/)).toBeTruthy()
+    expect(screen.getByText(/does not verify work authorization or\s+whether the employer only hires in its own country/)).toBeTruthy()
+  })
+
+  it('warns when a child value is weaker than its parent but still saves', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
+    fireEvent.change(paris, { target: { value: '10' } })
+    expect(screen.getByText(/Weaker than France \(50\)/)).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() =>
+      expect(api.replaceSearchProfile).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          places: expect.arrayContaining([{ place_id: 4, value: 10 }]),
+        }),
+      ),
+    )
+  })
+
+
+  it('adds a place under a parent with a kind the parent allows', async () => {
+    const user = userEvent.setup()
+    const { onNotice } = renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.selectOptions(screen.getByLabelText('New place parent'), '3')
+    expect(screen.getByLabelText('New place kind')).toHaveProperty('value', 'city')
+    await user.type(screen.getByLabelText('New place name'), 'Lyon')
+    await user.click(screen.getByRole('button', { name: 'Add place' }))
+
+    await waitFor(() =>
+      expect(api.createPlace).toHaveBeenCalledWith({ parent_id: 3, name: 'Lyon', kind: 'city' }),
+    )
+    expect(onNotice).toHaveBeenCalledWith('success', expect.stringContaining('Lyon added'))
+  })
+
+  it('renames a place without touching its values', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Rename Paris place' }))
+    const input = screen.getByLabelText('Rename Paris')
+    await user.clear(input)
+    await user.type(input, 'Paris Centre')
+    await user.click(screen.getByRole('button', { name: 'Save rename Paris' }))
+
+    await waitFor(() => expect(api.updatePlace).toHaveBeenCalledWith(4, { name: 'Paris Centre' }))
+  })
+
+  it('adds and removes aliases immediately', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Edit aliases for Paris' }))
+    expect(screen.getByText('paris')).toBeTruthy()
+    await user.type(screen.getByLabelText('New alias for Paris'), 'Ville')
+    await user.click(screen.getByRole('button', { name: 'Add alias to Paris' }))
+    await waitFor(() => expect(api.addPlaceAlias).toHaveBeenCalledWith(4, 'Ville'))
+
+    await user.click(screen.getByRole('button', { name: 'Remove alias paris of Paris' }))
+    await waitFor(() => expect(api.deletePlaceAlias).toHaveBeenCalledWith(4, 'paris'))
+    expect(api.replaceSearchProfile).not.toHaveBeenCalled()
+  })
+
+  it('confirms a leaf delete', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Delete Paris place' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete place' }))
+    await waitFor(() => expect(api.deletePlace).toHaveBeenCalledWith(4))
+  })
+
+  it('refuses a delete with children and lists them', async () => {
+    const user = userEvent.setup()
+    const { onNotice } = renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Delete France place' }))
+    expect(onNotice).toHaveBeenCalledWith(
+      'error',
+      expect.stringMatching(/remove its children first.*Paris/),
+    )
+    expect(api.deletePlace).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('renders place actions as icon-only buttons with accessible names', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    for (const name of ['Rename Paris place', 'Edit aliases for Paris', 'Delete Paris place', 'Clear France value']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.querySelector('svg')).toBeTruthy()
+      expect(button.textContent?.trim()).toBe('')
+    }
+  })
+
+  it('collapses and expands a subtree and restores the state from storage', async () => {
+    const user = userEvent.setup()
+    const first = renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    expect(screen.getByLabelText('Paris value')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse France' }))
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Expand France' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Expand France' }))
+    expect(screen.getByLabelText('Paris value')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse Europe' }))
+    expect(screen.queryByLabelText('France value')).toBeNull()
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Expand Europe' }))
+    expect(screen.getByLabelText('France value')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse France' }))
+    first.view.unmount()
+    renderPage()
+    await screen.findByRole('tab', { name: 'Places' })
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    await screen.findByLabelText('France value')
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Expand France' })).toBeTruthy()
+  })
+
+  it('lists only parents that accept children in the Add under menu', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const parent = screen.getByLabelText('New place parent') as HTMLSelectElement
+    const labels = within(parent)
+      .getAllByRole('option')
+      .map((option) => (option.textContent ?? '').trim())
+    expect(labels).toEqual([
+      'Globe (globe)',
+      '— EMEA (region)',
+      '—— Europe (region)',
+      '——— France (country)',
+      '— APAC (region)',
+      '—— Asia (region)',
+      '— North America (region)',
+    ])
+
+    await user.selectOptions(parent, '3')
+    expect(screen.getByLabelText('New place kind')).toHaveProperty('value', 'city')
+    await user.selectOptions(parent, '2')
+    expect(screen.getByLabelText('New place kind')).toHaveProperty('value', 'region')
   })
 
   it('switches the bucket scale, maps buckets and saves the new scale', async () => {
@@ -234,17 +564,17 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByDisplayValue('Default')
-    await user.click(screen.getByRole('tab', { name: 'Location terms' }))
+    await user.click(screen.getByRole('tab', { name: 'Title terms' }))
 
-    await user.click(screen.getByRole('button', { name: 'Add location term' }))
-    const terms = screen.getAllByLabelText('location term') as HTMLInputElement[]
+    await user.click(screen.getByRole('button', { name: 'Add title term' }))
+    const terms = screen.getAllByLabelText('title term') as HTMLInputElement[]
     expect(terms).toHaveLength(2)
-    await user.type(terms[1], 'lyon')
+    await user.type(terms[1], 'sre')
 
     const section = terms[1].closest('fieldset') as HTMLElement
     const rows = within(section).getAllByRole('row')
     await user.click(within(rows[rows.length - 1]).getByRole('button', { name: 'Remove' }))
-    expect(screen.getAllByLabelText('location term')).toHaveLength(1)
+    expect(screen.getAllByLabelText('title term')).toHaveLength(1)
   })
 
   it('switches tabs without losing unsaved edits', async () => {
@@ -304,10 +634,8 @@ describe('SettingsPage', () => {
     view.unmount()
     window.location.hash = '#/settings?tab=description'
     renderPage()
-    await screen.findByRole('tab', { name: 'Description' })
-    expect(screen.getByRole('tab', { name: 'Description' }).getAttribute('aria-selected')).toBe(
-      'true',
-    )
+    await screen.findByRole('tab', { name: 'Places' })
+    expect(screen.getByRole('tab', { name: 'Places' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('rejects an empty term on its tab before calling the API', async () => {
@@ -327,15 +655,13 @@ describe('SettingsPage', () => {
     expect(api.replaceSearchProfile).not.toHaveBeenCalled()
   })
 
-  it('marks every invalid tab and opens the first one on save', async () => {
+  it('marks the invalid title tab and opens it on save', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByDisplayValue('Default')
 
     await user.click(screen.getByRole('tab', { name: 'Title terms' }))
     await user.clear(screen.getAllByLabelText('title term')[0])
-    await user.click(screen.getByRole('tab', { name: 'Location terms' }))
-    await user.clear(screen.getAllByLabelText('location term')[0])
     await user.click(screen.getByRole('tab', { name: 'Profile' }))
     await user.click(screen.getByRole('button', { name: 'Save profile' }))
 
@@ -343,7 +669,7 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('tab', { name: /Title terms/ }).getAttribute('aria-selected')).toBe(
       'true',
     )
-    expect(screen.getByRole('tab', { name: /Location terms/ }).querySelector('[aria-label="has errors"]')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Title terms/ }).querySelector('[aria-label="has errors"]')).toBeTruthy()
   })
 
   it('loads the Tracking tab with the seeded thresholds', async () => {
@@ -432,6 +758,28 @@ describe('SettingsPage', () => {
     )
     expect(onNotice).toHaveBeenCalledWith('error', expect.stringContaining('duplicate title term'))
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeTruthy()
+  })
+
+  it('switches to Places when a place value is rejected', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.replaceSearchProfile).mockRejectedValue(
+      new ApiError(
+        'validation_failed',
+        'invalid search profile: place "Paris" value 101 is outside −100..100',
+        400,
+      ),
+    )
+    const { onNotice } = renderPage()
+    await screen.findByDisplayValue('Default')
+
+    await user.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    expect(await screen.findByText(/outside −100\.\.100/)).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Places/ }).getAttribute('aria-selected')).toBe('true')
+    expect(onNotice).toHaveBeenCalledWith(
+      'error',
+      expect.stringContaining('outside −100..100'),
+    )
   })
 })
 

@@ -2,6 +2,111 @@
 
 ## Unreleased
 
+### Location place hierarchy (OpenSpec change `location-place-hierarchy`)
+
+#### Added
+- Migration `0024_place_hierarchy.sql` adds the shared place vocabulary:
+  `places` (single-parent tree of globe, regions, countries, cities and
+  timezones), `place_aliases` (unique normalized alias) and the first
+  per-profile place-value table. It seeds 71 places and 83 aliases from
+  the 0015 location and description terms.
+- Migration `0025_single_fit_value.sql` replaces that table with one
+  employment-fit value per profile and place
+  (`profile_id`, `place_id`, `value`), moves the timezone nodes under
+  Europe, and reseeds the default profile with the 13-value ladder:
+  France 50, Europe/EMEA 35, UK/Switzerland 25, globe 20, and
+  APAC/LATAM/North America/Asia/Oceania/US/Canada 0. Cities, timezones
+  and most countries inherit.
+- `internal/places` loads and validates the shared vocabulary (one globe
+  root, one parent per place, no cycle, one alias owner per normalized
+  alias, at least one alias per place). `Resolve` matches whole tokens,
+  prefers the deepest related place and otherwise the longest span;
+  `Value` returns the nearest ancestor-or-self fit value without adding.
+- `model.SplitLocation` splits the full location grammar and backs
+  `LocationBucket`; `model.SplitAlternatives` keeps a comma and `" - "`
+  inside an alternative. A golden fingerprint list pins offer identity
+  across the refactor.
+- `classify.Score` takes the shared vocabulary and scores each top-level
+  location alternative with its place's single fit value, takes the
+  highest and clamps to 0–100. The detected remote policy is only an
+  acceptance filter, so remote and onsite offers in the same place score
+  identically. Description places are a fallback only; description phrases
+  still drive policy.
+- Tests cover alternative aggregation, policy independence, description
+  fallback, the 4628/4620/anywhere fixtures, read-time profile changes,
+  per-profile isolation and legacy term rows being ignored.
+- Profile loading returns title terms and place values; legacy location
+  and description rows stay in the database but are never loaded, written
+  or scored.
+- `jobwatch rederive-policy` re-derives stored remote policies with a dry
+  run, `--apply` and an idempotent second pass.
+- `GET /api/places` returns the nested hierarchy. The place vocabulary is
+  editable: create, rename/move/kind change, alias add/remove and guarded
+  leaf delete, with parent-kind, child-kind, cycle and alias-uniqueness
+  checks. Deleting a leaf removes its aliases and profile values in one
+  transaction, refuses while children remain, and never touches offers.
+- Search-profile payloads read and write `places` as `place_id`/`value`;
+  omitting the field keeps stored values and unknown places or values
+  outside −100..100 are rejected without touching the profile.
+- `match_reasons.location` carries the winner, the resolved alternatives,
+  the unmapped alternatives and `source`, instead of a flat term list.
+- The Settings editor replaces the Location terms and Description tabs
+  with a Places tree: one editable `fit` column, inherited values shown
+  muted with their ancestor, a weaker-than-parent hint, add/rename/delete
+  and alias controls, and the explanation of employment fit, inheritance,
+  deeper-is-stronger, the affinity-only effect, unmapped text and the
+  work-authorization/in-country-only caveat.
+- The offer location tooltip groups reasons by alternative, marks the
+  winner with its value and policy, lists unmapped text and names the
+  description fallback.
+- Corpus run on a copy of the 4,989-offer database: average affinity 23.8,
+  zero bucket 1,581, 35–69 bucket 2,148; no offer, company or provenance
+  row changed and stored policy mismatches were 0.
+- The place vocabulary is editable through the API and the Places tab:
+  create under an allowed parent, rename/move/change kind with parent,
+  child-kind and cycle checks, add/remove aliases immediately, and delete
+  a leaf after confirmation. A delete with children is refused and lists
+  them; a leaf delete removes the place, aliases and profile values in one
+  transaction and never touches offers.
+- Place actions are icon-only buttons (rename, aliases, delete, clear)
+  with accessible names naming the action and place. Globe, region and
+  country rows get a caret that collapses the subtree, the collapsed ids
+  persist in `localStorage`, and the `Add under` menu lists only parents
+  whose kind accepts a child.
+- Migration 0026 sorts Europe's timezone rows after its countries, so the
+  tree no longer interleaves them. The caret slot is reserved on every
+  row, keeping sibling names aligned and cities visibly deeper than their
+  country.
+- Migration 0027 moves Europe under EMEA (the broader region) and orders
+  the globe's children as EMEA, APAC, LATAM, North America. EMEA and Europe
+  both carry 35, so inherited values do not change.
+- The `Add under` menu restores dash indentation and follows the table's
+  tree order.
+
+#### Changed
+- `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/API.md`,
+  `docs/USAGE.md` and the `docs/SPEC.md` §6 pointer describe one fit value,
+  inheritance, the ladder and the editable vocabulary.
+- `docs/ARCHITECTURE.md` and `AGENTS.md` name `internal/places` and its
+  responsibilities.
+- `model.LocationBucket` uses `model.SplitLocation` but keeps its
+  historical first-segment output, including the middle dot staying
+  inside a bucket segment, so existing offer fingerprints do not change.
+- `internal/places` resolves a city over its multi-token country name
+  (`London, United Kingdom` → London) while still preferring the longest
+  unrelated alias.
+
+#### Fixed
+- The place-matching requirement and design decision now say the most
+  specific ancestor-related place wins first; otherwise the longest token
+  span wins. Matching tests, the city-over-country scenario and the code
+  agree.
+- Added scenario tests for read-time profile changes, per-profile value
+  isolation, place edits surviving a tab switch, a place validation error
+  opening the Places tab, alias-on-next-read, adding a timezone under a
+  region, moving a leaf city to a new parent (inheritance follows it) and an
+  explicit place value surviving a rename.
+
 ### Repository security hardening
 
 #### Added

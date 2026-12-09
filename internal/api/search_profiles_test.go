@@ -29,8 +29,8 @@ func TestSearchProfileEndpoints(t *testing.T) {
 	if !def.IsDefault || def.Name != "Default" || def.BucketScale != "five" {
 		t.Errorf("default profile = %+v", def)
 	}
-	if len(def.Terms) != 129 {
-		t.Errorf("seeded terms = %d, want 129", len(def.Terms))
+	if len(def.Terms) != 35 {
+		t.Errorf("seeded terms = %d, want 35 title terms", len(def.Terms))
 	}
 	if len(def.Remote) != 4 {
 		t.Errorf("remote rows = %+v", def.Remote)
@@ -81,8 +81,8 @@ func TestSearchProfileEndpoints(t *testing.T) {
 	wantCode(t, rec, 201)
 	rec = ts.do(t, "GET", "/api/offers", nil)
 	wantCode(t, rec, 200)
-	if o := decodeBody[offerListResp](t, rec).Offers[0]; o.TitleAffinity != 85 || o.LocationAffinity != 35 {
-		t.Fatalf("default affinity = %d/%d, want 85/35", o.TitleAffinity, o.LocationAffinity)
+	if o := decodeBody[offerListResp](t, rec).Offers[0]; o.TitleAffinity != 85 || o.LocationAffinity != 50 {
+		t.Fatalf("default affinity = %d/%d, want 85/50", o.TitleAffinity, o.LocationAffinity)
 	}
 
 	rec = ts.do(t, "PUT", "/api/search-profiles/1", map[string]any{
@@ -101,14 +101,14 @@ func TestSearchProfileEndpoints(t *testing.T) {
 	})
 	wantCode(t, rec, 200)
 	updated := decodeBody[profileResp](t, rec).Profile
-	if updated.Name != "Platform only" || updated.BucketScale != "three" || len(updated.Terms) != 2 || !updated.IsDefault {
+	if updated.Name != "Platform only" || updated.BucketScale != "three" || len(updated.Terms) != 1 || !updated.IsDefault {
 		t.Errorf("updated profile = %+v", updated)
 	}
 	rec = ts.do(t, "GET", "/api/offers", nil)
 	wantCode(t, rec, 200)
 	o := decodeBody[offerListResp](t, rec).Offers[0]
-	if o.TitleAffinity != 40 || o.LocationAffinity != 10 {
-		t.Errorf("affinity after profile change = %d/%d, want 40/10", o.TitleAffinity, o.LocationAffinity)
+	if o.TitleAffinity != 40 || o.LocationAffinity != 50 {
+		t.Errorf("affinity after profile change = %d/%d, want 40/50", o.TitleAffinity, o.LocationAffinity)
 	}
 	if !o.RemotePolicyAccepted {
 		t.Error("remote offer should be accepted by the new profile")

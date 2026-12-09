@@ -10,6 +10,7 @@ import (
 	"github.com/stepbeta/jobwatch/internal/classify"
 	"github.com/stepbeta/jobwatch/internal/db"
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 	"github.com/stepbeta/jobwatch/internal/sources"
 )
 
@@ -61,6 +62,10 @@ func newListCmd(opts *rootOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			vocab, err := places.Load(ctx, sqlDB)
+			if err != nil {
+				return err
+			}
 			offers, err := db.ListOffers(ctx, sqlDB, db.OfferFilter{
 				OfferState:       model.OfferState(offerState),
 				ApplicationState: model.ApplicationState(appState),
@@ -79,7 +84,7 @@ func newListCmd(opts *rootOptions) *cobra.Command {
 				if o.RawText != nil {
 					desc = *o.RawText
 				}
-				res := classify.Score(o.Title, loc, desc, profile)
+				res := classify.Score(o.Title, loc, desc, profile, vocab)
 				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%s\t%s\t%s\n", o.ID, truncate(o.CompanyName, 22),
 					truncate(o.Title, 44), truncate(loc, 24), o.RemotePolicy, accepted(profile.Accepts(o.RemotePolicy)),
 					res.TitleAffinity.Score, res.LocationAffinity.Score,

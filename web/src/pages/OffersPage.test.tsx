@@ -131,7 +131,7 @@ function makeOffer(overrides: Partial<Offer> = {}): Offer {
     title_affinity: 90,
     location_affinity: 85,
     remote_policy_accepted: true,
-    match_reasons: { title: [], location: [] },
+    match_reasons: { title: [], location: { score: 0, winner: null, alternatives: [], unmapped: [], source: "" } },
     last_event_at: null,
     saved_at: null,
     hidden_at: null,
@@ -319,7 +319,20 @@ describe('OffersPage table controls', () => {
         makeOffer({
           match_reasons: {
             title: [{ term: 'site reliability', weight: 60, bucket: 'strong_positive' }],
-            location: [{ term: 'paris', weight: 25, bucket: 'mild_positive' }],
+            location: {
+              score: 25,
+              winner: {
+                alternative: 'Paris, France',
+                place: 'Paris',
+                value: 35,
+                policy: 'unknown',
+              },
+              alternatives: [
+                { alternative: 'Paris, France', place: 'Paris', value: 35, policy: 'unknown' },
+              ],
+              unmapped: [],
+              source: 'location',
+            },
           },
         }),
       ],

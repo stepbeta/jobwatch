@@ -115,7 +115,7 @@ function makeDetail(overrides: Partial<OfferDetail> = {}): OfferDetail {
       title_affinity: 80,
       location_affinity: 80,
       remote_policy_accepted: true,
-      match_reasons: { title: [], location: [] },
+      match_reasons: { title: [], location: { score: 0, winner: null, alternatives: [], unmapped: [], source: "" } },
       last_event_at: null,
       saved_at: null,
     hidden_at: null,
@@ -828,19 +828,69 @@ describe('OfferPage classification signals', () => {
       offer: {
         ...base.offer,
         title_affinity: 85,
-        location_affinity: 60,
+        location_affinity: 35,
         match_reasons: {
           title: [{ term: 'site reliability', weight: 60, bucket: 'strong_positive' }],
-          location: [{ term: 'france', weight: 35, bucket: 'strong_positive' }],
+          location: {
+            score: 15,
+            winner: {
+              alternative: 'Remote - Europe',
+              place: 'Europe',
+              value: 35,
+              policy: 'remote',
+            },
+            alternatives: [
+              { alternative: 'Berlin, Germany', place: 'Berlin', value: 35, policy: 'unknown' },
+              { alternative: 'Remote - Europe', place: 'Europe', value: 35, policy: 'remote' },
+            ],
+            unmapped: ['Israel'],
+            source: 'location',
+          },
         },
       },
     })
     renderPage()
 
     expect(await screen.findByText('Title 85')).toBeTruthy()
-    expect(screen.getByText('Location 60')).toBeTruthy()
+    expect(screen.getByText('Location 35')).toBeTruthy()
     expect(screen.getByTitle(/Strong positive "site reliability" \(\+60\)/)).toBeTruthy()
+    expect(screen.getByTitle(/\* Remote - Europe — Europe \(\+35\) \[Full remote\]/)).toBeTruthy()
+    expect(screen.getByTitle(/Berlin, Germany — Berlin \(\+35\) \[Unknown\]/)).toBeTruthy()
+    expect(screen.getByTitle(/Unmapped: Israel/)).toBeTruthy()
     expect(screen.getByTitle(/Full remote — accepted/)).toBeTruthy()
+  })
+
+  it('marks the description fallback in the location tooltip', async () => {
+    const base = makeDetail()
+    vi.mocked(api.getOffer).mockResolvedValue({
+      ...base,
+      offer: {
+        ...base.offer,
+        location: 'Israel',
+        location_affinity: 35,
+        match_reasons: {
+          title: [],
+          location: {
+            score: 35,
+            winner: {
+              alternative: 'Paris, France',
+              place: 'Paris',
+              value: 35,
+              policy: 'unknown',
+            },
+            alternatives: [
+              { alternative: 'Paris, France', place: 'Paris', value: 35, policy: 'unknown' },
+            ],
+            unmapped: ['Israel'],
+            source: 'description',
+          },
+        },
+      },
+    })
+    renderPage()
+
+    expect(await screen.findByText('Location 35')).toBeTruthy()
+    expect(screen.getByTitle(/From the description \(the location resolved no place\)/)).toBeTruthy()
   })
 
   it('shows a not-accepted remote policy from the profile', async () => {

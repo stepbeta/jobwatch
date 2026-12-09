@@ -1,20 +1,25 @@
 // Package classify is JobWatch's deterministic scoring engine. It turns
 // offer facts (title, location, description) into title affinity,
-// location affinity and a remote policy, using a user search profile for
-// the preferences. There is no LLM and no I/O: the same input and profile
-// always produce the same output.
+// location affinity and a remote policy, using a user search profile and
+// the shared place vocabulary. There is no LLM and no I/O: the same input
+// and profile always produce the same output.
 //
-// The term tables are not in Go: they are stored per profile in
-// search_profile_terms (migration 0015). This package only normalizes
-// text, matches whole-token phrases, adds weights and clamps the result.
-// The remote phrase lists are fixed; the user selects which derived
-// policies are acceptable.
+// Title terms are stored per profile in search_profile_terms. Location
+// affinity is computed from the profile's absolute employment-fit place
+// values: each location alternative is resolved to one place and scored
+// with that place's value, and the best alternative wins. The detected
+// remote policy is only an acceptance gate and never changes the score.
+// Description geography is used only when the location resolves no place.
+// Legacy location and description term rows are ignored. The remote
+// phrase lists are fixed; the user selects which derived policies are
+// acceptable.
 package classify
 
 import (
 	"strings"
 
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 )
 
 // Match is one profile term that matched an offer text. Neutral terms are
@@ -31,21 +36,47 @@ type Affinity struct {
 	Matches []Match
 }
 
+// LocationMatch is the evidence for one location alternative that
+// resolved a place. Alternative is the text as written, Value the
+// employment-fit contribution before the final clamp, Policy the
+// detected policy (metadata only; it never changes Value).
+type LocationMatch struct {
+	Alternative string
+	Place       string
+	Value       int
+	Policy      model.RemotePolicy
+}
+
+// LocationAffinity is the read-time location score and its explanation.
+// Winner is the best alternative; Alternatives lists every resolved
+// alternative; Unmapped lists location alternatives that resolved no
+// place. Source is "location", "description", or empty when nothing was
+// scored. Matches is a flat compatibility view of the resolved places.
+type LocationAffinity struct {
+	Score        int
+	Matches      []Match
+	Winner       *LocationMatch
+	Alternatives []LocationMatch
+	Unmapped     []string
+	Source       string
+}
+
 // Result is the read-time classification of one offer against one
 // profile.
 type Result struct {
 	TitleAffinity    Affinity
-	LocationAffinity Affinity
+	LocationAffinity LocationAffinity
 	RemotePolicy     model.RemotePolicy
 }
 
 // Score computes the three signals for one offer. location and
 // description may be empty; the description contributes to location
-// affinity and to remote detection, never to title affinity.
-func Score(title, location, description string, p model.SearchProfile) Result {
+// affinity only when the location resolves no place. vocab is the shared
+// place graph; a nil vocabulary scores no location affinity.
+func Score(title, location, description string, p model.SearchProfile, vocab *places.Vocabulary) Result {
 	return Result{
 		TitleAffinity:    ScoreTitle(title, p),
-		LocationAffinity: ScoreLocation(location, description, p),
+		LocationAffinity: ScoreLocation(location, description, p, vocab),
 		RemotePolicy:     DeriveRemotePolicy(location, description),
 	}
 }
@@ -66,39 +97,121 @@ func ScoreTitle(title string, p model.SearchProfile) Affinity {
 	return newAffinity(matches)
 }
 
-// ScoreLocation adds the weights of the profile's location terms that
-// match the location and of its description terms that match the
-// description. Description terms affect geography only; they never change
-// the remote policy.
-func ScoreLocation(location, description string, p model.SearchProfile) Affinity {
-	loc := model.NormalizeKeywords(location)
-	desc := model.NormalizeKeywords(description)
-	matches := make([]Match, 0, 4)
-	for _, t := range p.Terms {
-		switch t.Affinity {
-		case model.AffinityLocation:
-			if containsPhrase(loc, t.Term) {
-				matches = append(matches, Match{Term: t.Term, Weight: t.Weight, Bucket: t.Bucket})
+// ScoreLocation scores each location alternative independently and
+// returns the best one, clamped to 0..100. Each alternative resolves to
+// exactly one place and uses that place's single employment-fit value
+// (nearest ancestor if it has none). The policy is only metadata here; a
+// remote and an onsite offer in the same place score identically.
+// Description geography is scored only when no location alternative
+// resolved a place; it never changes the remote policy.
+func ScoreLocation(location, description string, p model.SearchProfile, vocab *places.Vocabulary) LocationAffinity {
+	if vocab == nil {
+		return LocationAffinity{Source: ""}
+	}
+	values, err := places.NewValues(p.Places)
+	if err != nil {
+		values = places.Values{}
+	}
+	out := scoreAlternatives(model.SplitAlternatives(location), values, vocab, "location")
+	if len(out.Alternatives) > 0 {
+		return out
+	}
+	desc := scoreAlternatives(model.SplitLocation(description), values, vocab, "description")
+	if len(desc.Alternatives) > 0 {
+		desc.Unmapped = out.Unmapped
+		return desc
+	}
+	return out
+}
+
+// scoreAlternatives resolves and scores a list of alternatives. The
+// winner is the highest raw value; ties keep the earlier alternative.
+func scoreAlternatives(alternatives []string, values places.Values, vocab *places.Vocabulary, source string) LocationAffinity {
+	out := LocationAffinity{
+		Matches:      []Match{},
+		Alternatives: []LocationMatch{},
+		Source:       "",
+	}
+	for _, alternative := range alternatives {
+		place, ok := vocab.Resolve(alternative)
+		if !ok {
+			if source == "location" {
+				out.Unmapped = append(out.Unmapped, alternative)
 			}
-		case model.AffinityDescription:
-			if containsPhrase(desc, t.Term) {
-				matches = append(matches, Match{Term: t.Term, Weight: t.Weight, Bucket: t.Bucket})
-			}
+			continue
+		}
+		policy := model.RemoteUnknown
+		if source == "location" {
+			policy = detectPolicy(alternative)
+		}
+		value, _ := vocab.Value(values, place.ID)
+		out.Alternatives = append(out.Alternatives, LocationMatch{
+			Alternative: alternative,
+			Place:       place.Name,
+			Value:       value,
+			Policy:      policy,
+		})
+		out.Matches = append(out.Matches, Match{Term: place.Name, Weight: value})
+	}
+	if len(out.Alternatives) == 0 {
+		return out
+	}
+	out.Source = source
+	best := out.Alternatives[0]
+	for _, m := range out.Alternatives[1:] {
+		if m.Value > best.Value {
+			best = m
 		}
 	}
-	return newAffinity(matches)
+	out.Winner = &best
+	out.Score = clamp(best.Value)
+	return out
 }
 
 // DeriveRemotePolicy is the fixed detector: it produces the offer fact
-// from the location and description text. The user cannot edit the phrase
-// lists; only the acceptance of the resulting policy is a preference.
+// from the location and description text. Each location alternative is
+// detected on its own and the most permissive policy wins, so remote in
+// one alternative and onsite in another do not combine into hybrid. The
+// description is detected as one text, exactly as before. The user cannot
+// edit the phrase lists; only the acceptance of the result is a
+// preference.
 func DeriveRemotePolicy(location, description string) model.RemotePolicy {
-	loc := model.NormalizeKeywords(location)
-	desc := model.NormalizeKeywords(description)
+	best := model.RemoteUnknown
+	for _, alternative := range model.SplitAlternatives(location) {
+		best = morePermissive(best, detectPolicy(alternative))
+	}
+	best = morePermissive(best, detectPolicy(description))
+	return best
+}
 
-	remote := matchAny(loc, remotePhrases) != "" || matchAny(desc, remotePhrases) != ""
-	hybrid := matchAny(loc, hybridPhrases) != "" || matchAny(desc, hybridPhrases) != ""
-	onsite := matchAny(loc, onsitePhrases) != "" || matchAny(desc, onsitePhrases) != ""
+// policyRank orders policies from most to least permissive.
+func policyRank(p model.RemotePolicy) int {
+	switch p {
+	case model.RemoteFull:
+		return 3
+	case model.RemoteHybrid:
+		return 2
+	case model.RemoteOnsite:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func morePermissive(a, b model.RemotePolicy) model.RemotePolicy {
+	if policyRank(b) > policyRank(a) {
+		return b
+	}
+	return a
+}
+
+// detectPolicy applies the fixed phrase lists to one text. Remote and
+// onsite phrases in the same text make it hybrid.
+func detectPolicy(text string) model.RemotePolicy {
+	norm := model.NormalizeKeywords(text)
+	remote := matchAny(norm, remotePhrases) != ""
+	hybrid := matchAny(norm, hybridPhrases) != ""
+	onsite := matchAny(norm, onsitePhrases) != ""
 
 	switch {
 	case hybrid || (remote && onsite):
@@ -118,19 +231,23 @@ func RemoteAccepted(policy model.RemotePolicy, p model.SearchProfile) bool {
 	return p.Accepts(policy)
 }
 
+func clamp(score int) int {
+	if score < 0 {
+		return 0
+	}
+	if score > 100 {
+		return 100
+	}
+	return score
+}
+
 // newAffinity sums the matched weights and clamps the total to 0..100.
 func newAffinity(matches []Match) Affinity {
 	score := 0
 	for _, m := range matches {
 		score += m.Weight
 	}
-	if score < 0 {
-		score = 0
-	}
-	if score > 100 {
-		score = 100
-	}
-	return Affinity{Score: score, Matches: matches}
+	return Affinity{Score: clamp(score), Matches: matches}
 }
 
 // containsPhrase reports whether the normalized phrase occurs in the

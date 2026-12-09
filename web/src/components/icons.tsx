@@ -104,6 +104,7 @@ export type ActionIconName =
   | 'chevron'
   | 'columns'
   | 'search'
+  | 'alias'
 
 const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
   edit: (
@@ -205,6 +206,12 @@ const ACTION_PATHS: Record<ActionIconName, ReactNode> = {
     <>
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-4-4" />
+    </>
+  ),
+  alias: (
+    <>
+      <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L4 14V4h10l6.6 6.6a2 2 0 0 1 0 2.8Z" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
     </>
   ),
 }

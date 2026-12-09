@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// TermAffinity is the offer field a profile term applies to. Description
-// terms contribute to location affinity; they never affect the remote
-// policy.
+// TermAffinity is the offer field a profile term applies to. Only title
+// terms are loaded and scored; location and description rows are legacy
+// and kept for rollback, because location affinity uses place values.
 type TermAffinity string
 
 const (
@@ -107,6 +107,11 @@ type SearchProfile struct {
 	BucketScale   BucketScale
 	IsDefault     bool
 	Terms         []SearchProfileTerm
+	Places        []PlaceValue
+	// ReplacePlaces is an input-only flag: when true a profile update
+	// replaces the stored place values with Places; when false the stored
+	// values are left untouched. Reads never set it.
+	ReplacePlaces bool
 	Remote        []SearchProfileRemote
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -159,6 +164,19 @@ func (p SearchProfile) Validate() error {
 			return fmt.Errorf("duplicate %s term %q", t.Affinity, term)
 		}
 		seen[key] = true
+	}
+	seenPlaces := map[int64]bool{}
+	for _, v := range p.Places {
+		if v.PlaceID <= 0 {
+			return fmt.Errorf("place id %d is not positive", v.PlaceID)
+		}
+		if v.Value < -100 || v.Value > 100 {
+			return fmt.Errorf("place %d value %d is outside −100..100", v.PlaceID, v.Value)
+		}
+		if seenPlaces[v.PlaceID] {
+			return fmt.Errorf("place %d has two values", v.PlaceID)
+		}
+		seenPlaces[v.PlaceID] = true
 	}
 	for _, r := range p.Remote {
 		if !r.Policy.Valid() {

@@ -50,6 +50,7 @@ func newRootCmd() *cobra.Command {
 		newBackupCmd(opts),
 		newVacuumCmd(opts),
 		newReattributeCmd(opts),
+		newRederivePolicyCmd(opts),
 	)
 	return root
 }

@@ -338,17 +338,30 @@ Built with React + TypeScript (Vite). The pages are:
   Merging always asks which company row to keep; nothing is merged
   automatically.
 - **Settings** (`#/settings`) — the target role and geography, split into
-  **Profile**, **Title terms**, **Location terms**, **Description**,
-  **Remote** and **Tracking** tabs. Profile holds the name, labels and 3/5
-  bucket scale; the term tabs hold bucket plus numeric weight rows;
-  Description holds the weaker location-only terms; Remote holds the
-  accepted policies. Switching tabs preserves unsaved edits, one **Save
-  profile** applies every profile tab, and the active tab is kept in the
-  URL as `?tab=<id>`. Validation switches to the first offending tab and
-  marks every invalid tab. Explanatory text states that positive terms
-  raise an affinity, negative terms lower it, neutral terms only appear in
-  reasons, description terms affect location affinity only, and remote is
-  a membership check. Saving applies to the next offer read.
+  **Profile**, **Title terms**, **Places**, **Remote**, **Tracking** and
+  **Layout** tabs. Profile holds the name, labels and 3/5 bucket scale;
+  Title terms holds bucket plus numeric weight rows; Places renders the
+  shared place tree with one employment-fit value per place, inherited
+  values shown muted with their ancestor, explicit values editable and
+  clearable, and a non-blocking hint when a child is weaker than its
+  parent; the `Add under` menu lists only places whose kind accepts a
+  child. Remote holds the accepted policies; Tracking edits the
+  application-age rules; Layout edits the Offer page template. Places also
+  adds a place under a parent, renames it, edits aliases (saved
+  immediately in the shared vocabulary), and deletes a leaf after
+  confirmation; a place with children cannot be deleted until they are
+  removed. A caret on globe, region and country rows collapses the
+  subtree, and the collapsed state survives reopening Settings. Switching tabs preserves unsaved edits, one
+  **Save profile** applies every profile tab, and the active tab is kept
+  in the URL as `?tab=<id>`; the old `tab=location` and
+  `tab=description` URLs open Places. Validation switches to the first
+  offending tab and marks every invalid tab. Explanatory text states that
+  a value measures how plausible an employer based there is, that a higher
+  value is better, why deeper is stronger, that values inherit from the
+  nearest ancestor, that they affect location affinity only and never the
+  remote policy, that unmapped text scores nothing, and that the value
+  does not verify work authorization or in-country-only hiring. Saving
+  applies to the next offer read.
   **Tracking** edits one age rule per application state: a clock (**Time
   in state** or **Since last activity**), a warning threshold and a stale
   threshold in whole days, with its own **Save tracking rules** button.
@@ -493,17 +506,29 @@ when an offer is read, from the search profile:
 
 - **Title affinity** adds the weights of the profile's title terms that
   match the title.
-- **Location affinity** adds the weights of its location terms (location)
-  and description terms (description); description terms never change
-  the remote policy.
+- **Location affinity** reads the location as top-level alternatives
+  (`;`, `·`, `|`, `/`, parentheses; a comma or `" - "` binds a qualifier,
+  so `Paris, France` and `Remote - Europe` stay whole). Each alternative
+  resolves to at most one place through the shared vocabulary, most
+  specific related match first. Every alternative uses that place's single
+  employment-fit value; the detected remote policy is only an acceptance
+  filter and never changes the score. Values are absolute and inherited
+  from the nearest ancestor, never summed; the best alternative wins and
+  the score is clamped to 0–100. Description
+  geography is scored only when the location resolves no place, and
+  unmapped text scores nothing. Description phrases still drive the fixed
+  remote detector; description places never do.
 - **Remote policy** is the detected fact; the profile accepts or rejects
   each policy with a checkbox.
 
 Edit the profile on the Settings page (`#/settings`) or through
-`PUT /api/search-profiles/:id`. A profile change applies to the
-next read; there is no reclassification command and no stored score.
-Offer lists can be filtered by minimum title/location affinity and by
-remote acceptance. The three signals and the reasons are described in
+`PUT /api/search-profiles/:id`; `GET /api/places` returns the shared
+hierarchy. A profile change applies to the next read; there is no
+reclassification command and no stored score. Offers scanned before the
+remote-policy change can be refreshed with `./jobwatch rederive-policy`
+(dry run) and `--apply`. Offer lists can be filtered by minimum
+title/location affinity and by remote acceptance. The three signals and
+the reasons are described in
 [ARCHITECTURE.md](ARCHITECTURE.md#classification-internalclassify).
 
 ## Re-attribution
@@ -526,6 +551,21 @@ user-repaired offers and offers with no current uid match, and reports
 per source how many offers moved, stayed unchanged or were skipped, plus
 any company left without offers. An emptied company stays in the
 database for you to delete.
+
+## Remote-policy re-derivation
+
+```sh
+./jobwatch rederive-policy           # dry run: prints the transition counts
+./jobwatch rederive-policy --apply   # writes the differing stored policies
+```
+
+The fixed detector is run again over every offer's location and
+description. The dry run reads only and writes nothing; it reports counts
+such as `hybrid -> remote: 125`. Run `--apply` to store the changed
+policies in one transaction; `updated_at` is not bumped. The command is
+idempotent: a second `--apply` reports `0` changes. Take a backup first,
+and run it after the place-vocabulary migration so offers scanned before
+the change do not keep a stale policy until their next sighting.
 
 ## Backups
 
@@ -572,6 +612,7 @@ unchanged; only the file layout is rewritten.
 | `list [--offer-state S] [--app-state S] [--limit N] [--sources]` | List offers (most recently seen first) or sources |
 | `import <url \| json \| file.json \| ->` | Add an offer seen elsewhere. A bare URL is fetched for JSON-LD/Open Graph/title metadata (`--no-fetch` disables); JSON fields can be supplied manually |
 | `reattribute [--all \| --source <id>]` | Re-fetch a source and move offers matched by `(source, uid)` to the company and title the adapter now reports, preserving history; `--source` accepts a disabled source |
+| `rederive-policy [--apply]` | Re-derive every offer's stored `remote_policy`; without `--apply` it is a dry run that writes nothing |
 | `backup <dest>` | Write and validate a consistent copy of the database (must not exist) |
 | `vacuum` | Rewrite the database file to reclaim free pages; stop `serve` first |
 
@@ -613,6 +654,8 @@ All commands accept the global `--db <path>` flag (default
 ./jobwatch list --sources        # includes notes on disabled seeded sources
 ./jobwatch reattribute --source 36   # move old We Work Remotely offers to their employers
 ./jobwatch reattribute --all         # reattribute every enabled source
+./jobwatch rederive-policy           # dry run of stored remote policies
+./jobwatch rederive-policy --apply   # write the changed policies
 ./jobwatch backup ~/jobwatch-$(date +%F).db   # validated copy
 ```
 
@@ -627,6 +670,7 @@ All commands accept the global `--db <path>` flag (default
 | `list` | `--offer-state`, `--app-state`, `--limit` (default 100; `0` = no limit), `--sources` |
 | `import` | `--company`, `--title`, `--location`, `--description`, `--no-fetch` |
 | `reattribute` | `--all` or `--source <id>`; no argument |
+| `rederive-policy` | `--apply`; no argument |
 | `backup` | none; destination must not exist |
 
 Field flags cannot be combined with a JSON array. `scan` exits non-zero
