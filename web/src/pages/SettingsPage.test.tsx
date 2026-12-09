@@ -98,8 +98,33 @@ function makePlaceTree(): PlaceNode[] {
               id: 11,
               name: 'Central European Time',
               kind: 'timezone',
-              sort_order: 20,
+              sort_order: 110,
               aliases: ['cet', 'central european time'],
+              children: [],
+            },
+          ],
+        },
+        {
+          id: 30,
+          name: 'EMEA',
+          kind: 'region',
+          sort_order: 20,
+          aliases: ['emea'],
+          children: [],
+        },
+        {
+          id: 31,
+          name: 'APAC',
+          kind: 'region',
+          sort_order: 30,
+          aliases: ['apac'],
+          children: [
+            {
+              id: 32,
+              name: 'Asia',
+              kind: 'region',
+              sort_order: 10,
+              aliases: ['asia'],
               children: [],
             },
           ],
@@ -211,6 +236,25 @@ describe('SettingsPage', () => {
     expect(within(parisRow).getByText(/inherited from France: 50/)).toBeTruthy()
     expect(screen.queryByText('live')).toBeNull()
     expect(screen.queryByText('window')).toBeNull()
+  })
+
+  it('aligns sibling names and indents cities deeper than their country', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const row = (id: number) => document.querySelector(`tr[data-place-id="${id}"]`) as HTMLElement
+    const padding = (id: number) =>
+      parseInt((row(id).querySelector('td') as HTMLElement).style.paddingLeft || '0', 10)
+
+    const emea = row(30)
+    const apac = row(31)
+    expect(emea.querySelector('.place-caret')).toBeNull()
+    expect(emea.querySelector('.place-caret-spacer')).not.toBeNull()
+    expect(apac.querySelector('.place-caret')).not.toBeNull()
+    expect(padding(30)).toBe(padding(31))
+    expect(padding(4)).toBeGreaterThan(padding(3))
   })
 
   it('overrides and clears an inherited place value', async () => {

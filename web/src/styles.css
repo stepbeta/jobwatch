@@ -2506,6 +2506,12 @@ details.panel > summary > .section-head {
   margin-right: 4px;
 }
 
+.place-caret-spacer {
+  display: inline-block;
+  width: 20px;
+  margin-right: 4px;
+}
+
 .place-caret svg {
   transition: transform 0.15s;
 }

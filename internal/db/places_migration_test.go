@@ -586,3 +586,32 @@ func TestMigrationPlacesFromLegacyDatabase(t *testing.T) {
 		t.Errorf("custom profile gained %d place values, want 0", customValues)
 	}
 }
+
+// TestMigrationPlacesSortsTimezonesAfterCountries pins the 0026 data fix:
+// Europe's country rows precede its timezone rows in tree order.
+func TestMigrationPlacesSortsTimezonesAfterCountries(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+	for id, want := range map[int64]int{300: 110, 301: 120, 302: 130, 303: 140} {
+		var got int
+		if err := sqlDB.QueryRowContext(ctx,
+			`SELECT sort_order FROM places WHERE id = ?`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("timezone place %d sort_order = %d, want %d", id, got, want)
+		}
+	}
+	var misplaced int
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM places tz
+		 JOIN places country
+		   ON country.parent_id = tz.parent_id AND country.kind = 'country'
+		 WHERE tz.kind = 'timezone' AND country.parent_id = 2
+		   AND country.sort_order >= tz.sort_order`).Scan(&misplaced); err != nil {
+		t.Fatal(err)
+	}
+	if misplaced != 0 {
+		t.Errorf("%d country rows sort at/after a timezone under Europe", misplaced)
+	}
+}

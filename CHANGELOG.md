@@ -73,6 +73,10 @@
   country rows get a caret that collapses the subtree, the collapsed ids
   persist in `localStorage`, and the `Add under` menu lists only parents
   whose kind accepts a child.
+- Migration 0026 sorts Europe's timezone rows after its countries, so the
+  tree no longer interleaves them. The caret slot is reserved on every
+  row, keeping sibling names aligned and cities visibly deeper than their
+  country.
 
 #### Changed
 - `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/API.md`,

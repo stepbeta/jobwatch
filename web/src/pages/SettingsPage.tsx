@@ -952,9 +952,9 @@ export function SettingsPage({
                         explicit !== undefined && inherited !== null && explicit < inherited.value
                       return (
                         <Fragment key={node.id}>
-                          <tr>
+                          <tr data-place-id={node.id}>
                             <td style={{ paddingLeft: `${depth * 16}px` }}>
-                              {node.children.length > 0 && (
+                              {node.children.length > 0 ? (
                                 <button
                                   type="button"
                                   className="icon-button place-caret"
@@ -965,6 +965,8 @@ export function SettingsPage({
                                 >
                                   <ActionIcon name="chevron" />
                                 </button>
+                              ) : (
+                                <span className="place-caret-spacer" aria-hidden="true" />
                               )}
                               {renamingID === node.id ? (
                                 <>
