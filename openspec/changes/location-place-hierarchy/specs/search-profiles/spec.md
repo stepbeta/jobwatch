@@ -69,6 +69,34 @@ or whether the employer actually hires abroad.
 - **WHEN** the user opens the Places tab
 - **THEN** the editor explains that location text matching no place scores nothing and is reported as unmapped
 
+### Requirement: The Places tab manages the vocabulary
+
+The Settings editor SHALL let the user add a place under an existing node
+with a kind the parent allows, rename it, edit its aliases, and delete it.
+A delete SHALL ask for confirmation and SHALL show why it is refused while
+the place still has children.
+
+#### Scenario: Adding a place from the tree
+
+- **WHEN** the user adds a place under a node
+- **THEN** the editor offers the kinds that parent allows
+- **AND** the new place appears under that parent with an inherited value
+
+#### Scenario: Confirming a delete
+
+- **WHEN** the user deletes a place that has no children
+- **THEN** the editor asks for confirmation before removing it
+
+#### Scenario: Refused delete explains the children
+
+- **WHEN** the user tries to delete a place that has children
+- **THEN** the editor refuses and lists the children that must be removed first
+
+#### Scenario: Editing aliases
+
+- **WHEN** the user adds or removes an alias on a place
+- **THEN** the editor stores it immediately, because aliases belong to the shared vocabulary rather than to one profile
+
 ## MODIFIED Requirements
 
 ### Requirement: Search profiles are persisted

@@ -77,6 +77,14 @@ the value's meaning changed.
 - [ ] 9.8 Re-run the corpus dry run on a copy, record the new affinity distribution, and verify no offer loses its company or provenance and that `go build`, `go vet`, `go test` and the web build all pass
 - [ ] 9.9 Add "the score cannot verify work authorization or in-country-only hiring" to the known gaps in `docs/MILESTONES.md`; verify the entry exists
 
+## 10. Editable vocabulary
+
+- [ ] 10.1 Add create, rename, alias-edit and delete endpoints for places, validating the parent, the kind allowed by the parent, a cycle-free graph and alias uniqueness; verify handler tests for each rejection and for a successful create
+- [ ] 10.2 Make delete transactional: refuse while the place has children, otherwise remove its aliases and profile values; verify a test that the refusal leaves everything unchanged and one that a leaf delete leaves no dangling values
+- [ ] 10.3 Add the add/rename/delete/alias controls to the Places tab, with the confirmation and the children refusal from the spec; verify component tests for each scenario
+- [ ] 10.4 Verify that deleting a place changes no offer row: a test that an offer referencing the deleted place reports it as unmapped on the next read
+- [ ] 10.5 Document the new endpoints in `docs/API.md`, the editing rules in `docs/DATA-MODEL.md` and `docs/ARCHITECTURE.md`, and add the CHANGELOG entry; verify the routes listed in `internal/api/api.go` all appear in the API doc
+
 ## Workflow follow-up
 
 - Archive the change once the review requirements are satisfied.

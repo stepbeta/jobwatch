@@ -275,7 +275,7 @@ badge popover lists the alternatives and marks the best one.
 | Many real location strings match no place (`home based - emea`, `usa only`) | Report unmapped alternatives in reasons and the UI; seed the obvious aliases; tolerate gaps without inventing places |
 | Stored policies stay stale until re-derive | Dry-run counts by transition, explicit second run, documented in README |
 | Refactoring `LocationBucket` changes fingerprints | Shared splitter is behaviour-preserving for the bucket; existing fingerprint tests must pass unchanged |
-| Tree editing becomes a large UI surface | Ship read + value editing for the seeded vocabulary first; adding places is the follow-up change |
+| Tree editing becomes a large UI surface | Ship value editing plus add/rename/delete for the seeded vocabulary; bulk import or place merging stays out |
 
 ## Migration Plan
 
@@ -289,8 +289,24 @@ badge popover lists the alternatives and marks the best one.
 5. Rollback: restore the backup. The previous binary ignores the new
    tables, and legacy term rows are untouched.
 
+### D10. The vocabulary is editable; the seed is a starting point
+
+Places and aliases are created, renamed and deleted through the API and the
+Places tab. A new place needs an existing parent and a kind the parent
+allows; aliases are unique across the vocabulary; a delete is refused while
+the place has children, and otherwise removes its aliases and profile
+values.
+
+Offers are untouched: they store location text, not place identifiers, so a
+delete only changes future scoring and makes those offers report an unmapped
+alternative. That keeps the operation inside the data-safety rule — nothing
+an automated scan produced is modified.
+
+*Alternative rejected:* a closed vocabulary. The seed carries 13 French
+cities; a user living anywhere else could not score a single offer without
+editing the source.
+
 ## Open Questions
 
-- Whether users can add places and aliases from the UI, or only edit
-  values of the seeded vocabulary. Deferred: the schema already supports
-  it, so adding it later needs no migration.
+None. Editing the vocabulary is part of this change (D10), so the only
+remaining unknowns are implementation choices that do not alter the spec.

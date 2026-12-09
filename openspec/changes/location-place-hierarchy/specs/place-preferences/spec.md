@@ -114,9 +114,7 @@ value whatever their remote policy.
 - **WHEN** an alternative reads `anywhere in the world`
 - **THEN** it resolves to the globe and uses the globe's value
 
-### Requirement: The vocabulary is shared while values are per profile
-
-The system SHALL keep the place hierarchy and its aliases shared by all
+### Requirement: The vocabulary is shared while values are per profileThe system SHALL keep the place hierarchy and its aliases shared by all
 search profiles. Place values SHALL belong to one profile and MUST NOT
 affect another profile's scores.
 
@@ -141,3 +139,57 @@ An unmapped segment SHALL contribute no place value.
 - **WHEN** a location segment matches no alias in the vocabulary
 - **THEN** the system reports it as unmapped in the score reasons
 - **AND** the segment contributes nothing to the score
+
+### Requirement: Places and aliases can be edited
+
+The system SHALL let the user create a place under an existing parent with a
+known kind, rename it, add and remove its aliases, and delete it. A place
+MUST have a parent and a kind while it exists. The seeded vocabulary SHALL be
+a starting point, not a closed list.
+
+#### Scenario: Adding a city under a country
+
+- **WHEN** the user adds a city under an existing country
+- **THEN** the system stores it under that country
+- **AND** the city inherits the country's value until it is given one
+
+#### Scenario: Adding a timezone under a region
+
+- **WHEN** the user adds a timezone under an existing region
+- **THEN** the system stores it under that region
+- **AND** it can be matched from location text like any other place
+
+#### Scenario: Renaming a place keeps its values
+
+- **WHEN** the user renames a place
+- **THEN** its aliases and every profile value that references it are unchanged
+
+#### Scenario: A new alias takes effect on the next read
+
+- **WHEN** the user adds an alias to a place
+- **THEN** the next offer read resolves that alias to the place
+- **AND** no reclassification step is required
+
+### Requirement: Deleting a place is guarded and contained
+
+Deleting a place SHALL be refused while it still has children. A permitted
+delete SHALL remove the place's aliases and every profile value that
+references it, and MUST NOT change any offer row, because offers store
+location text rather than place identifiers.
+
+#### Scenario: Refusing a delete with children
+
+- **WHEN** the user deletes a place that has children
+- **THEN** the system refuses the delete and reports the children
+- **AND** the hierarchy is unchanged
+
+#### Scenario: Deleting a leaf removes its values
+
+- **WHEN** the user deletes a place with no children
+- **THEN** the place, its aliases and its profile values are removed
+
+#### Scenario: Deleting a place does not touch offers
+
+- **WHEN** a place is deleted
+- **THEN** no offer's title, location, description, state or history changes
+- **AND** offers that referenced the place become unmapped on the next read

@@ -31,6 +31,9 @@ built on scores.
 - Replace the flat location/description term lists with a **place
   vocabulary**: a single-parent hierarchy of globe, regions, countries,
   cities and timezones, plus aliases used for matching.
+- Make the vocabulary **editable**: the seeded list is a starting point, and
+  the user can add, rename and remove places and aliases, so a city or
+  timezone the seed does not cover can still be scored.
 - Score each **alternative** in a location string independently (split on
   `;`, `,`, `·`, `|`, `/`, parentheses and ` - `), then take the best
   alternative instead of the sum.
@@ -51,8 +54,8 @@ built on scores.
   stored `remote_policy` of existing offers must be re-derived by an
   explicit command rather than silently on upgrade.
 - Add explanations in the profile editor and on the offer page: what the
-  two axes mean, which alternative produced the score, and which places a
-  policy made eligible or irrelevant.
+  value means, how it is inherited, which alternative produced the score,
+  and that the score does not verify work authorization.
 
 Out of scope: any decision model or HTTP scorer, any feedback or learning
 loop, shadow-mode automatic hiding, and title-affinity changes.
@@ -63,7 +66,8 @@ loop, shadow-mode automatic hiding, and title-affinity changes.
 
 - `place-preferences`: the place vocabulary and hierarchy, alias
   matching with most-specific-wins, the single `fit` value per place and
-  its per-profile storage, and validation of the place graph.
+  its per-profile storage, validation of the place graph, and editing
+  (create, rename, delete) of places and aliases.
 
 ### Modified Capabilities
 
@@ -74,7 +78,8 @@ loop, shadow-mode automatic hiding, and title-affinity changes.
   resolved place.
 - `search-profiles`: profiles own place values instead of location and
   description terms; the Settings editor presents the Places hierarchy
-  with explanations of what the value means and how it is used.
+  with explanations of what the value means and how it is used, and lets
+  the user add places the seed does not cover.
 
 ## Impact
 
@@ -85,7 +90,8 @@ loop, shadow-mode automatic hiding, and title-affinity changes.
   precedence, fallback, reasons.
 - `internal/model`: location segmentation shared with `LocationBucket`.
 - `internal/api`: reason payload (`field`, `alternative`, resolved place),
-  profile and place endpoints.
+  profile and place endpoints, and create/update/delete for places and
+  aliases.
 - `web/`: Settings Places editor with explanatory text; offer page badges
   group reasons by alternative.
 - CLI: a re-derive command for stored remote policies, with a dry-run
