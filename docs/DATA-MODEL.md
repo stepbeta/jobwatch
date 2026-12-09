@@ -35,7 +35,7 @@ use CHECK constraints for their small fixed vocabularies.
 | 0021 | `0021_backfill_source_company.sql` | OpenSpec change `source-company-attribution`: data-only, idempotent backfill of `sources.config_json.company` for sources without a declaration whose usable offers all resolve to exactly one company. The company's display name is copied with `json_set`; malformed config and existing declarations are skipped, and sources with no offers or several companies are unchanged. Every other config key is preserved |
 | 0022 | `0022_offer_visibility.sql` | OpenSpec change `offers-focus`: additive `ALTER TABLE job_offers ADD COLUMN hidden_at TEXT`. NULL means visible; a value is the UTC RFC3339 time the user hid the offer. Existing rows read as visible. The column is independent of `offer_state` and `application_state` |
 | 0023 | `0023_drop_fts.sql` | OpenSpec change `offers-substring-search`: drops the `job_offers_fts` and `notes_fts` FTS5 tables and their six triggers. The base tables keep every row. Dropping a table only frees pages; `jobwatch vacuum` reclaims the file space. Rollback is the pre-migration backup |
-| 0024 | `0024_place_hierarchy.sql` | OpenSpec change `location-place-hierarchy`: creates the shared place vocabulary `places` (single-parent tree, `kind` checked, one root), `place_aliases` (unique normalized alias) and `search_profile_places` (one absolute value per profile, place and axis, bounded to −100..100); seeds 71 places, 83 aliases and the default profile's 72 values from the 0015 location and description terms. Additive: legacy term rows stay in place and are not rewritten. The classifier reads them until the classification step of the change lands |
+| 0024 | `0024_place_hierarchy.sql` | OpenSpec change `location-place-hierarchy`: creates the shared place vocabulary `places` (single-parent tree, `kind` checked, one root), `place_aliases` (unique normalized alias) and `search_profile_places` (one absolute value per profile, place and axis, bounded to −100..100); seeds 71 places, 83 aliases and the default profile's 72 values from the 0015 location and description terms. Additive: legacy term rows stay in place and are no longer read |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -330,7 +330,7 @@ location label `France / full remote`, five-bucket scale.
 |---|---|---|
 | id | INTEGER PK | autoincrement |
 | profile_id | INTEGER NOT NULL → search_profiles ON DELETE CASCADE | |
-| affinity | TEXT NOT NULL | `title`, `location` or `description` (validated in Go). Description terms add location evidence only |
+| affinity | TEXT NOT NULL | `title`, `location` or `description` (validated in Go). Since the place-vocabulary change only `title` rows are loaded, written or scored; `location` and `description` rows are legacy and kept for rollback |
 | bucket | TEXT NOT NULL | display label; must belong to the profile's `bucket_scale` |
 | term | TEXT NOT NULL | term as entered (outer whitespace trimmed). Matching normalizes with `model.NormalizeKeywords` |
 | weight | INTEGER NOT NULL | score added when the term matches. Neutral terms must be 0; a non-neutral bucket needs a non-zero weight |
@@ -340,7 +340,8 @@ location label `France / full remote`, five-bucket scale.
 `idx_search_profile_terms_profile(profile_id, affinity, sort_order)`.
 Validation rejects empty terms, duplicate terms after normalization,
 buckets outside the scale and neutral/non-neutral weight mismatches. A
-profile update replaces these rows in one transaction.
+profile update replaces its `title` rows in one transaction and leaves the
+legacy `location` and `description` rows untouched.
 
 The seed copies the former hardcoded tables exactly: 35 title terms
 (strong positive 60, weak technology/role terms 15–25, management −20,
@@ -442,9 +443,9 @@ the old flat sum: `Paris` 60 (France 35 + 25), `Berlin` −40 (Germany −20
 + −20), `New York` −70 (United States −35 + −35).
 
 The legacy `search_profile_terms` location and description rows stay in
-place and are not rewritten by 0024. The classifier reads them until the
-classification step of the change replaces the flat term sum with the
-place model; after that they are kept only for rollback.
+place and are no longer read, written or scored. The classifier uses the
+place graph and the default profile's values for location affinity; the
+legacy rows remain only for rollback.
 
 ### Manual description edits
 

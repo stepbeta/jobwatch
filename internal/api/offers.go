@@ -200,6 +200,10 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 		s.writeProfileError(w, q.ProfileID, err)
 		return
 	}
+	vocab, ok := s.vocabulary(w, r)
+	if !ok {
+		return
+	}
 	ageRules, err := s.applicationAgeRules(r)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -217,7 +221,7 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 		}
 		out := make([]offerJSON, 0, len(res.Offers))
 		for _, o := range res.Offers {
-			item := offerToJSON(o, profile)
+			item := offerToJSON(o, profile, vocab)
 			item.Staleness = stalenessFor(ageRules, o.JobOffer, o.LastEventAt, now)
 			out = append(out, item)
 		}
@@ -243,7 +247,7 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 	for _, o := range res.Offers {
 		scored = append(scored, scoredOffer{
 			item: o,
-			res:  classify.Score(o.Title, derefString(o.Location), derefString(o.RawText), profile),
+			res:  classify.Score(o.Title, derefString(o.Location), derefString(o.RawText), profile, vocab),
 		})
 	}
 	filtered := scored[:0]
@@ -273,7 +277,7 @@ func (s *Server) listOffers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]offerJSON, 0, end-start)
 	for _, o := range scored[start:end] {
-		item := offerToJSON(o.item, profile)
+		item := offerToJSON(o.item, profile, vocab)
 		item.Staleness = stalenessFor(ageRules, o.item.JobOffer, o.item.LastEventAt, now)
 		out = append(out, item)
 	}
@@ -462,7 +466,11 @@ func (s *Server) getOffer(w http.ResponseWriter, r *http.Request) {
 	for _, c := range contacts {
 		contactsOut = append(contactsOut, contactToJSON(c))
 	}
-	offerOut := offerModelToJSON(o, companyName, profile)
+	vocab, ok := s.vocabulary(w, r)
+	if !ok {
+		return
+	}
+	offerOut := offerModelToJSON(o, companyName, profile, vocab)
 	offerOut.RawText = o.RawText
 	if len(events) > 0 {
 		offerOut.LastEventAt = timeString(events[len(events)-1].OccurredAt)
@@ -595,7 +603,11 @@ func (s *Server) patchOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	offerOut := offerModelToJSON(o, companyName, profile)
+	vocab, ok := s.vocabulary(w, r)
+	if !ok {
+		return
+	}
+	offerOut := offerModelToJSON(o, companyName, profile, vocab)
 	offerOut.RawText = o.RawText
 	if err := s.fillStaleness(ctx, &offerOut, o); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -657,7 +669,11 @@ func (s *Server) repairOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	offerOut := offerModelToJSON(o, companyName, profile)
+	vocab, ok := s.vocabulary(w, r)
+	if !ok {
+		return
+	}
+	offerOut := offerModelToJSON(o, companyName, profile, vocab)
 	if err := s.fillStaleness(ctx, &offerOut, o); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
@@ -778,7 +794,11 @@ func (s *Server) mergeOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	offerOut := offerModelToJSON(res.Offer, companyName, profile)
+	vocab, ok := s.vocabulary(w, r)
+	if !ok {
+		return
+	}
+	offerOut := offerModelToJSON(res.Offer, companyName, profile, vocab)
 	if err := s.fillStaleness(ctx, &offerOut, res.Offer); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
@@ -863,7 +883,11 @@ func (s *Server) splitOffer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	offerOut := offerModelToJSON(res.Offer, companyName, profile)
+	vocab, ok := s.vocabulary(w, r)
+	if !ok {
+		return
+	}
+	offerOut := offerModelToJSON(res.Offer, companyName, profile, vocab)
 	if err := s.fillStaleness(ctx, &offerOut, res.Offer); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return

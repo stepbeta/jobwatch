@@ -660,7 +660,10 @@ func TestUpdateOfferFieldsRederivesRemotePolicy(t *testing.T) {
 	}
 
 	loc := "Hybrid - Lyon"
-	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{Location: &loc}, testNow); err != nil {
+	empty := ""
+	// The remote description would be more permissive than the hybrid
+	// location, so clear it to exercise the location's own policy.
+	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{Location: &loc, Description: &empty}, testNow); err != nil {
 		t.Fatalf("UpdateOfferFields(location): %v", err)
 	}
 	got, err = GetOffer(ctx, sqlDB, o.ID)
@@ -671,9 +674,8 @@ func TestUpdateOfferFieldsRederivesRemotePolicy(t *testing.T) {
 		t.Errorf("policy after location edit = %q, want hybrid", got.RemotePolicy)
 	}
 
-	// Clearing the location falls back to the description text.
-	empty := ""
-	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{Location: &empty}, testNow); err != nil {
+	// Clearing the location restores the remote description as the source.
+	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{Location: &empty, Description: &desc}, testNow); err != nil {
 		t.Fatalf("UpdateOfferFields(empty location): %v", err)
 	}
 	got, err = GetOffer(ctx, sqlDB, o.ID)

@@ -7,6 +7,7 @@ import (
 	"github.com/stepbeta/jobwatch/internal/classify"
 	"github.com/stepbeta/jobwatch/internal/db"
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 )
 
 type sourceJSON struct {
@@ -131,8 +132,8 @@ type offerJSON struct {
 	IncompleteRaw        json.RawMessage  `json:"incomplete_raw,omitempty"`
 }
 
-func offerToJSON(o db.OfferListItem, p model.SearchProfile) offerJSON {
-	out := offerModelToJSON(o.JobOffer, o.CompanyName, p)
+func offerToJSON(o db.OfferListItem, p model.SearchProfile, vocab *places.Vocabulary) offerJSON {
+	out := offerModelToJSON(o.JobOffer, o.CompanyName, p, vocab)
 	if o.LastEventAt != nil {
 		out.LastEventAt = timeString(*o.LastEventAt)
 	}
@@ -142,8 +143,8 @@ func offerToJSON(o db.OfferListItem, p model.SearchProfile) offerJSON {
 // offerModelToJSON serializes an offer and computes its title and
 // location affinity from the given profile. Scores are never read from
 // the (deprecated) stored columns.
-func offerModelToJSON(o model.JobOffer, companyName string, p model.SearchProfile) offerJSON {
-	res := classify.Score(o.Title, derefString(o.Location), derefString(o.RawText), p)
+func offerModelToJSON(o model.JobOffer, companyName string, p model.SearchProfile, vocab *places.Vocabulary) offerJSON {
+	res := classify.Score(o.Title, derefString(o.Location), derefString(o.RawText), p, vocab)
 	return offerJSON{
 		ID:                   o.ID,
 		CompanyID:            o.CompanyID,

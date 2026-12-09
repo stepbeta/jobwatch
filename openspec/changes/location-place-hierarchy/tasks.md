@@ -24,13 +24,13 @@
 
 ## 4. Classifier: alternatives, axes, policy precedence
 
-- [ ] 4.1 Score each alternative independently, select the axis from that alternative's derived policy and return the maximum contribution clamped to 0..100; verify a table-driven test for a remote alternative (`window`), an onsite alternative (`live`) and an unknown alternative, including the case where an unknown alternative has no `live` value and falls back to `window`
-- [ ] 4.2 Add property tests: adding an alternative never lowers the score, reordering alternatives preserves it, and a duplicated alternative changes nothing
-- [ ] 4.3 Derive remote policy per alternative with ordering `remote > hybrid > onsite > unknown` and keep one alternative's remote and onsite phrases from making a different alternative hybrid; verify scenarios from the `classification` delta as tests
-- [ ] 4.4 Use description places only when the location resolves no place, and never for policy; verify tests for location-with-place, location-with-nothing and description-only policy isolation
-- [ ] 4.5 Add golden tests for offers 4628 (expected winner `Remote - Europe` on the `window` axis), 4620 (single London alternative) and `anywhere in the world` (resolves to the globe at `window` 10) using fixtures rather than the live database
-- [ ] 4.6 Stop reading location and description rows from `search_profile_terms` in the scoring and profile-loading paths; verify a test loads a profile whose legacy location rows are ignored
-- [ ] 4.7 Update the classification section of `docs/ARCHITECTURE.md` with the alternative/axis/aggregation model; verify it no longer describes summing location terms
+- [x] 4.1 Score each alternative independently, select the axis from that alternative's derived policy and return the maximum contribution clamped to 0..100; verify a table-driven test for a remote alternative (`window`), an onsite alternative (`live`) and an unknown alternative, including the case where an unknown alternative has no `live` value and falls back to `window`
+- [x] 4.2 Add property tests: adding an alternative never lowers the score, reordering alternatives preserves it, and a duplicated alternative changes nothing
+- [x] 4.3 Derive remote policy per alternative with ordering `remote > hybrid > onsite > unknown` and keep one alternative's remote and onsite phrases from making a different alternative hybrid; verify scenarios from the `classification` delta as tests
+- [x] 4.4 Use description places only when the location resolves no place, and never for policy; verify tests for location-with-place, location-with-nothing and description-only policy isolation
+- [x] 4.5 Add golden tests for offers 4628 (expected winner `Remote - Europe` on the `window` axis), 4620 (single London alternative) and `anywhere in the world` (resolves to the globe at `window` 10) using fixtures rather than the live database
+- [x] 4.6 Stop reading location and description rows from `search_profile_terms` in the scoring and profile-loading paths; verify a test loads a profile whose legacy location rows are ignored
+- [x] 4.7 Update the classification section of `docs/ARCHITECTURE.md` with the alternative/axis/aggregation model; verify it no longer describes summing location terms
 
 ## 5. Stored policy re-derivation
 

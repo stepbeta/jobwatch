@@ -31,6 +31,32 @@ func SplitLocation(location string) []string {
 	return out
 }
 
+// SplitAlternatives splits free-text location into top-level alternatives.
+// Alternatives are separated by `;`, `·`, `|`, `/` and parentheses; a
+// comma and the `" - "` sequence stay inside an alternative, so a place
+// qualifier (`Paris, France`, `Remote - Europe`) remains one alternative.
+// It preserves case and accents, trims each segment and drops empty
+// segments.
+func SplitAlternatives(location string) []string {
+	segs := strings.FieldsFunc(location, func(r rune) bool {
+		switch r {
+		case ';', '·', '|', '/', '(', ')':
+			return true
+		}
+		return false
+	})
+	out := make([]string, 0, len(segs))
+	for _, seg := range segs {
+		if text := strings.TrimSpace(seg); text != "" {
+			out = append(out, text)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // splitLocation is SplitLocation plus the separator before each segment,
 // needed by LocationBucket to keep its historical single-segment output
 // when a middle dot appears: before the shared grammar, `·` was ordinary

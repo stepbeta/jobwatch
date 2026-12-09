@@ -107,6 +107,7 @@ type SearchProfile struct {
 	BucketScale   BucketScale
 	IsDefault     bool
 	Terms         []SearchProfileTerm
+	Places        []PlaceValue
 	Remote        []SearchProfileRemote
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -159,6 +160,29 @@ func (p SearchProfile) Validate() error {
 			return fmt.Errorf("duplicate %s term %q", t.Affinity, term)
 		}
 		seen[key] = true
+	}
+	seenPlaces := map[struct {
+		id   int64
+		axis PlaceAxis
+	}]bool{}
+	for _, v := range p.Places {
+		if v.PlaceID <= 0 {
+			return fmt.Errorf("place id %d is not positive", v.PlaceID)
+		}
+		if !v.Axis.Valid() {
+			return fmt.Errorf("invalid place axis %q for place %d", v.Axis, v.PlaceID)
+		}
+		if v.Value < -100 || v.Value > 100 {
+			return fmt.Errorf("place %d %s value %d is outside −100..100", v.PlaceID, v.Axis, v.Value)
+		}
+		key := struct {
+			id   int64
+			axis PlaceAxis
+		}{v.PlaceID, v.Axis}
+		if seenPlaces[key] {
+			return fmt.Errorf("place %d has two %s values", v.PlaceID, v.Axis)
+		}
+		seenPlaces[key] = true
 	}
 	for _, r := range p.Remote {
 		if !r.Policy.Valid() {

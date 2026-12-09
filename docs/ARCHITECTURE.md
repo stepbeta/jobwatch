@@ -237,23 +237,25 @@ enabled sources; the CLI adds `--all` and `--source <id>`.
 ## Classification (`internal/classify`)
 
 The classifier is deterministic and pure. It holds no term tables and has
-no I/O: the term weights are user preferences stored in
-`search_profile_terms`, and the caller passes a `model.SearchProfile`.
-The same facts and profile always produce the same result. Nothing is
-scored by an LLM or in the background.
+no I/O: title term weights are user preferences stored in
+`search_profile_terms`, place values in `search_profile_places`, and the
+caller passes a `model.SearchProfile` plus the loaded `places.Vocabulary`.
+The same facts, profile and vocabulary always produce the same result.
+Nothing is scored by an LLM or in the background.
 
 The model separates three things:
 
 - **Facts** on `job_offers`: title, location, description and
   `remote_policy`.
-- **Preferences** in a search profile: title, location and description
-  terms with weights, a 3/5 bucket display scale, and the accepted remote
-  policies.
+- **Preferences** in a search profile: weighted title terms, absolute
+  place values on the `live` and `window` axes, a 3/5 bucket display scale
+  and the accepted remote policies. Legacy location and description term
+  rows stay in the database but are not loaded or scored.
 - **Scores** computed at read time: title affinity, location affinity and
   remote policy acceptance. No affinity score is written to an offer.
 
-`classify.Score(title, location, description, profile)` returns the three
-signals:
+`classify.Score(title, location, description, profile, vocabulary)`
+returns the three signals:
 
 - **Title affinity** (`ScoreTitle`): the offer title is normalized with
   `model.NormalizeTitle`, each `title` term of the profile is matched as a
@@ -261,27 +263,39 @@ signals:
   0–100. Negative terms therefore lower the score and can bury an
   otherwise good title, while neutral terms (weight 0) only appear in the
   reasons.
-- **Location affinity** (`ScoreLocation`): the location is normalized with
-  `model.NormalizeKeywords` and matched against the profile's `location`
-  terms; the description is normalized separately and matched against its
-  `description` terms. Both sets add into one 0–100 score. Description
-  terms add weaker geographical evidence and never influence the remote
-  policy.
-- **Remote policy** (`DeriveRemotePolicy`): a fixed phrase detector over
-  the location and description produces `remote`, `hybrid`, `onsite` or
-  `unknown`. A hybrid phrase, or remote and onsite phrases together, is
-  hybrid. The user cannot edit the phrase lists. `RemoteAccepted` is a
-  profile membership check on the derived policy: remote is a fact plus a
-  checkbox preference, never a weighted score.
+- **Location affinity** (`ScoreLocation`): the location is split into
+  top-level alternatives (`;`, `·`, `|`, `/`, parentheses; a comma and
+  `" - "` stay inside an alternative). Each alternative is resolved to one
+  place with the shared vocabulary: the deepest ancestor-related match
+  wins, otherwise the longest alias span. A remote alternative reads the
+  place's `window` value, an onsite or hybrid alternative reads `live`,
+  and an unknown alternative takes the better axis its place kind allows.
+  Values are nearest-ancestor absolute values, never sums. The highest
+  alternative wins and the score is clamped to 0–100. Description
+  geography is scored only when the location resolves no place; it runs
+  through the same place model, never changes a place value or the remote
+  policy, and sets the reason `source` to `description`.
+- **Remote policy** (`DeriveRemotePolicy`): a fixed phrase detector runs
+  on each location alternative independently and on the description as
+  one text. When alternatives disagree, the most permissive policy wins
+  (`remote` > `hybrid` > `onsite` > `unknown`); remote in one alternative
+  and onsite in another do not combine into hybrid. The user cannot edit
+  the phrase lists. `RemoteAccepted` is a profile membership check on the
+  derived policy: remote is a fact plus a checkbox preference, never a
+  weighted score.
 
-Each affinity also returns its reasons as structured matches (term,
-weight, bucket). The API serializes them; the SPA only displays them.
+Location reasons carry the winning alternative, the resolved place, the
+axis, the raw value and that alternative's policy, plus every resolved
+alternative and the unmapped alternatives. Title reasons carry the
+matched term, weight and bucket. The API serializes them; the SPA only
+displays them.
 
 The removed pieces: the Go title/location/description term tables, the
 policy points and caps on the location score, the stored `title_confidence`
 / `location_confidence` / `match_reasons_json` writes, and the
 `jobwatch reclassify` command. A profile edit changes the next read with
-no reclassification pass.
+no reclassification pass; stored `remote_policy` facts are re-derived by
+the later explicit command.
 
 ## Search profiles
 
@@ -291,17 +305,23 @@ separate from the offer facts in `job_offers`:
 | Table | Columns | Relationship |
 |---|---|---|
 | `search_profiles` | `id`, `name`, `title_label`, `location_label`, `bucket_scale`, `is_default`, `created_at`, `updated_at` | root |
-| `search_profile_terms` | `id`, `profile_id`, `affinity` (`title`/`location`/`description`), `bucket`, `term`, `weight`, `sort_order` | `profile_id → search_profiles` ON DELETE CASCADE |
+| `places` | `id`, `parent_id`, `name`, `kind`, `sort_order` | shared single-parent vocabulary, one globe root |
+| `place_aliases` | `id`, `place_id`, `alias`, `alias_normalized` | `place_id → places` ON DELETE CASCADE; one owner per normalized alias |
+| `search_profile_terms` | `id`, `profile_id`, `affinity` (`title`/`location`/`description`), `bucket`, `term`, `weight`, `sort_order` | `profile_id → search_profiles` ON DELETE CASCADE; only `title` rows are loaded or written |
+| `search_profile_places` | `profile_id`, `place_id`, `axis` (`live`/`window`), `value` | both columns cascade; one absolute value per profile, place and axis |
 | `search_profile_remote` | `profile_id`, `policy`, `accepted` | `profile_id → search_profiles` ON DELETE CASCADE |
 
 A partial unique index enforces at most one `is_default = 1` profile;
-`search_profile_terms` is unique on `(profile_id, affinity, term)` and
-`search_profile_remote` is keyed on `(profile_id, policy)`. Migration 0015
-seeds one default profile, name `Default`, five-bucket scale, with the
-exact former classifier term tables: 35 title, 79 location and 15
-description terms; it accepts the `remote` and `unknown` policies and
-rejects `hybrid` and `onsite`. The `bucket` column is a display label
-(three- or five-bucket scale); the scorer adds `weight`.
+`search_profile_terms` is unique on `(profile_id, affinity, term)`,
+`place_aliases` is unique on `alias_normalized` and
+`search_profile_places` is keyed on `(profile_id, place_id, axis)`.
+Migration 0015 seeds one default profile, name `Default`, five-bucket
+scale, with the former classifier term tables; migration 0024 seeds the
+place graph and the default profile's 72 values. Legacy `location` and
+`description` term rows stay in the database for rollback and are never
+loaded, written or scored; their tabs are replaced by the Places editor.
+The `bucket` column is a display label (three- or five-bucket scale); the
+scorer adds `weight`.
 
 The legacy `job_offers.title_confidence`, `location_confidence` and
 `match_reasons_json` columns are deprecated and unused from 0015 on: the

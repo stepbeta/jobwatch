@@ -98,7 +98,7 @@ func DefaultSearchProfile(ctx context.Context, q Querier) (model.SearchProfile, 
 func loadProfileDetails(ctx context.Context, q Querier, p *model.SearchProfile) error {
 	rows, err := q.QueryContext(ctx,
 		`SELECT id, profile_id, affinity, bucket, term, weight, sort_order
-		 FROM search_profile_terms WHERE profile_id = ?
+		 FROM search_profile_terms WHERE profile_id = ? AND affinity = 'title'
 		 ORDER BY affinity, sort_order, id`, p.ID)
 	if err != nil {
 		return fmt.Errorf("list terms of search profile %d: %w", p.ID, err)
@@ -142,6 +142,29 @@ func loadProfileDetails(ctx context.Context, q Querier, p *model.SearchProfile) 
 		return fmt.Errorf("list remote selection of search profile %d: %w", p.ID, err)
 	}
 	p.Terms = terms
+
+	placeRows, err := q.QueryContext(ctx,
+		`SELECT place_id, axis, value FROM search_profile_places WHERE profile_id = ?
+		 ORDER BY place_id, axis`, p.ID)
+	if err != nil {
+		return fmt.Errorf("list place values of search profile %d: %w", p.ID, err)
+	}
+	defer placeRows.Close()
+	placeValues := []model.PlaceValue{}
+	for placeRows.Next() {
+		var v model.PlaceValue
+		var axis string
+		if err := placeRows.Scan(&v.PlaceID, &axis, &v.Value); err != nil {
+			return fmt.Errorf("list place values of search profile %d: %w", p.ID, err)
+		}
+		v.Axis = model.PlaceAxis(axis)
+		placeValues = append(placeValues, v)
+	}
+	if err := placeRows.Err(); err != nil {
+		return fmt.Errorf("list place values of search profile %d: %w", p.ID, err)
+	}
+	p.Places = placeValues
+
 	p.Remote = remote
 	return nil
 }
@@ -173,16 +196,23 @@ func UpdateSearchProfile(ctx context.Context, sqlDB *sql.DB, p model.SearchProfi
 		return model.SearchProfile{}, ErrNotFound
 	}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM search_profile_terms WHERE profile_id = ?`, p.ID); err != nil {
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM search_profile_terms WHERE profile_id = ? AND affinity = 'title'`, p.ID); err != nil {
 		return model.SearchProfile{}, fmt.Errorf("replace terms of search profile %d: %w", p.ID, err)
 	}
-	for i, t := range p.Terms {
+	titleOrder := 0
+	for _, t := range p.Terms {
+		if t.Affinity != model.AffinityTitle {
+			// Legacy location/description rows stay in place, unread.
+			continue
+		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO search_profile_terms(profile_id, affinity, bucket, term, weight, sort_order)
 			 VALUES (?, ?, ?, ?, ?, ?)`,
-			p.ID, string(t.Affinity), string(t.Bucket), strings.TrimSpace(t.Term), t.Weight, i); err != nil {
+			p.ID, string(t.Affinity), string(t.Bucket), strings.TrimSpace(t.Term), t.Weight, titleOrder); err != nil {
 			return model.SearchProfile{}, fmt.Errorf("insert term %q of search profile %d: %w", t.Term, p.ID, err)
 		}
+		titleOrder++
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM search_profile_remote WHERE profile_id = ?`, p.ID); err != nil {

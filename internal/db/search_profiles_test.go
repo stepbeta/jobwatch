@@ -8,7 +8,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stepbeta/jobwatch/internal/classify"
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 	"github.com/stepbeta/jobwatch/migrations"
 )
 
@@ -263,8 +265,11 @@ func TestSearchProfilesCRUD(t *testing.T) {
 	if !def.IsDefault || def.Name != "Default" {
 		t.Fatalf("default profile = %+v", def)
 	}
-	if len(def.Terms) != 129 {
-		t.Errorf("default profile terms = %d, want 129", len(def.Terms))
+	if len(def.Terms) != 35 {
+		t.Errorf("default profile title terms = %d, want 35", len(def.Terms))
+	}
+	if len(def.Places) != 72 {
+		t.Errorf("default profile place values = %d, want 72", len(def.Places))
 	}
 	if !def.Accepts(model.RemoteFull) || !def.Accepts(model.RemoteUnknown) {
 		t.Error("default profile must accept remote and unknown")
@@ -376,5 +381,50 @@ func TestSearchProfilesCRUD(t *testing.T) {
 
 	if _, err := UpdateSearchProfile(ctx, sqlDB, model.SearchProfile{ID: 9999, Name: "x", BucketScale: model.BucketScaleFive}, testNow); !errors.Is(err, ErrNotFound) {
 		t.Errorf("UpdateSearchProfile(missing) = %v, want ErrNotFound", err)
+	}
+}
+
+// TestProfileLoadingIgnoresLegacyLocationTerms checks that a loaded
+// profile contains title terms and place values, while the legacy
+// location and description rows stay in the database but are neither
+// loaded into the profile nor scored.
+func TestProfileLoadingIgnoresLegacyLocationTerms(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+
+	def, err := DefaultSearchProfile(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("DefaultSearchProfile: %v", err)
+	}
+	for _, term := range def.Terms {
+		if term.Affinity != model.AffinityTitle {
+			t.Errorf("loaded a %s term %q, want title terms only", term.Affinity, term.Term)
+		}
+	}
+	var legacy int
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM search_profile_terms
+		 WHERE profile_id = ? AND affinity IN ('location', 'description')`, def.ID).
+		Scan(&legacy); err != nil {
+		t.Fatal(err)
+	}
+	if legacy != 94 {
+		t.Errorf("legacy location/description rows = %d, want 94 left in place", legacy)
+	}
+
+	vocab, err := places.Load(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("places.Load: %v", err)
+	}
+	withPlaces := classify.ScoreLocation("Paris, France", "", def, vocab)
+	if withPlaces.Score != 60 {
+		t.Errorf("place-based location score = %d, want 60 (%+v)", withPlaces.Score, withPlaces)
+	}
+
+	// Without place values the legacy rows alone score nothing.
+	noPlaces := def
+	noPlaces.Places = nil
+	if got := classify.ScoreLocation("Paris, France", "", noPlaces, vocab); got.Score != 0 {
+		t.Errorf("legacy-only location score = %d, want 0", got.Score)
 	}
 }

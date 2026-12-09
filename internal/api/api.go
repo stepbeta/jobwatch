@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 	"github.com/stepbeta/jobwatch/internal/sources"
 )
 
@@ -41,6 +42,17 @@ type Server struct {
 	defaultFetcher sources.Fetcher
 	clientOnce     sync.Once
 	defaultClient  *sources.Client
+}
+
+// vocabulary loads the shared place graph for a read that scores offers.
+// A failure is reported as an internal error by the caller.
+func (s *Server) vocabulary(w http.ResponseWriter, r *http.Request) (*places.Vocabulary, bool) {
+	v, err := places.Load(r.Context(), s.DB)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return nil, false
+	}
+	return v, true
 }
 
 // Handler returns the HTTP handler for the API.

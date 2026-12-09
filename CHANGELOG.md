@@ -21,8 +21,9 @@
   use, and an upgrade from a pre-0024 database.
 - `internal/places` loads and validates the shared vocabulary (one globe
   root, one parent per place, no cycle, one alias owner per normalized
-  alias, at least one alias per place). `Resolve` matches whole tokens by
-  longest span and then deeper place; `Value` returns the nearest
+  alias, at least one alias per place). `Resolve` matches whole tokens,
+  prefers the deepest related place and otherwise the longest span;
+  `Value` returns the nearest
   ancestor-or-self value per axis without adding; `LoadValues` reads a
   profile's values. Tests cover the seeded graph, two-parent and cycle
   rejection, resolution of `Berlin, Germany`, `united kingdom`, `eu` and
@@ -31,17 +32,33 @@
   (`;`, `,`, `·`, `|`, `/`, parentheses and ` - `), with tests for every
   separator and for text without one. A golden fingerprint list pins the
   offer identity values across the refactor.
+- `classify.Score` now takes the shared `places.Vocabulary` and scores each
+  top-level location alternative independently: one resolved place, the
+  axis selected by that alternative's policy, nearest absolute value, and
+  the highest alternative clamped to 0–100. Description places are a
+  fallback only and never change policy. Remote policy is derived per
+  alternative and the most permissive wins.
+- Tests cover remote/onsite/unknown alternatives, monotone/commutative/
+  idempotent aggregation, independent policy detection, description
+  fallback and isolation, the 4628 and 4620 fixtures, and legacy location
+  and description terms being ignored.
+- Profile loading now returns title terms and place values; the legacy
+  location and description rows stay in the database but are never
+  loaded, written or scored.
 
 #### Changed
 - `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis
   rules and the seeded hierarchy. The legacy `search_profile_terms`
-  location and description rows stay in place and are still read until
-  the classification step of the change lands.
+  location and description rows stay in place but are no longer read,
+  written or scored.
 - `docs/ARCHITECTURE.md` and `AGENTS.md` name `internal/places` and its
   responsibilities.
 - `model.LocationBucket` now uses `model.SplitLocation` but keeps its
   historical first-segment output, including the middle dot staying
   inside a bucket segment, so existing offer fingerprints do not change.
+- `internal/places` resolves a city over its multi-token country name
+  (`London, United Kingdom` → London) while still preferring the longest
+  unrelated alias.
 
 ### Repository security hardening
 

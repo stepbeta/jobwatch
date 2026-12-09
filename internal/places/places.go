@@ -37,21 +37,16 @@ func (k Kind) Valid() bool {
 }
 
 // Axis is the value axis a place contribution is read from.
-type Axis string
+type Axis = model.PlaceAxis
 
 const (
 	// AxisLive answers "would I be based there"; onsite and hybrid
 	// alternatives use it.
-	AxisLive Axis = "live"
+	AxisLive = model.PlaceAxisLive
 	// AxisWindow answers "can I work from there"; remote alternatives
 	// use it.
-	AxisWindow Axis = "window"
+	AxisWindow = model.PlaceAxisWindow
 )
-
-// Valid reports whether a is a known axis.
-func (a Axis) Valid() bool {
-	return a == AxisLive || a == AxisWindow
-}
 
 // Axes returns the value axes a place of kind k may carry. Regions may
 // carry both; cities and countries carry live only; timezones and the

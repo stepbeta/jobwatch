@@ -1,13 +1,13 @@
 package places
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/stepbeta/jobwatch/internal/model"
+)
 
 // PlaceValue is one absolute value for a profile, place and axis.
-type PlaceValue struct {
-	PlaceID int64
-	Axis    Axis
-	Value   int
-}
+type PlaceValue = model.PlaceValue
 
 // Values holds the place values of one profile. A missing key means the
 // place has no explicit value on that axis and falls back to its nearest

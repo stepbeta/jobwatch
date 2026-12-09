@@ -1,13 +1,9 @@
 package places
 
 import (
-	"context"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/stepbeta/jobwatch/internal/db"
 )
 
 func intPtr(v int64) *int64 { return &v }
@@ -49,73 +45,6 @@ func miniVocabulary(t *testing.T) *Vocabulary {
 		t.Fatalf("NewVocabulary: %v", err)
 	}
 	return v
-}
-
-func TestLoadSeededVocabulary(t *testing.T) {
-	ctx := context.Background()
-	sqlDB, err := db.Open(ctx, filepath.Join(t.TempDir(), "places.db"))
-	if err != nil {
-		t.Fatalf("db.Open: %v", err)
-	}
-	defer sqlDB.Close()
-
-	v, err := Load(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if v.Len() != 71 {
-		t.Errorf("loaded %d places, want 71", v.Len())
-	}
-	root := v.Root()
-	if root.Name != "Globe" || root.Kind != KindGlobe || root.ParentID != nil {
-		t.Errorf("root = %+v, want Globe globe with no parent", root)
-	}
-	if _, ok := v.PlaceByID(root.ID); !ok {
-		t.Error("root is missing from PlaceByID")
-	}
-
-	france := mustResolve(t, v, "france")
-	if france.Name != "France" || france.Kind != KindCountry || v.Depth(france.ID) != 2 {
-		t.Errorf("france = %+v at depth %d, want country at depth 2", france, v.Depth(france.ID))
-	}
-	if got := len(v.Children(france.ID)); got != 13 {
-		t.Errorf("children of France = %d, want 13 cities", got)
-	}
-	paris := mustResolve(t, v, "Paris, France")
-	if paris.Name != "Paris" {
-		t.Errorf("Paris, France resolved to %q, want Paris", paris.Name)
-	}
-	if berlin := mustResolve(t, v, "Berlin, Germany"); berlin.Name != "Berlin" {
-		t.Errorf("Berlin, Germany resolved to %q, want Berlin", berlin.Name)
-	}
-	if uk := mustResolve(t, v, "united kingdom"); uk.Name != "United Kingdom" {
-		t.Errorf("united kingdom resolved to %q", uk.Name)
-	}
-	if eu := mustResolve(t, v, "eu"); eu.Name != "Europe" {
-		t.Errorf("eu resolved to %q, want Europe", eu.Name)
-	}
-	if globe := mustResolve(t, v, "anywhere in the world"); globe.Name != "Globe" {
-		t.Errorf("anywhere in the world resolved to %q, want Globe", globe.Name)
-	}
-
-	profile, err := db.DefaultSearchProfile(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("DefaultSearchProfile: %v", err)
-	}
-	values, err := LoadValues(ctx, sqlDB, profile.ID)
-	if err != nil {
-		t.Fatalf("LoadValues: %v", err)
-	}
-	if got, ok := v.Value(values, paris.ID, AxisLive); !ok || got != 60 {
-		t.Errorf("Paris live value = %d (present %v), want 60", got, ok)
-	}
-	if got, ok := v.Value(values, france.ID, AxisLive); !ok || got != 35 {
-		t.Errorf("France live value = %d (present %v), want 35", got, ok)
-	}
-	cet := mustResolve(t, v, "cet")
-	if got, ok := v.Value(values, cet.ID, AxisWindow); !ok || got != 10 {
-		t.Errorf("CET window value = %d (present %v), want 10", got, ok)
-	}
 }
 
 func mustResolve(t *testing.T, v *Vocabulary, text string) Place {

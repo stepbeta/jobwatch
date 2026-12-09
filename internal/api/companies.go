@@ -118,6 +118,10 @@ func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
+	vocab, ok := s.vocabulary(w, r)
+	if !ok {
+		return
+	}
 	ageRules, err := s.applicationAgeRules(r)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -126,7 +130,7 @@ func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	offerOut := make([]offerJSON, 0, len(offers.Offers))
 	for _, o := range offers.Offers {
-		item := offerToJSON(o, profile)
+		item := offerToJSON(o, profile, vocab)
 		item.Staleness = stalenessFor(ageRules, o.JobOffer, o.LastEventAt, now)
 		offerOut = append(offerOut, item)
 	}

@@ -8,9 +8,10 @@ import (
 
 // Resolve matches one location segment against the vocabulary and returns
 // the single place it names. Matching is whole-token after
-// model.NormalizeKeywords. The longest alias span wins; when spans tie,
-// the deeper place wins, so "Berlin, Germany" resolves to Berlin alone.
-// It returns false when the segment names no place.
+// model.NormalizeKeywords. When one matched place is an ancestor of
+// another, the deeper place wins, so "London, United Kingdom" resolves to
+// London alone; otherwise the longest alias span wins and ties go to the
+// deeper place. It returns false when the segment names no place.
 func (v *Vocabulary) Resolve(segment string) (Place, bool) {
 	tokens := strings.Fields(model.NormalizeKeywords(segment))
 	var bestID int64
@@ -27,7 +28,15 @@ func (v *Vocabulary) Resolve(segment string) (Place, bool) {
 				continue
 			}
 			depth := v.depths[id]
-			if bestSpan == 0 || span > bestSpan || (span == bestSpan && depth > bestDepth) {
+			switch {
+			case bestSpan == 0:
+				bestID, bestSpan, bestDepth = id, span, depth
+			case v.isAncestor(bestID, id):
+				// The new place refines the current best.
+				bestID, bestSpan, bestDepth = id, span, depth
+			case v.isAncestor(id, bestID):
+				// The new place is an ancestor of a better match.
+			case span > bestSpan || (span == bestSpan && depth > bestDepth):
 				bestID, bestSpan, bestDepth = id, span, depth
 			}
 			// A shorter phrase at this starting token cannot beat the one
@@ -39,4 +48,19 @@ func (v *Vocabulary) Resolve(segment string) (Place, bool) {
 		return Place{}, false
 	}
 	return v.byID[bestID], true
+}
+
+// isAncestor reports whether ancestor is on the parent chain of place.
+func (v *Vocabulary) isAncestor(ancestor, place int64) bool {
+	cur := place
+	for {
+		p, ok := v.byID[cur]
+		if !ok || p.ParentID == nil {
+			return false
+		}
+		cur = *p.ParentID
+		if cur == ancestor {
+			return true
+		}
+	}
 }
