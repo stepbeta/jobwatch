@@ -1,0 +1,66 @@
+# Tasks
+
+## 1. Place vocabulary schema and seed
+
+- [ ] 1.1 Add the numbered migration creating `places`, `place_aliases` and `search_profile_places` (single root, `kind` check, unique normalized alias, unique profile/place/axis); verify with `go test ./internal/db -run Migration` that a fresh database applies it and reports the new tables
+- [ ] 1.2 Seed the hierarchy from the 0015 location and description terms, deriving child values as parent value plus term weight and creating valueless structural regions; verify with a table-driven test asserting the seeded values of `france`, `paris`, `berlin`, `cet` and `globe`
+- [ ] 1.3 Map equivalent terms to aliases of one node (`europe` / `european union` / `eu`, `worldwide` / `global` / `anywhere`) and verify the alias uniqueness constraint holds on the seeded graph
+- [ ] 1.4 Seed the default profile's place values from the same terms, location winning over description, and verify a test asserts the default profile has values on the `live` axis for countries and cities and on `window` for timezones
+- [ ] 1.5 Document the three tables, the `kind` and axis rules and the seeded values in `docs/DATA-MODEL.md`; verify every column in the migration appears in the doc
+
+## 2. Place resolution package
+
+- [ ] 2.1 Create `internal/places` with the vocabulary types, alias normalization and a loader for the graph; verify a test loads the seeded graph and rejects a two-parent place and a cycle
+- [ ] 2.2 Implement segment resolution (longest token span, deeper place on ties, exactly one place per segment) and verify with table-driven tests covering `Berlin, Germany`, `united kingdom`, `eu` and an unmapped segment
+- [ ] 2.3 Implement nearest-ancestor-or-self value lookup per axis and verify tests for explicit override, inherited value, no-value-anywhere and a cleared value falling back to the parent
+- [ ] 2.4 Add a builder/loader test that the resolver is pure (no I/O after load) and returns the same result for the same graph and text
+- [ ] 2.5 Add `internal/places` to the repository layout table in `AGENTS.md` and describe its role in `docs/ARCHITECTURE.md`; verify both files name the package and its responsibilities
+
+## 3. Shared location segmentation
+
+- [ ] 3.1 Extract the split grammar (`;` `,` `·` `|` `/` parentheses and ` - `) into one exported helper returning ordered segments, and verify unit tests cover each separator and a segment with no separator
+- [ ] 3.2 Rewire `model.LocationBucket` to use the helper without changing its output; verify the existing fingerprint tests pass unchanged and a new test pins the first-segment behaviour for ten representative locations
+- [ ] 3.3 Verify no fingerprint value changes by running the existing offer-identity tests and a golden list of seeded fingerprints
+
+## 4. Classifier: alternatives, axes, policy precedence
+
+- [ ] 4.1 Score each alternative independently, select the axis from that alternative's derived policy and return the maximum contribution clamped to 0..100; verify a table-driven test for a remote alternative, an onsite alternative and an unknown alternative
+- [ ] 4.2 Add property tests: adding an alternative never lowers the score, reordering alternatives preserves it, and a duplicated alternative changes nothing
+- [ ] 4.3 Derive remote policy per alternative with ordering `remote > hybrid > onsite > unknown` and keep one alternative's remote and onsite phrases from making a different alternative hybrid; verify scenarios from the `classification` delta as tests
+- [ ] 4.4 Use description places only when the location resolves no place, and never for policy; verify tests for location-with-place, location-with-nothing and description-only policy isolation
+- [ ] 4.5 Add golden tests for offers 4628 (expected winner `Remote - Europe` on the `window` axis) and 4620 (single London alternative) using fixtures rather than the live database
+- [ ] 4.6 Stop reading location and description rows from `search_profile_terms` in the scoring and profile-loading paths; verify a test loads a profile whose legacy location rows are ignored
+- [ ] 4.7 Update the classification section of `docs/ARCHITECTURE.md` with the alternative/axis/aggregation model; verify it no longer describes summing location terms
+
+## 5. Stored policy re-derivation
+
+- [ ] 5.1 Add a CLI command that re-derives `remote_policy` for all offers, printing transition counts (`hybrid -> remote`, etc.) on a dry run and applying on `--apply`; verify against a fixture database that the dry run writes nothing
+- [ ] 5.2 Verify the command is idempotent: a second `--apply` reports zero transitions
+- [ ] 5.3 Document the command and the dry-run step in `README.md` and add the CHANGELOG entry under Unreleased
+
+## 6. API: places, profile values, reasons
+
+- [ ] 6.1 Add the places tree endpoint and the profile place-value fields (read and write), rejecting an axis a kind does not allow and values outside −100..100; verify handler tests for a valid update and both rejections
+- [ ] 6.2 Replace the location part of the offer reason payload with the winner, the per-alternative list, the unmapped list and the `source` field; verify a handler test asserts the shape for 4628's fixture
+- [ ] 6.3 Remove location and description term fields from the profile payload, or mark them deprecated and unread; verify a handler test that a client sending them does not change scoring
+- [ ] 6.4 Document the new endpoints and payloads in `docs/API.md`; verify every route registered in `internal/api/api.go` appears there
+
+## 7. UI: Places editor and offer explanation
+
+- [ ] 7.1 Build the Places tab as a tree with `live` and `window` columns, inherited values shown muted with their ancestor and explicit values editable and clearable; verify component tests for browse, override, clear and axis gating
+- [ ] 7.2 Add the explanation block required by the `search-profiles` delta: what each axis answers, which policy selects which axis, why deeper is stronger, inheritance, "affects location affinity only", and "unmapped scores nothing"; verify a component test asserts each of the five statements is rendered
+- [ ] 7.3 Remove the Location terms and Description tabs and route the old tab ids to Places; verify a test that a `tab=description` URL opens Places
+- [ ] 7.4 Show a hint when a child value is weaker than its parent without blocking the save; verify a component test for the hint and for a successful save
+- [ ] 7.5 Group the offer page location reasons by alternative, marking the winner, its axis, the value and the fallback `source`; verify component tests for a multi-alternative offer and an unmapped segment
+- [ ] 7.6 Update the UI component table in `docs/ARCHITECTURE.md` for the Places tab and the reason popover; verify the table names both changes
+
+## 8. Integration
+
+- [ ] 8.1 Run a full-corpus dry run on a copy of the database, record the affinity and policy shifts, and confirm no offer loses its company or provenance
+- [ ] 8.2 Verify `go build ./...`, `go vet ./...`, `go test ./...` and the web build and tests all pass together
+- [ ] 8.3 Update `docs/MILESTONES.md` with what the change closed (location affinity monotonicity, `anywhere in the world` scoring, the flat location config) and the remaining `hybrid retrieval` gap
+
+## Workflow follow-up
+
+- Archive the change once the review requirements are satisfied.
+- After archiving, replace the `docs/SPEC.md` §6 classification pointer text if the capability split changed the wording.

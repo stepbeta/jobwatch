@@ -1,0 +1,261 @@
+# Design
+
+## Context
+
+See `proposal.md` for the measurements. The relevant current state:
+
+- `classify.ScoreLocation` normalizes the whole location string with
+  `model.NormalizeKeywords` (which turns `; , · | / ( )` into spaces) and
+  sums the weights of every matching profile term. Mutually exclusive
+  alternatives are therefore summed, and signed weights cancel.
+- `model.LocationBucket` already knows how to split a location string,
+  but keeps only the first segment and is used only to disambiguate
+  offer fingerprints.
+- `classify.DeriveRemotePolicy` matches fixed phrase lists across the
+  whole string and returns hybrid when remote and onsite phrases both
+  appear anywhere, even in different alternatives.
+- Profile location and description terms live in `search_profile_terms`
+  (migration 0015) and are edited in two Settings tabs.
+
+Constraints from `AGENTS.md` that shape the design: single static
+binary with no new dependencies, `internal/classify` stays pure and
+deterministic, schema changes are additive, and a backup is taken before
+touching the database.
+
+## Goals / Non-Goals
+
+Goals:
+
+- A location string is scored as a set of alternatives, never as a sum.
+- The vocabulary is a hierarchy the user can read top-down, with values
+  that mean one thing on each of two axes.
+- Every score is explainable as "this alternative, this place, this
+  value" — no arithmetic the user cannot see.
+- Behaviour is deterministic and covered by property tests.
+
+Non-goals:
+
+- Fixing lexical false positives in the remote phrase lists (the
+  `hybrid retrieval` class). Those are a separate change: the phrase
+  lists stay as they are and the detector's decisions for a single
+  alternative are unchanged here.
+- Any decision model, HTTP scorer, feedback loop or automatic hiding.
+- Changing title affinity, offer fingerprints or company matching.
+
+## Decisions
+
+### D1. One shared vocabulary, values per profile
+
+Places and aliases are global rows; values belong to a profile. A place
+added by the user immediately appears in every profile, but changing a
+value affects only the profile that owns it.
+
+*Alternative considered:* a per-profile hierarchy. Rejected: it
+duplicates the same 40-80 nodes per profile and makes alias matching
+profile-dependent, which would make two profiles disagree about what
+"Berlin" is.
+
+### D2. Absolute values with inheritance, no addition
+
+Each place carries at most one value per axis. The contribution of a
+place is the value of the nearest place in its ancestor-or-self chain
+that has an explicit value. Values are never summed along the path.
+
+*Alternative considered:* cumulative values (`child + parent`). Rejected
+because it reproduces the double-counting defect this change exists to
+remove: London plus United Kingdom would charge twice.
+
+*Consequence for authoring:* the convention is that a deeper place
+carries a stronger value than its parent (Paris 50 > France 35 > Europe
+20) because a more specific match is a stronger statement. The model does
+not enforce the ordering; the editor shows a hint when a child is weaker
+than its parent and does not block the save, because a deliberate
+inversion (an unwanted country with one acceptable city) is legitimate.
+
+### D3. Two axes selected by the alternative's policy
+
+`live` = willingness to be based there; `window` = ability to work from
+the current location. The axis is chosen per alternative by that
+alternative's derived policy: remote uses `window`, onsite and hybrid use
+`live`, unknown considers both and takes the better applicable value.
+
+Node kinds gate the axes: cities and countries carry `live`, timezones
+carry `window`, regions may carry both, the globe carries `window`.
+
+*Alternative considered:* one value per place with node kinds deciding
+eligibility. Rejected: Europe must be able to mean "as a place to live,
+20" and "as a work window, 40" at the same time, and CET spans countries
+with opposite `live` values, so a timezone cannot inherit a country's
+value.
+
+```
+                 lives where?          can I work from there?
+                 (onsite / hybrid)      (remote)
+      Europe           live 20               window 40
+        France         live 35                    -
+          Paris        live 50                    -
+        Germany        live -20                   -
+          Berlin       live -35                   -
+        CET                 -                window 40
+      Globe                 -                window 45
+```
+
+### D4. Matching: longest token span, then deepest place
+
+Aliases are matched on whole tokens after the existing normalization.
+Among overlapping matches the longest token span wins; ties go to the
+deeper place. A segment resolves to exactly one place, so `Berlin,
+Germany` charges Berlin alone and never Berlin plus Germany.
+
+*Alternative considered:* match every alias and let the values sort it
+out. Rejected: it reintroduces duplicate charging and makes the reason
+list ambiguous.
+
+### D5. Segmentation is a shared primitive, bucket behaviour unchanged
+
+The split-on `; , · | / ( )` and ` - ` grammar moves into one exported
+helper used by both the scorer and `model.LocationBucket`. The helper
+returns ordered segments; `LocationBucket` keeps its current first-segment
+behaviour so fingerprints do not change.
+
+*Risk note:* changing what `LocationBucket` returns would change offer
+fingerprints and therefore deduplication. The refactor must be
+behaviour-preserving and is covered by the existing fingerprint tests
+plus new ones.
+
+### D6. Aggregation is the maximum over alternatives
+
+`location_affinity = max(alternative contribution)`, clamped to 0..100.
+Policy is derived per alternative and the most permissive wins
+(`remote > hybrid > onsite > unknown`).
+
+This buys three properties that become tests rather than hopes:
+
+| property | statement |
+|---|---|
+| monotone | adding an alternative never lowers the score |
+| commutative | alternative order is irrelevant |
+| idempotent | a duplicated alternative changes nothing |
+
+*Alternative considered:* average or "best minus worst". Rejected: both
+still let an unwanted alternative drag a good one down, which is the
+reported bug.
+
+### D7. Description geography is a fallback only
+
+Description place mentions are scored only when the location yields no
+place at all (14 offers today). Description text never contributes to
+remote policy, which the current spec already requires.
+
+*Alternative considered:* keep description terms as an additive signal.
+Rejected: they match 69% of offers, are almost never the only evidence,
+and add noise without discriminating.
+
+### D8. Stored policy is re-derived by an explicit command
+
+`remote_policy` is a stored fact, so offers scanned before the change
+keep a policy computed by the old rule (~125 offers currently marked
+hybrid while their location says remote). The command prints a dry-run
+count by transition, then applies on a second invocation.
+
+*Alternative considered:* re-derive inside the migration. Rejected:
+migrations are schema-shaped and reversible-safe; business logic in SQL
+would duplicate the detector, and a silent rewrite of thousands of facts
+contradicts the no-silent-changes rule.
+
+### D9. Legacy term rows stay, unread
+
+`search_profile_terms` location and description rows are left in place
+and ignored, exactly as the pre-0015 confidence columns were. The
+migration is additive; rollback is restoring the backup.
+
+## Data model
+
+```
+places                id, parent_id (nullable, one root), name, kind, sort_order
+place_aliases         place_id, alias, alias_normalized (unique)
+search_profile_places profile_id, place_id, axis, value, PRIMARY KEY(profile_id, place_id, axis)
+```
+
+`kind` ∈ `globe | region | country | city | timezone`. The migration
+seeds the graph from the current terms:
+
+- A term becomes a node; a term naming a child place gets the parent's
+  seeded value plus its own weight, which reproduces today's sums for
+  single-place locations (`europe` 15 → `france` 35 → `paris` 60).
+- Only location terms define canonical `live` values. Description-only
+  places get their description weight; where both exist the location
+  value wins.
+- Timezone and region terms (`cet`, `cest`, `utc 1`, `european time
+  zones`, `emea`, `european union`, `worldwide`, `global`) map to
+  timezone/region/globe nodes on the `window` axis.
+- Terms that mean the same place become aliases of one node (`europe`,
+  `european union`, `eu`; `worldwide`, `global`, `anywhere`).
+- Structural regions with no term of their own (North America, Asia,
+  Latin America, Oceania) are created with no value and therefore no
+  contribution.
+
+## Reason payload
+
+```json
+{
+  "title": [ {"term": "sre", "weight": 60} ],
+  "location": {
+    "score": 40,
+    "winner": {
+      "alternative": "Remote - Europe",
+      "place": "Europe",
+      "axis": "window",
+      "value": 40,
+      "policy": "remote"
+    },
+    "alternatives": [
+      {"alternative": "Berlin, Germany", "place": "Berlin", "axis": "live", "value": -35},
+      {"alternative": "Remote - Europe", "place": "Europe", "axis": "window", "value": 40}
+    ],
+    "unmapped": ["Israel", "Prague, Czech Republic"],
+    "source": "location"
+  }
+}
+```
+
+`source` is `location` or `description`, so the fallback is visible in the
+UI rather than implied.
+
+## UI
+
+The Places tab shows the hierarchy as a tree with two value columns
+(`live`, `window`), inherited values in a muted style with the ancestor
+name, and an explanation block above it covering: what each axis
+answers, which policy selects which axis, why deeper is stronger, what
+inheritance means, that values affect location affinity only, and that
+unmapped text scores nothing. The same explanation is available from the
+offer page, where the location badge popover lists the alternatives,
+marks the winner and names the axis.
+
+## Risks / Trade-offs
+
+| Risk | Mitigation |
+|---|---|
+| Affinity values change for most offers, shifting sort and filter results | Document in CHANGELOG; add golden tests for 4628, 4620 and a single-city offer; call the shift out in the milestone entry |
+| Seeded values reproduce old sums only for single-place locations | Intentional; the monotone property is the new contract and is tested |
+| Many real location strings match no place (`home based - emea`, `usa only`) | Report unmapped alternatives in reasons and the UI; seed the obvious aliases; tolerate gaps without inventing places |
+| Stored policies stay stale until re-derive | Dry-run counts by transition, explicit second run, documented in README |
+| Refactoring `LocationBucket` changes fingerprints | Shared splitter is behaviour-preserving for the bucket; existing fingerprint tests must pass unchanged |
+| Tree editing becomes a large UI surface | Ship read + value editing for the seeded vocabulary first; adding places can follow without changing the model |
+
+## Migration Plan
+
+1. Back up the database (`jobwatch backup`, or `cp` when nothing holds
+   it).
+2. Apply the additive migration: three tables plus the seeded graph and
+   the default profile's place values. Nothing is dropped or rewritten.
+3. Run the policy re-derive dry-run; review counts; run it to apply.
+4. Rollback: restore the backup. The previous binary ignores the new
+   tables, and legacy term rows are untouched.
+
+## Open Questions
+
+- Whether users can add places and aliases from the UI, or only edit
+  values of the seeded vocabulary. Deferred: the schema already supports
+  it, so adding it later needs no migration.
