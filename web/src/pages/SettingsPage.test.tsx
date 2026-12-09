@@ -71,52 +71,53 @@ function makePlaceTree(): PlaceNode[] {
       aliases: ['anywhere', 'global', 'worldwide'],
       children: [
         {
-          id: 2,
-          name: 'Europe',
+          id: 30,
+          name: 'EMEA',
           kind: 'region',
           sort_order: 10,
-          aliases: ['eu', 'europe'],
+          aliases: ['emea'],
           children: [
             {
-              id: 3,
-              name: 'France',
-              kind: 'country',
+              id: 2,
+              name: 'Europe',
+              kind: 'region',
               sort_order: 10,
-              aliases: ['france'],
+              aliases: ['eu', 'europe'],
               children: [
                 {
-                  id: 4,
-                  name: 'Paris',
-                  kind: 'city',
+                  id: 3,
+                  name: 'France',
+                  kind: 'country',
                   sort_order: 10,
-                  aliases: ['paris'],
+                  aliases: ['france'],
+                  children: [
+                    {
+                      id: 4,
+                      name: 'Paris',
+                      kind: 'city',
+                      sort_order: 10,
+                      aliases: ['paris'],
+                      children: [],
+                    },
+                  ],
+                },
+                {
+                  id: 11,
+                  name: 'Central European Time',
+                  kind: 'timezone',
+                  sort_order: 110,
+                  aliases: ['cet', 'central european time'],
                   children: [],
                 },
               ],
             },
-            {
-              id: 11,
-              name: 'Central European Time',
-              kind: 'timezone',
-              sort_order: 110,
-              aliases: ['cet', 'central european time'],
-              children: [],
-            },
           ],
-        },
-        {
-          id: 30,
-          name: 'EMEA',
-          kind: 'region',
-          sort_order: 20,
-          aliases: ['emea'],
-          children: [],
         },
         {
           id: 31,
           name: 'APAC',
           kind: 'region',
-          sort_order: 30,
+          sort_order: 20,
           aliases: ['apac'],
           children: [
             {
@@ -129,11 +130,18 @@ function makePlaceTree(): PlaceNode[] {
             },
           ],
         },
+        {
+          id: 40,
+          name: 'North America',
+          kind: 'region',
+          sort_order: 30,
+          aliases: ['north america'],
+          children: [],
+        },
       ],
     },
   ]
 }
-
 function makeRules(): ApplicationAgeRule[] {
   return [
     { state: 'none', clock: 'state', warn_after_days: 0, stale_after_days: 0, updated_at: null },
@@ -248,13 +256,18 @@ describe('SettingsPage', () => {
     const padding = (id: number) =>
       parseInt((row(id).querySelector('td') as HTMLElement).style.paddingLeft || '0', 10)
 
-    const emea = row(30)
     const apac = row(31)
-    expect(emea.querySelector('.place-caret')).toBeNull()
-    expect(emea.querySelector('.place-caret-spacer')).not.toBeNull()
+    const northAmerica = row(40)
+    expect(northAmerica.querySelector('.place-caret')).toBeNull()
+    expect(northAmerica.querySelector('.place-caret-spacer')).not.toBeNull()
     expect(apac.querySelector('.place-caret')).not.toBeNull()
-    expect(padding(30)).toBe(padding(31))
+    expect(padding(31)).toBe(padding(40))
     expect(padding(4)).toBeGreaterThan(padding(3))
+
+    const ids = [...document.querySelectorAll('tr[data-place-id]')].map((tr) =>
+      Number((tr as HTMLElement).dataset.placeId),
+    )
+    expect(ids).toEqual([1, 30, 2, 3, 4, 11, 31, 32, 40])
   })
 
   it('overrides and clears an inherited place value', async () => {
@@ -453,12 +466,16 @@ describe('SettingsPage', () => {
     const parent = screen.getByLabelText('New place parent') as HTMLSelectElement
     const labels = within(parent)
       .getAllByRole('option')
-      .map((option) => option.textContent ?? '')
-    expect(labels.some((label) => label.includes('Globe'))).toBe(true)
-    expect(labels.some((label) => label.includes('Europe'))).toBe(true)
-    expect(labels.some((label) => label.includes('France'))).toBe(true)
-    expect(labels.some((label) => label.includes('Paris'))).toBe(false)
-    expect(labels.some((label) => label.includes('Central European Time'))).toBe(false)
+      .map((option) => (option.textContent ?? '').trim())
+    expect(labels).toEqual([
+      'Globe (globe)',
+      '— EMEA (region)',
+      '—— Europe (region)',
+      '——— France (country)',
+      '— APAC (region)',
+      '—— Asia (region)',
+      '— North America (region)',
+    ])
 
     await user.selectOptions(parent, '3')
     expect(screen.getByLabelText('New place kind')).toHaveProperty('value', 'city')

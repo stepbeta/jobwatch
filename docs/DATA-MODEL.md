@@ -38,6 +38,7 @@ use CHECK constraints for their small fixed vocabularies.
 | 0024 | `0024_place_hierarchy.sql` | OpenSpec change `location-place-hierarchy`: creates the shared place vocabulary `places` (single-parent tree, `kind` checked, one root), `place_aliases` (unique normalized alias) and the first `search_profile_places` value table; seeds 71 places and 83 aliases from the 0015 terms. Additive: legacy term rows stay in place and are no longer read |
 | 0025 | `0025_single_fit_value.sql` | OpenSpec change `location-place-hierarchy`, group 9: rebuilds `search_profile_places` as one `fit` value per profile and place (no axis column), moves the timezone nodes under Europe, and reseeds the default profile with the 13-value ladder (France 50, Europe/EMEA 35, UK/Switzerland 25, globe 20, distant regions/countries 0). Rollback requires the pre-migration backup |
 | 0026 | `0026_place_sort_order.sql` | Data-only tree-order fix: gives Europe's timezone rows sort orders 110–140 so they follow the country rows instead of interleaving. Names, parents, aliases and values are unchanged |
+| 0027 | `0027_emea_parent_of_europe.sql` | Data-only graph-order fix: moves Europe under EMEA and orders the globe's remaining children (EMEA, APAC, LATAM, North America). EMEA and Europe both carry 35, so inherited values and every offer are unchanged |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -386,9 +387,10 @@ children.
 
 The 0024 seed has 71 places: Globe (root), seven regions (Europe, EMEA,
 APAC, LATAM, North America, Asia, Oceania), 19 countries, 40 cities and
-four timezones. Asia and Oceania hang under APAC; Europe, EMEA, APAC and
-LATAM are direct children of Globe; the four timezones hang under Europe
-after the country rows in tree order.
+four timezones. EMEA is the only region directly under the globe besides
+APAC, LATAM and North America; Europe hangs under EMEA, Asia and Oceania
+under APAC, and the four timezones under Europe after the country rows in
+tree order.
 North America, Asia and Oceania carry an explicit fit of 0, so an unknown
 country in those regions does not inherit the globe's 20.
 

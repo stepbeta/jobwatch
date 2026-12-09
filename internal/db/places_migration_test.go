@@ -615,3 +615,66 @@ func TestMigrationPlacesSortsTimezonesAfterCountries(t *testing.T) {
 		t.Errorf("%d country rows sort at/after a timezone under Europe", misplaced)
 	}
 }
+
+// TestMigrationEMEAParentOfEurope pins the 0027 graph fix: Europe is a
+// child of EMEA, the globe's remaining regions are ordered, and the fit
+// inheritance is unchanged.
+func TestMigrationEMEAParentOfEurope(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+	_, _, _, europeParent := placeByAlias(t, sqlDB, "europe")
+	emeaID, _, _, _ := placeByAlias(t, sqlDB, "emea")
+	if !europeParent.Valid || europeParent.Int64 != emeaID {
+		t.Errorf("Europe parent = %v, want EMEA (%d)", europeParent, emeaID)
+	}
+	rows, err := sqlDB.QueryContext(ctx,
+		`SELECT name FROM places WHERE parent_id = (SELECT id FROM places WHERE parent_id IS NULL)
+		 ORDER BY sort_order, id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var roots []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		roots = append(roots, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	wantRoots := []string{"EMEA", "APAC", "LATAM", "North America"}
+	if len(roots) != len(wantRoots) {
+		t.Fatalf("globe children = %v, want %v", roots, wantRoots)
+	}
+	for i := range wantRoots {
+		if roots[i] != wantRoots[i] {
+			t.Errorf("globe child %d = %q, want %q", i, roots[i], wantRoots[i])
+		}
+	}
+
+	var defaultID int64
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT id FROM search_profiles WHERE is_default = 1`).Scan(&defaultID); err != nil {
+		t.Fatal(err)
+	}
+	vocab, err := places.Load(ctx, sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := places.LoadValues(ctx, sqlDB, defaultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		alias string
+		want  int
+	}{{"paris", 50}, {"cet", 35}, {"berlin", 35}} {
+		id, _, _, _ := placeByAlias(t, sqlDB, tc.alias)
+		if got, ok := vocab.Value(values, id); !ok || got != tc.want {
+			t.Errorf("%s fit after EMEA move = %d (present %v), want %d", tc.alias, got, ok, tc.want)
+		}
+	}
+}

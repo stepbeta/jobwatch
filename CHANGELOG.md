@@ -77,6 +77,11 @@
   tree no longer interleaves them. The caret slot is reserved on every
   row, keeping sibling names aligned and cities visibly deeper than their
   country.
+- Migration 0027 moves Europe under EMEA (the broader region) and orders
+  the globe's children as EMEA, APAC, LATAM, North America. EMEA and Europe
+  both carry 35, so inherited values do not change.
+- The `Add under` menu restores dash indentation and follows the table's
+  tree order.
 
 #### Changed
 - `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/API.md`,

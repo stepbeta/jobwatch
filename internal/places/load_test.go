@@ -44,8 +44,8 @@ func TestLoadSeededVocabulary(t *testing.T) {
 	}
 
 	france := resolve(t, v, "france")
-	if france.Name != "France" || france.Kind != places.KindCountry || v.Depth(france.ID) != 2 {
-		t.Errorf("france = %+v at depth %d, want country at depth 2", france, v.Depth(france.ID))
+	if france.Name != "France" || france.Kind != places.KindCountry || v.Depth(france.ID) != 3 {
+		t.Errorf("france = %+v at depth %d, want country at depth 3", france, v.Depth(france.ID))
 	}
 	if got := len(v.Children(france.ID)); got != 13 {
 		t.Errorf("children of France = %d, want 13 cities", got)

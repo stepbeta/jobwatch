@@ -901,9 +901,9 @@ export function SettingsPage({
                         if (kinds.length > 0 && !kinds.includes(newPlaceKind)) setNewPlaceKind(kinds[0])
                       }}
                     >
-                      {parentOptions.map(({ node }) => (
+                      {parentOptions.map(({ node, depth }) => (
                         <option key={node.id} value={node.id}>
-                          {node.name} ({node.kind})
+                          {'—'.repeat(depth)} {node.name} ({node.kind})
                         </option>
                       ))}
                     </select>
