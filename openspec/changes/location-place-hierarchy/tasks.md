@@ -18,9 +18,9 @@
 
 ## 3. Shared location segmentation
 
-- [ ] 3.1 Extract the split grammar (`;` `,` `·` `|` `/` parentheses and ` - `) into one exported helper returning ordered segments, and verify unit tests cover each separator and a segment with no separator
-- [ ] 3.2 Rewire `model.LocationBucket` to use the helper without changing its output; verify the existing fingerprint tests pass unchanged and a new test pins the first-segment behaviour for ten representative locations
-- [ ] 3.3 Verify no fingerprint value changes by running the existing offer-identity tests and a golden list of seeded fingerprints
+- [x] 3.1 Extract the split grammar (`;` `,` `·` `|` `/` parentheses and ` - `) into one exported helper returning ordered segments, and verify unit tests cover each separator and a segment with no separator
+- [x] 3.2 Rewire `model.LocationBucket` to use the helper without changing its output; verify the existing fingerprint tests pass unchanged and a new test pins the first-segment behaviour for ten representative locations
+- [x] 3.3 Verify no fingerprint value changes by running the existing offer-identity tests and a golden list of seeded fingerprints
 
 ## 4. Classifier: alternatives, axes, policy precedence
 

@@ -754,8 +754,10 @@ an identity carrier, it is not used for matching, and two offers may
 share one. Do not add new dependencies on its uniqueness.
 
 - The base fingerprint has no bucket.
-- `model.LocationBucket`: first location segment (split on `, ; | / ( )`
-  and `" - "`), normalized; if that segment is only a workplace word
+- `model.LocationBucket`: first location segment from
+  `model.SplitLocation` (split on `, ; · | / ( )` and `" - "`),
+  normalized; a middle dot stays inside the bucket segment for fingerprint
+  compatibility. If that segment is only a workplace word
   (`remote`, `hybrid`, `onsite`, `anywhere`, `teletravail`, …), the next
   segment is appended (`"Remote, United States"` → `remote united states`).
   Empty = unknown.

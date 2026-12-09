@@ -27,6 +27,10 @@
   profile's values. Tests cover the seeded graph, two-parent and cycle
   rejection, resolution of `Berlin, Germany`, `united kingdom`, `eu` and
   unmapped text, explicit/inherited/cleared values, and purity.
+- `model.SplitLocation` is the single splitter for location alternatives
+  (`;`, `,`, `·`, `|`, `/`, parentheses and ` - `), with tests for every
+  separator and for text without one. A golden fingerprint list pins the
+  offer identity values across the refactor.
 
 #### Changed
 - `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis
@@ -35,6 +39,9 @@
   the classification step of the change lands.
 - `docs/ARCHITECTURE.md` and `AGENTS.md` name `internal/places` and its
   responsibilities.
+- `model.LocationBucket` now uses `model.SplitLocation` but keeps its
+  historical first-segment output, including the middle dot staying
+  inside a bucket segment, so existing offer fingerprints do not change.
 
 ### Repository security hardening
 

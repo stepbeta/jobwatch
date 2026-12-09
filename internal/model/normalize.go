@@ -111,24 +111,27 @@ func NormalizeKeywords(s string) string {
 }
 
 // LocationBucket reduces a free-text location to a coarse bucket used to
-// disambiguate fingerprint collisions. It keeps the first segment (split
-// on , ; | / ( and " - "); if that segment only names a workplace type
-// ("Remote", "Hybrid"...), the next segment is appended so that
+// disambiguate fingerprint collisions. It keeps the first segment from
+// SplitLocation; if that segment only names a workplace type ("Remote",
+// "Hybrid"...), the next segment is appended so that
 // "Remote, United States" and "Remote - France" stay distinct.
+// A middle dot keeps its historical meaning here: it is joined back into
+// the surrounding segment instead of starting a new one, so fingerprints
+// computed before the shared splitter existed do not change.
 // An empty result means "unknown location".
 func LocationBucket(location string) string {
-	s := foldLower(location)
-	s = strings.ReplaceAll(s, " - ", ",")
-	segs := strings.FieldsFunc(s, func(r rune) bool {
-		switch r {
-		case ',', ';', '|', '/', '(', ')':
-			return true
-		}
-		return false
-	})
-	var parts []string
+	segs := splitLocation(location)
+	merged := make([]string, 0, len(segs))
 	for _, seg := range segs {
-		if w := alnumWords(seg); w != "" {
+		if seg.sep == "·" && len(merged) > 0 {
+			merged[len(merged)-1] += " " + seg.text
+			continue
+		}
+		merged = append(merged, seg.text)
+	}
+	var parts []string
+	for _, seg := range merged {
+		if w := alnumWords(foldLower(seg)); w != "" {
 			parts = append(parts, w)
 		}
 	}
