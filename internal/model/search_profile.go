@@ -108,6 +108,10 @@ type SearchProfile struct {
 	IsDefault     bool
 	Terms         []SearchProfileTerm
 	Places        []PlaceValue
+	// ReplacePlaces is an input-only flag: when true a profile update
+	// replaces the stored place values with Places; when false the stored
+	// values are left untouched. Reads never set it.
+	ReplacePlaces bool
 	Remote        []SearchProfileRemote
 	CreatedAt     time.Time
 	UpdatedAt     time.Time

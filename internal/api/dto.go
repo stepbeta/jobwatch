@@ -89,10 +89,35 @@ type matchReasonJSON struct {
 	Bucket string `json:"bucket"`
 }
 
-// matchReasonsJSON is the read-time explanation of both affinities.
+// matchReasonsJSON is the read-time explanation of both affinities. The
+// location side carries the winning alternative and the per-alternative
+// evidence; it is not a flat term list.
 type matchReasonsJSON struct {
-	Title    []matchReasonJSON `json:"title"`
-	Location []matchReasonJSON `json:"location"`
+	Title    []matchReasonJSON   `json:"title"`
+	Location locationReasonsJSON `json:"location"`
+}
+
+type locationWinnerJSON struct {
+	Alternative string `json:"alternative"`
+	Place       string `json:"place"`
+	Axis        string `json:"axis"`
+	Value       int    `json:"value"`
+	Policy      string `json:"policy"`
+}
+
+type locationAlternativeJSON struct {
+	Alternative string `json:"alternative"`
+	Place       string `json:"place"`
+	Axis        string `json:"axis"`
+	Value       int    `json:"value"`
+}
+
+type locationReasonsJSON struct {
+	Score        int                       `json:"score"`
+	Winner       *locationWinnerJSON       `json:"winner"`
+	Alternatives []locationAlternativeJSON `json:"alternatives"`
+	Unmapped     []string                  `json:"unmapped"`
+	Source       string                    `json:"source"`
 }
 
 // stalenessJSON is the computed age of the current application stage.
@@ -171,14 +196,35 @@ func offerModelToJSON(o model.JobOffer, companyName string, p model.SearchProfil
 
 // matchReasonsToJSON converts the structured classifier reasons.
 func matchReasonsToJSON(res classify.Result) matchReasonsJSON {
-	match := func(ms []classify.Match) []matchReasonJSON {
-		out := make([]matchReasonJSON, 0, len(ms))
-		for _, m := range ms {
-			out = append(out, matchReasonJSON{Term: m.Term, Weight: m.Weight, Bucket: string(m.Bucket)})
-		}
-		return out
+	title := make([]matchReasonJSON, 0, len(res.TitleAffinity.Matches))
+	for _, m := range res.TitleAffinity.Matches {
+		title = append(title, matchReasonJSON{Term: m.Term, Weight: m.Weight, Bucket: string(m.Bucket)})
 	}
-	return matchReasonsJSON{Title: match(res.TitleAffinity.Matches), Location: match(res.LocationAffinity.Matches)}
+	loc := res.LocationAffinity
+	out := locationReasonsJSON{
+		Score:        loc.Score,
+		Alternatives: make([]locationAlternativeJSON, 0, len(loc.Alternatives)),
+		Unmapped:     append([]string{}, loc.Unmapped...),
+		Source:       loc.Source,
+	}
+	if loc.Winner != nil {
+		out.Winner = &locationWinnerJSON{
+			Alternative: loc.Winner.Alternative,
+			Place:       loc.Winner.Place,
+			Axis:        string(loc.Winner.Axis),
+			Value:       loc.Winner.Value,
+			Policy:      string(loc.Winner.Policy),
+		}
+	}
+	for _, a := range loc.Alternatives {
+		out.Alternatives = append(out.Alternatives, locationAlternativeJSON{
+			Alternative: a.Alternative,
+			Place:       a.Place,
+			Axis:        string(a.Axis),
+			Value:       a.Value,
+		})
+	}
+	return matchReasonsJSON{Title: title, Location: out}
 }
 
 func derefString(p *string) string {

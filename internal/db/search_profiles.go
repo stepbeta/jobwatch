@@ -215,6 +215,21 @@ func UpdateSearchProfile(ctx context.Context, sqlDB *sql.DB, p model.SearchProfi
 		titleOrder++
 	}
 
+	if p.ReplacePlaces {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM search_profile_places WHERE profile_id = ?`, p.ID); err != nil {
+			return model.SearchProfile{}, fmt.Errorf("replace place values of search profile %d: %w", p.ID, err)
+		}
+		for _, v := range p.Places {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO search_profile_places(profile_id, place_id, axis, value) VALUES (?, ?, ?, ?)`,
+				p.ID, v.PlaceID, string(v.Axis), v.Value); err != nil {
+				return model.SearchProfile{}, fmt.Errorf("insert place %d %s value of search profile %d: %w",
+					v.PlaceID, v.Axis, p.ID, err)
+			}
+		}
+	}
+
 	if _, err := tx.ExecContext(ctx, `DELETE FROM search_profile_remote WHERE profile_id = ?`, p.ID); err != nil {
 		return model.SearchProfile{}, fmt.Errorf("replace remote selection of search profile %d: %w", p.ID, err)
 	}

@@ -24,6 +24,12 @@ type searchProfileRemoteJSON struct {
 	Accepted bool   `json:"accepted"`
 }
 
+type searchProfilePlaceJSON struct {
+	PlaceID int64  `json:"place_id"`
+	Axis    string `json:"axis"`
+	Value   int    `json:"value"`
+}
+
 type searchProfileJSON struct {
 	ID            int64                     `json:"id"`
 	Name          string                    `json:"name"`
@@ -32,6 +38,7 @@ type searchProfileJSON struct {
 	BucketScale   string                    `json:"bucket_scale"`
 	IsDefault     bool                      `json:"is_default"`
 	Terms         []searchProfileTermJSON   `json:"terms"`
+	Places        []searchProfilePlaceJSON  `json:"places"`
 	Remote        []searchProfileRemoteJSON `json:"remote"`
 	CreatedAt     *string                   `json:"created_at"`
 	UpdatedAt     *string                   `json:"updated_at"`
@@ -46,6 +53,7 @@ func searchProfileToJSON(p model.SearchProfile) searchProfileJSON {
 		BucketScale:   string(p.BucketScale),
 		IsDefault:     p.IsDefault,
 		Terms:         make([]searchProfileTermJSON, 0, len(p.Terms)),
+		Places:        make([]searchProfilePlaceJSON, 0, len(p.Places)),
 		Remote:        make([]searchProfileRemoteJSON, 0, len(p.Remote)),
 		CreatedAt:     timeString(p.CreatedAt),
 		UpdatedAt:     timeString(p.UpdatedAt),
@@ -59,6 +67,11 @@ func searchProfileToJSON(p model.SearchProfile) searchProfileJSON {
 	for _, r := range p.Remote {
 		out.Remote = append(out.Remote, searchProfileRemoteJSON{Policy: string(r.Policy), Accepted: r.Accepted})
 	}
+	for _, v := range p.Places {
+		out.Places = append(out.Places, searchProfilePlaceJSON{
+			PlaceID: v.PlaceID, Axis: string(v.Axis), Value: v.Value,
+		})
+	}
 	return out
 }
 
@@ -66,16 +79,17 @@ func searchProfileToJSON(p model.SearchProfile) searchProfileJSON {
 // back what it read. id, profile_id, is_default and timestamps are
 // ignored: the path id and the stored row own them.
 type searchProfileInput struct {
-	ID            int64                     `json:"id"`
-	Name          string                    `json:"name"`
-	TitleLabel    string                    `json:"title_label"`
-	LocationLabel string                    `json:"location_label"`
-	BucketScale   string                    `json:"bucket_scale"`
-	IsDefault     *bool                     `json:"is_default"`
-	Terms         []searchProfileTermInput  `json:"terms"`
-	Remote        []searchProfileRemoteJSON `json:"remote"`
-	CreatedAt     *string                   `json:"created_at"`
-	UpdatedAt     *string                   `json:"updated_at"`
+	ID            int64                      `json:"id"`
+	Name          string                     `json:"name"`
+	TitleLabel    string                     `json:"title_label"`
+	LocationLabel string                     `json:"location_label"`
+	BucketScale   string                     `json:"bucket_scale"`
+	IsDefault     *bool                      `json:"is_default"`
+	Terms         []searchProfileTermInput   `json:"terms"`
+	Places        *[]searchProfilePlaceInput `json:"places"`
+	Remote        []searchProfileRemoteJSON  `json:"remote"`
+	CreatedAt     *string                    `json:"created_at"`
+	UpdatedAt     *string                    `json:"updated_at"`
 }
 
 type searchProfileTermInput struct {
@@ -88,6 +102,12 @@ type searchProfileTermInput struct {
 	SortOrder int    `json:"sort_order"`
 }
 
+type searchProfilePlaceInput struct {
+	PlaceID int64  `json:"place_id"`
+	Axis    string `json:"axis"`
+	Value   int    `json:"value"`
+}
+
 func (in searchProfileInput) profile(id int64) model.SearchProfile {
 	p := model.SearchProfile{
 		ID:            id,
@@ -97,6 +117,17 @@ func (in searchProfileInput) profile(id int64) model.SearchProfile {
 		BucketScale:   model.BucketScale(in.BucketScale),
 		Terms:         make([]model.SearchProfileTerm, 0, len(in.Terms)),
 		Remote:        make([]model.SearchProfileRemote, 0, len(in.Remote)),
+		ReplacePlaces: in.Places != nil,
+	}
+	if in.Places != nil {
+		p.Places = make([]model.PlaceValue, 0, len(*in.Places))
+		for _, v := range *in.Places {
+			p.Places = append(p.Places, model.PlaceValue{
+				PlaceID: v.PlaceID,
+				Axis:    model.PlaceAxis(v.Axis),
+				Value:   v.Value,
+			})
+		}
 	}
 	for _, t := range in.Terms {
 		p.Terms = append(p.Terms, model.SearchProfileTerm{
@@ -160,7 +191,18 @@ func (s *Server) replaceSearchProfile(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	p, err := db.UpdateSearchProfile(r.Context(), s.DB, in.profile(id), s.now())
+	p := in.profile(id)
+	if in.Places != nil {
+		vocab, ok := s.vocabulary(w, r)
+		if !ok {
+			return
+		}
+		if err := validatePlaceValues(vocab, p.Places); err != nil {
+			writeError(w, http.StatusBadRequest, "validation_failed", err.Error())
+			return
+		}
+	}
+	p, err := db.UpdateSearchProfile(r.Context(), s.DB, p, s.now())
 	switch {
 	case errors.Is(err, db.ErrInvalidProfile):
 		writeError(w, http.StatusBadRequest, "validation_failed", err.Error())

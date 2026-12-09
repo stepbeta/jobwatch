@@ -41,10 +41,10 @@
 
 ## 6. API: places, profile values, reasons
 
-- [ ] 6.1 Add the places tree endpoint and the profile place-value fields (read and write), rejecting an axis a kind does not allow and values outside −100..100; verify handler tests for a valid update and both rejections
-- [ ] 6.2 Replace the location part of the offer reason payload with the winner, the per-alternative list, the unmapped list and the `source` field; verify a handler test asserts the shape for 4628's fixture
-- [ ] 6.3 Remove location and description term fields from the profile payload, or mark them deprecated and unread; verify a handler test that a client sending them does not change scoring
-- [ ] 6.4 Document the new endpoints and payloads in `docs/API.md`; verify every route registered in `internal/api/api.go` appears there
+- [x] 6.1 Add the places tree endpoint and the profile place-value fields (read and write), rejecting an axis a kind does not allow and values outside −100..100; verify handler tests for a valid update and both rejections
+- [x] 6.2 Replace the location part of the offer reason payload with the winner, the per-alternative list, the unmapped list and the `source` field; verify a handler test asserts the shape for 4628's fixture
+- [x] 6.3 Remove location and description term fields from the profile payload, or mark them deprecated and unread; verify a handler test that a client sending them does not change scoring
+- [x] 6.4 Document the new endpoints and payloads in `docs/API.md`; verify every route registered in `internal/api/api.go` appears there
 
 ## 7. UI: Places editor and offer explanation
 

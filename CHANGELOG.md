@@ -51,6 +51,18 @@
   policies in one transaction without bumping `updated_at`. A second
   `--apply` reports zero transitions. Tests cover the dry run, apply and
   idempotency at the database and CLI levels.
+- `GET /api/places` returns the shared hierarchy as a nested tree with
+  names, kinds, sort order and aliases.
+- Search-profile payloads now read and write `places`
+  (`place_id`, `axis`, `value`). An update replaces values only when the
+  field is present; omitting it keeps them. Unknown places, an axis the
+  place kind does not carry (`window` on a city, `live` on a timezone) and
+  values outside −100..100 are rejected without touching the profile.
+- `match_reasons.location` is now the winner, the resolved alternatives,
+  the unmapped alternatives and the `source`, instead of a flat location
+  term list. Handler tests cover the 4628 payload, place-value updates and
+  both rejections, and a client sending legacy location terms that are
+  ignored.
 
 #### Changed
 - `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis

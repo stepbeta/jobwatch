@@ -94,6 +94,7 @@ type Vocabulary struct {
 	byID       map[int64]Place
 	children   map[int64][]Place
 	aliasOwner map[string]int64
+	aliasNames map[int64][]string
 	depths     map[int64]int
 	rootID     int64
 	maxSpan    int
@@ -180,6 +181,7 @@ func NewVocabulary(ps []Place, as []Alias) (*Vocabulary, error) {
 	}
 
 	aliasOwner := make(map[string]int64, len(as))
+	aliasNames := make(map[int64][]string, len(as))
 	covered := make(map[int64]bool, len(as))
 	maxSpan := 1
 	for _, a := range as {
@@ -194,6 +196,7 @@ func NewVocabulary(ps []Place, as []Alias) (*Vocabulary, error) {
 			return nil, fmt.Errorf("alias %q is already owned by place %d", normalized, owner)
 		}
 		aliasOwner[normalized] = a.PlaceID
+		aliasNames[a.PlaceID] = append(aliasNames[a.PlaceID], strings.TrimSpace(a.Name))
 		covered[a.PlaceID] = true
 		if span := len(strings.Fields(normalized)); span > maxSpan {
 			maxSpan = span
@@ -204,11 +207,15 @@ func NewVocabulary(ps []Place, as []Alias) (*Vocabulary, error) {
 			return nil, fmt.Errorf("place %d has no alias", id)
 		}
 	}
+	for id := range aliasNames {
+		sort.Strings(aliasNames[id])
+	}
 
 	return &Vocabulary{
 		byID:       byID,
 		children:   children,
 		aliasOwner: aliasOwner,
+		aliasNames: aliasNames,
 		depths:     depths,
 		rootID:     rootID,
 		maxSpan:    maxSpan,
@@ -285,6 +292,18 @@ func (v *Vocabulary) Children(id int64) []Place {
 	}
 	out := make([]Place, len(kids))
 	copy(out, kids)
+	return out
+}
+
+// Aliases returns the aliases of id in display order. An unknown place
+// returns nil.
+func (v *Vocabulary) Aliases(id int64) []string {
+	names := v.aliasNames[id]
+	if len(names) == 0 {
+		return nil
+	}
+	out := make([]string, len(names))
+	copy(out, names)
 	return out
 }
 

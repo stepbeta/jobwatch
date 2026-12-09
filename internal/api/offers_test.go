@@ -1008,7 +1008,8 @@ func TestImportComputesAffinityAtReadTime(t *testing.T) {
 	if o.RemotePolicy != "remote" || !o.RemotePolicyAccepted {
 		t.Errorf("remote policy = %q accepted=%v, want remote/accepted", o.RemotePolicy, o.RemotePolicyAccepted)
 	}
-	if len(o.MatchReasons.Title) == 0 || len(o.MatchReasons.Location) == 0 {
+	if len(o.MatchReasons.Title) == 0 || o.MatchReasons.Location.Winner == nil ||
+		len(o.MatchReasons.Location.Alternatives) == 0 {
 		t.Errorf("match reasons = %+v", o.MatchReasons)
 	}
 	for _, m := range o.MatchReasons.Title {

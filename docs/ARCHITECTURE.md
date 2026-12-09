@@ -18,7 +18,7 @@ Single Go binary (`cmd/jobwatch`), SQLite via `modernc.org/sqlite`
 | `internal/pdfmeta` | Best-effort PDF metadata extraction for offer documents: header version, `/Info` strings and dates, page count. Standard library only; never fails an upload |
 | `internal/classify` | Pure read-time scoring: title affinity, location affinity, fixed remote-policy detector and term reasons, from a search-profile value |
 | `internal/diff` | Small line diff used for snapshot version comparisons |
-| `internal/api` | REST handlers under `/api`: sources, offers, events, notes, companies, import, health |
+| `internal/api` | REST handlers under `/api`: sources, offers, events, notes, companies, search profiles, places, import, health |
 | `web/` | React + TypeScript SPA source and its Go embedding (`Handler`) |
 
 ## Place vocabulary (`internal/places`)
