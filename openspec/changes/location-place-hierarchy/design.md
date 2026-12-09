@@ -180,9 +180,17 @@ search_profile_places profile_id, place_id, axis, value, PRIMARY KEY(profile_id,
 `kind` ∈ `globe | region | country | city | timezone`. The migration
 seeds the graph from the current terms:
 
-- A term becomes a node; a term naming a child place gets the parent's
-  seeded value plus its own weight, which reproduces today's sums for
-  single-place locations (`europe` 15 → `france` 35 → `paris` 60).
+- A term becomes a node. A country, region, timezone or the globe takes
+  its own term weight as its value. Only a city adds its country's seeded
+  value to its own weight, and never the region's: `europe` 15 →
+  `france` 35 → `paris` 35 + 25 = 60. This reproduces today's sums for
+  single-place and city-plus-country locations while charging one place
+  per segment. Adding the region to a country would reintroduce the
+  ancestor charging that this change removes, so it is not done.
+- Consequence: a city named without its country is uplifted by the
+  inferred country (`Paris` alone was 25 and becomes 60, `Berlin` alone
+  was −20 and becomes −40). This is intended, and it is the one place
+  where the seeded values are not behaviour-preserving.
 - Only location terms define canonical `live` values. Description-only
   places get their description weight; where both exist the location
   value wins.
