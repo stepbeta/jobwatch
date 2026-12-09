@@ -4,16 +4,27 @@
 
 ### Requirement: Location strings are read as alternatives
 
-The system SHALL read a location string as a list of alternatives, split on
-`;`, `,`, `·`, `|`, `/`, parentheses and ` - `, and SHALL evaluate each
-alternative independently. Evaluating one alternative MUST NOT change
-another's contribution, and adding an alternative MUST NOT lower the
-returned location affinity.
+The system SHALL read a location string as a list of alternatives separated
+by `;`, `·`, `|`, `/` and parentheses, and SHALL evaluate each alternative
+independently. A comma and the `" - "` sequence MUST stay inside an
+alternative, so `Paris, France` and `Remote - Europe` remain one
+alternative. Adding an alternative MUST NOT lower the returned location
+affinity.
 
 #### Scenario: A semicolon list becomes alternatives
 
 - **WHEN** an offer's location names several places separated by `;`
 - **THEN** the system evaluates each place as its own alternative
+
+#### Scenario: A qualifier stays with its place
+
+- **WHEN** a location alternative reads `Paris, France` or `Remote - Europe`
+- **THEN** the comma or dash does not split it into separate alternatives
+
+#### Scenario: Parenthesised workplace hint separates
+
+- **WHEN** a location alternative reads `London (hybrid)`
+- **THEN** the parenthesised text is evaluated as its own alternative
 
 #### Scenario: Order does not matter
 
@@ -34,9 +45,12 @@ returned location affinity.
 ### Requirement: Description geography is a fallback
 
 The system SHALL use description geography only when the location yields no
-place evidence. Description evidence MUST NOT affect remote policy
-detection, and it MUST NOT be added to a location that already resolved a
-place.
+place evidence, splitting the description on `;`, `·`, `|`, `/`, parentheses,
+commas and `" - "` because prose separates place mentions with commas.
+Description place evidence MUST NOT affect remote policy detection, while
+fixed remote, hybrid and onsite phrases in the description SHALL still be
+detected. Description places MUST NOT be added to a location that already
+resolved a place.
 
 #### Scenario: Location resolves a place
 
@@ -48,11 +62,22 @@ place.
 - **WHEN** the offer location resolves to no place
 - **THEN** the system scores the places found in the description
 
+#### Scenario: Description mentions are split on commas
+
+- **WHEN** the fallback description says `offices in Paris, Berlin and Rome`
+- **THEN** each mentioned place is a separate alternative
+
 #### Scenario: Description never changes policy
 
-- **WHEN** the description matches a place or a remote phrase
+- **WHEN** the description matches a place
 - **THEN** the location affinity may use the place
-- **AND** the derived remote policy is unaffected by description geography
+- **AND** the derived remote policy is unaffected by description places
+
+#### Scenario: Description policy phrases still count
+
+- **WHEN** the description contains a full-remote phrase and the location resolves a place
+- **THEN** the location affinity uses only the location's place
+- **AND** the offer policy is full remote
 
 ## MODIFIED Requirements
 
@@ -61,9 +86,10 @@ place.
 The system SHALL compute location affinity when an offer is read, from the
 offer's location, its description and the current profile's place values.
 Each alternative SHALL be scored on the axis its derived policy selects:
-`window` for a remote alternative, and `live` for an onsite, hybrid or
-unknown alternative. An unknown alternative SHALL use `window` only when it
-has no `live` value. The returned score SHALL be the highest alternative
+`window` for a remote alternative, `live` for an onsite or hybrid
+alternative, and for an unknown alternative the axes its place kind allows,
+taking the higher value. An unknown alternative MUST NOT borrow an axis its
+kind does not allow. The returned score SHALL be the highest alternative
 score.
 
 #### Scenario: Remote alternative uses window values
@@ -94,11 +120,11 @@ score.
 - **THEN** the location affinity may include that place
 - **AND** the offer's remote policy remains the value derived by the fixed detector
 
-#### Scenario: Unknown alternative prefers live values
+#### Scenario: Unknown alternative uses only its kind's axes
 
 - **WHEN** an alternative names a place but states no policy
-- **THEN** its `live` value is used
-- **AND** its `window` value is used only when no `live` value is available
+- **THEN** it is scored on the axes its place kind allows, taking the higher value
+- **AND** a city, which allows only `live`, never borrows its region's `window` value
 
 #### Scenario: Changing the profile changes location affinity
 

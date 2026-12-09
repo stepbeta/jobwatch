@@ -272,9 +272,11 @@ returns the three signals:
   and an unknown alternative takes the better axis its place kind allows.
   Values are nearest-ancestor absolute values, never sums. The highest
   alternative wins and the score is clamped to 0–100. Description
-  geography is scored only when the location resolves no place; it runs
-  through the same place model, never changes a place value or the remote
-  policy, and sets the reason `source` to `description`.
+  geography is scored only when the location resolves no place; it splits
+  on commas and `" - "` in addition to the hard separators, because prose
+  separates place mentions with commas. It runs through the same place
+  model, never changes a place value or the remote policy, and sets the
+  reason `source` to `description`.
 - **Remote policy** (`DeriveRemotePolicy`): a fixed phrase detector runs
   on each location alternative independently and on the description as
   one text. When alternatives disagree, the most permissive policy wins

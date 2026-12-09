@@ -76,16 +76,17 @@ inversion (an unwanted country with one acceptable city) is legitimate.
 
 `live` = willingness to be based there; `window` = ability to work from
 the current location. The axis is chosen per alternative by that
-alternative's derived policy: remote uses `window`; onsite, hybrid and
-unknown use `live`. An unknown alternative falls back to `window` only
-when it has no `live` value anywhere in its chain.
+alternative's derived policy: remote uses `window`, onsite and hybrid use
+`live`. An unknown alternative reads only the axes its place kind allows
+and takes the higher value.
 
-Unknown prefers `live` deliberately. An alternative that names a city but
-states no policy describes where the job is, not a remote allowance.
-Taking the higher of the two axes would let a city inherit its region's
-`window` value — `Berlin` would inherit `Europe window 15` and turn −40
-into +15 — which contradicts the pre-change behaviour and hides the
-penalty the model exists to express.
+The kind restriction is what keeps an unknown alternative honest. An
+alternative that names a city but states no policy describes where the
+job is, not a remote allowance; without the restriction a city would
+inherit its region's `window` value — `Berlin` would inherit
+`Europe window 15` and turn −40 into +15 — which contradicts the
+pre-change behaviour and hides the penalty the model exists to express. A
+region, whose kind allows both axes, may still use its `window` value.
 
 Node kinds gate the axes: cities and countries carry `live`, timezones
 carry `window`, regions may carry both, the globe carries `window`.
@@ -122,12 +123,21 @@ Germany` charges Berlin alone and never Berlin plus Germany.
 out. Rejected: it reintroduces duplicate charging and makes the reason
 list ambiguous.
 
-### D5. Segmentation is a shared primitive, bucket behaviour unchanged
+### D5. Segmentation has two levels, bucket behaviour unchanged
 
-The split-on `; , · | / ( )` and ` - ` grammar moves into one exported
-helper used by both the scorer and `model.LocationBucket`. The helper
-returns ordered segments; `LocationBucket` keeps its current first-segment
-behaviour so fingerprints do not change.
+`SplitAlternatives` splits on the hard separators (`;`, `·`, `|`, `/`,
+parentheses) and deliberately keeps a comma and `" - "` inside one
+alternative: `Paris, France` and `Remote - Europe` must stay whole,
+otherwise the city-over-country rule in D4 breaks and a remote marker loses
+its place.
+
+`SplitLocation` adds commas and `" - "` as separators. It backs
+`model.LocationBucket` and the description fallback, where a comma
+separates mentions rather than binding a qualifier, so `"offices in
+Paris, Berlin and Rome"` offers each place rather than one.
+
+`LocationBucket` keeps its historical first-segment output, so
+fingerprints do not change.
 
 *Risk note:* changing what `LocationBucket` returns would change offer
 fingerprints and therefore deduplication. The refactor must be
@@ -231,23 +241,28 @@ seeds the graph from the current terms:
 {
   "title": [ {"term": "sre", "weight": 60} ],
   "location": {
-    "score": 40,
+    "score": 15,
     "winner": {
       "alternative": "Remote - Europe",
       "place": "Europe",
       "axis": "window",
-      "value": 40,
+      "value": 15,
       "policy": "remote"
     },
     "alternatives": [
-      {"alternative": "Berlin, Germany", "place": "Berlin", "axis": "live", "value": -35},
-      {"alternative": "Remote - Europe", "place": "Europe", "axis": "window", "value": 40}
+      {"alternative": "Berlin, Germany", "place": "Berlin", "axis": "live", "value": -40},
+      {"alternative": "Remote - Europe", "place": "Europe", "axis": "window", "value": 15}
     ],
     "unmapped": ["Israel", "Prague, Czech Republic"],
     "source": "location"
   }
 }
 ```
+
+The numbers are the seeded ones, so this is what a fresh install returns
+for 4628: the winner is chosen on the axis and by the max rule, not by a
+high absolute number. The illustrative 20/35/50 ladder in D3 is editor
+tuning applied after the change lands.
 
 `source` is `location` or `description`, so the fallback is visible in the
 UI rather than implied.

@@ -31,6 +31,7 @@
 - [x] 4.5 Add golden tests for offers 4628 (expected winner `Remote - Europe` on the `window` axis), 4620 (single London alternative) and `anywhere in the world` (resolves to the globe at `window` 10) using fixtures rather than the live database
 - [x] 4.6 Stop reading location and description rows from `search_profile_terms` in the scoring and profile-loading paths; verify a test loads a profile whose legacy location rows are ignored
 - [x] 4.7 Update the classification section of `docs/ARCHITECTURE.md` with the alternative/axis/aggregation model; verify it no longer describes summing location terms
+- [ ] 4.8 Point the 4628 golden fixture at the seeded value (`Europe` `window` 15) instead of the illustrative 40, so the test also pins what a fresh install returns; verify the golden test asserts a score of 15 and still picks `Remote - Europe` as the winner
 
 ## 5. Stored policy re-derivation
 
@@ -64,3 +65,7 @@
 
 - Archive the change once the review requirements are satisfied.
 - After archiving, replace the `docs/SPEC.md` §6 classification pointer text if the capability split changed the wording.
+- Tuning is a user action, not a migration: after the change lands, raise the
+  default ladder in the Places editor (`Europe` window 40, globe window 45,
+  `France` 50, `Paris` 65) if the seeded weights feel too flat. Changing the
+  shipped defaults for new installs would be a separate seeding change.
