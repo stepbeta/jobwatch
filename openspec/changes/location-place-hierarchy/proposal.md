@@ -35,8 +35,8 @@ built on scores.
   the user can add, rename and remove places and aliases, so a city or
   timezone the seed does not cover can still be scored.
 - Score each **alternative** in a location string independently (split on
-  `;`, `,`, `·`, `|`, `/`, parentheses and ` - `), then take the best
-  alternative instead of the sum.
+  `;`, `·`, `|`, `/` and parentheses, while a comma and `" - "` bind a
+  qualifier), then take the best alternative instead of the sum.
 - Give each place one absolute per-profile **fit value**: how plausible it
   is that an employer based there can employ the user from France. Deeper
   nodes carry stronger values; the most specific match wins; values are

@@ -27,8 +27,8 @@ touching the database.
 Goals:
 
 - A location string is scored as a set of alternatives, never as a sum.
-- The vocabulary is a hierarchy the user can read top-down, with values
-  that mean one thing on each of two axes.
+- The vocabulary is a hierarchy the user can read top-down, with one
+  employment-fit value per place.
 - Every score is explainable as "this alternative, this place, this
   value" — no arithmetic the user cannot see.
 - Behaviour is deterministic and covered by property tests.
@@ -103,8 +103,6 @@ at least three — so the mapping is not a function.
 *Known limit:* a remote role that hires only in its own country is
 indistinguishable from the posting text, so the value is an upper bound on
 eligibility and the Places editor says so.
-
-### D4. Matching: most specific related place, then longest token span
 
 ### D4. Matching: most specific related place, then longest token span
 

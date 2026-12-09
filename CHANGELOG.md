@@ -7,89 +7,69 @@
 #### Added
 - Migration `0024_place_hierarchy.sql` adds the shared place vocabulary:
   `places` (single-parent tree of globe, regions, countries, cities and
-  timezones), `place_aliases` (unique normalized alias) and
-  `search_profile_places` (one absolute value per profile, place and
-  axis, bounded to −100..100).
-- The migration seeds 71 places, 83 aliases and the default profile's 72
-  values from the 0015 location and description terms. Countries and
-  cities carry `live` values, timezones, the globe and the work regions
-  carry `window`, and Europe carries both. `Paris` 60, `Berlin` −40,
-  `CET` 10 and `Globe` 10 reproduce the old single-segment sums while
-  charging one place per segment.
-- Tests cover the new schema constraints, the seeded values, alias
-  groups and coverage of every legacy term, the default profile's axis
-  use, and an upgrade from a pre-0024 database.
+  timezones), `place_aliases` (unique normalized alias) and the first
+  per-profile place-value table. It seeds 71 places and 83 aliases from
+  the 0015 location and description terms.
+- Migration `0025_single_fit_value.sql` replaces that table with one
+  employment-fit value per profile and place
+  (`profile_id`, `place_id`, `value`), moves the timezone nodes under
+  Europe, and reseeds the default profile with the 13-value ladder:
+  France 50, Europe/EMEA 35, UK/Switzerland 25, globe 20, and
+  APAC/LATAM/North America/Asia/Oceania/US/Canada 0. Cities, timezones
+  and most countries inherit.
 - `internal/places` loads and validates the shared vocabulary (one globe
   root, one parent per place, no cycle, one alias owner per normalized
   alias, at least one alias per place). `Resolve` matches whole tokens,
   prefers the deepest related place and otherwise the longest span;
-  `Value` returns the nearest
-  ancestor-or-self value per axis without adding; `LoadValues` reads a
-  profile's values. Tests cover the seeded graph, two-parent and cycle
-  rejection, resolution of `Berlin, Germany`, `united kingdom`, `eu` and
-  unmapped text, explicit/inherited/cleared values, and purity.
-- `model.SplitLocation` is the single splitter for location alternatives
-  (`;`, `,`, `·`, `|`, `/`, parentheses and ` - `), with tests for every
-  separator and for text without one. A golden fingerprint list pins the
-  offer identity values across the refactor.
-- `classify.Score` now takes the shared `places.Vocabulary` and scores each
-  top-level location alternative independently: one resolved place, the
-  axis selected by that alternative's policy, nearest absolute value, and
-  the highest alternative clamped to 0–100. Description places are a
-  fallback only and never change policy. Remote policy is derived per
-  alternative and the most permissive wins.
-- Tests cover remote/onsite/unknown alternatives, monotone/commutative/
-  idempotent aggregation, independent policy detection, description
-  fallback and isolation, the 4628 and 4620 fixtures, and legacy location
-  and description terms being ignored.
-- Profile loading now returns title terms and place values; the legacy
-  location and description rows stay in the database but are never
-  loaded, written or scored.
-- `jobwatch rederive-policy` re-runs the fixed detector over every offer
-  and prints the policy transition counts (`hybrid -> remote`, etc.). The
-  first run is a dry run and writes nothing; `--apply` stores the differing
-  policies in one transaction without bumping `updated_at`. A second
-  `--apply` reports zero transitions. Tests cover the dry run, apply and
-  idempotency at the database and CLI levels.
-- `GET /api/places` returns the shared hierarchy as a nested tree with
-  names, kinds, sort order and aliases.
-- Search-profile payloads now read and write `places`
-  (`place_id`, `axis`, `value`). An update replaces values only when the
-  field is present; omitting it keeps them. Unknown places, an axis the
-  place kind does not carry (`window` on a city, `live` on a timezone) and
-  values outside −100..100 are rejected without touching the profile.
-- `match_reasons.location` is now the winner, the resolved alternatives,
-  the unmapped alternatives and the `source`, instead of a flat location
-  term list. Handler tests cover the 4628 payload, place-value updates and
-  both rejections, and a client sending legacy location terms that are
-  ignored.
+  `Value` returns the nearest ancestor-or-self fit value without adding.
+- `model.SplitLocation` splits the full location grammar and backs
+  `LocationBucket`; `model.SplitAlternatives` keeps a comma and `" - "`
+  inside an alternative. A golden fingerprint list pins offer identity
+  across the refactor.
+- `classify.Score` takes the shared vocabulary and scores each top-level
+  location alternative with its place's single fit value, takes the
+  highest and clamps to 0–100. The detected remote policy is only an
+  acceptance filter, so remote and onsite offers in the same place score
+  identically. Description places are a fallback only; description phrases
+  still drive policy.
+- Tests cover alternative aggregation, policy independence, description
+  fallback, the 4628/4620/anywhere fixtures, read-time profile changes,
+  per-profile isolation and legacy term rows being ignored.
+- Profile loading returns title terms and place values; legacy location
+  and description rows stay in the database but are never loaded, written
+  or scored.
+- `jobwatch rederive-policy` re-derives stored remote policies with a dry
+  run, `--apply` and an idempotent second pass.
+- `GET /api/places` returns the nested hierarchy. The place vocabulary is
+  editable: create, rename/move/kind change, alias add/remove and guarded
+  leaf delete, with parent-kind, child-kind, cycle and alias-uniqueness
+  checks. Deleting a leaf removes its aliases and profile values in one
+  transaction, refuses while children remain, and never touches offers.
+- Search-profile payloads read and write `places` as `place_id`/`value`;
+  omitting the field keeps stored values and unknown places or values
+  outside −100..100 are rejected without touching the profile.
+- `match_reasons.location` carries the winner, the resolved alternatives,
+  the unmapped alternatives and `source`, instead of a flat term list.
 - The Settings editor replaces the Location terms and Description tabs
-  with a Places tree: `live`/`window` columns, inherited values shown
-  muted with their ancestor, explicit values editable and clearable, axis
-  gating by place kind, a non-blocking weaker-than-parent hint, and the
-  plain-language explanation of both axes, inheritance, deeper-is-stronger
-  and the affinity-only effect. Old `tab=location` and `tab=description`
-  URLs open Places.
-- The offer location badge tooltip groups reasons by alternative, marks
-  the winner with its axis and value, lists unmapped text and names the
-  description fallback. Component tests cover browsing, override, clear,
-  axis gating, the explanation, the weak-child hint, a successful save,
-  multi-alternative reasons and the fallback source.
-- The full-corpus dry run on a copy of the 4,989-offer database is
-  recorded in `docs/MILESTONES.md`: average location affinity moved from
-  14.9 to 17.1, the zero bucket from 2,809 to 1,759, 409 stored policies
-  were re-derived, and every offer, company row and provenance row kept
-  its identity. The remaining `hybrid retrieval` phrase false-positive
-  gap stays open and documented.
+  with a Places tree: one editable `fit` column, inherited values shown
+  muted with their ancestor, a weaker-than-parent hint, add/rename/delete
+  and alias controls, and the explanation of employment fit, inheritance,
+  deeper-is-stronger, the affinity-only effect, unmapped text and the
+  work-authorization/in-country-only caveat.
+- The offer location tooltip groups reasons by alternative, marks the
+  winner with its value and policy, lists unmapped text and names the
+  description fallback.
+- Corpus run on a copy of the 4,989-offer database: average affinity 23.8,
+  zero bucket 1,581, 35–69 bucket 2,148; no offer, company or provenance
+  row changed and stored policy mismatches were 0.
 
 #### Changed
-- `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis
-  rules and the seeded hierarchy. The legacy `search_profile_terms`
-  location and description rows stay in place but are no longer read,
-  written or scored.
+- `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/API.md`,
+  `docs/USAGE.md` and the `docs/SPEC.md` §6 pointer describe one fit value,
+  inheritance, the ladder and the editable vocabulary.
 - `docs/ARCHITECTURE.md` and `AGENTS.md` name `internal/places` and its
   responsibilities.
-- `model.LocationBucket` now uses `model.SplitLocation` but keeps its
+- `model.LocationBucket` uses `model.SplitLocation` but keeps its
   historical first-segment output, including the middle dot staying
   inside a bucket segment, so existing offer fingerprints do not change.
 - `internal/places` resolves a city over its multi-token country name
@@ -97,50 +77,14 @@
   unrelated alias.
 
 #### Fixed
-- Unknown location alternatives read only the axes their place kind
-  allows. The extra fallback that let a city borrow its region's window
-  value was removed, so the code matches the `MUST NOT` requirement.
-- Structural regions are documented as having no explicit value but
-  inheriting normally: North America uses the globe's window 10, and
-  Asia/Oceania use APAC's values. A test pins the inherited values.
 - The place-matching requirement and design decision now say the most
   specific ancestor-related place wins first; otherwise the longest token
   span wins. Matching tests, the city-over-country scenario and the code
   agree.
 - Added scenario tests for read-time profile changes, per-profile value
-  isolation, place edits surviving a tab switch, and a place validation
-  error opening the Places tab.
-- `docs/ARCHITECTURE.md`, `docs/USAGE.md` and `docs/DATA-MODEL.md` now
-  describe the Places editor and per-alternative classification instead
-  of the removed location/description term tabs and sum.
-- Place values collapsed from the two `live`/`window` axes to one
-  employment-fit value. Migration 0025 rebuilds `search_profile_places` as
-  `(profile_id, place_id, value)`, moves the timezones under Europe, and
-  reseeds the default profile with the 13-value ladder (France 50,
-  Europe/EMEA 35, UK/Switzerland 25, globe 20, distant regions and
-  countries 0). Cities, timezones and most countries inherit.
-- Location affinity is the maximum place fit; the detected remote policy
-  is only an acceptance filter and never changes the score. Ties keep the
-  earlier alternative, so 4628 reports 35 with Amsterdam first, 4620 is
-  25, and `anywhere in the world` is the globe's 20.
-- Profile payloads, the Places editor and location reasons now carry one
-  `value` and no axis; the explanation covers employment fit, inheritance,
-  deeper-is-stronger, the affinity-only effect, unmapped text and the
-  eligibility caveat.
-- Corpus run on a copy of the 4,989-offer database: average affinity 23.8,
-  zero 1,581, 35–69 2,148; no offer, company or provenance row changed and
-  stored policy mismatches were 0.
-- The place vocabulary is editable. `POST /api/places` creates a child
-  under an allowed parent, `PATCH` renames/moves/changes kind with
-  parent, child-kind and cycle checks, `POST`/`DELETE
-  /api/places/:id/aliases` edit aliases immediately, and `DELETE
-  /api/places/:id` removes a leaf, its aliases and profile values in one
-  transaction while refusing a place with children. Offers are untouched
-  and become unmapped on the next read.
-- The Places tab gains add, rename, delete and alias controls, a
-  confirmation for leaf deletes and a children refusal. Tests cover every
-  rejection, transactional deletes, offer immutability and the UI
-  scenarios.
+  isolation, place edits surviving a tab switch, a place validation error
+  opening the Places tab, alias-on-next-read and adding a timezone under a
+  region.
 
 ### Repository security hardening
 

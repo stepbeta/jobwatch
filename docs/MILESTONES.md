@@ -1575,6 +1575,7 @@ offers: `hybrid -> remote` 386, `unknown -> hybrid` 13,
 | Timezones hang under Europe | `CET` inherits Europe's 35 rather than the globe's 20, matching the region it describes |
 | The vocabulary is seeded but editable | the seed is a starting point; add/rename/alias/delete are part of this change, and deleting a leaf never touches offers |
 | The fit value is an upper bound | the posting text cannot prove work authorization or whether the employer hires only in its own country |
+| Migration 0025 drops and recreates `search_profile_places` | the value's meaning changed from two residence/work axes to one employment-fit value; copying the old rows would preserve a residence penalty, so the table is rebuilt and rollback is the pre-migration backup |
 
 ## Known gaps (current)
 

@@ -21,17 +21,19 @@ ancestor.
 - **THEN** the system stores it as a child of exactly that parent
 - **AND** it appears under that parent when the hierarchy is listed
 
-#### Scenario: Rejecting a second parent
+#### Scenario: Moving a place replaces its parent
 
 - **WHEN** a place that already has a parent is given a different parent
-- **THEN** the system rejects the change and keeps the original parent
+- **THEN** the system moves it under the new parent
+- **AND** it never has more than one parent
+- **AND** a move that would make the place its own ancestor is rejected
 
 #### Scenario: Rejecting a cycle
 
 - **WHEN** an edit would make a place its own ancestor
 - **THEN** the system rejects the edit and leaves the hierarchy unchanged
 
-### Requirement: Comments and aliases determine what a place matches
+### Requirement: Names and aliases determine what a place matches
 
 The system SHALL match place names through aliases, case-insensitively,
 with diacritics folded and on whole tokens. A place SHALL have at least
@@ -114,7 +116,9 @@ value whatever their remote policy.
 - **WHEN** an alternative reads `anywhere in the world`
 - **THEN** it resolves to the globe and uses the globe's value
 
-### Requirement: The vocabulary is shared while values are per profileThe system SHALL keep the place hierarchy and its aliases shared by all
+### Requirement: The vocabulary is shared while values are per profile
+
+The system SHALL keep the place hierarchy and its aliases shared by all
 search profiles. Place values SHALL belong to one profile and MUST NOT
 affect another profile's scores.
 

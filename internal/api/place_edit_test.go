@@ -143,3 +143,64 @@ func TestDeletingPlaceDoesNotTouchOffers(t *testing.T) {
 			afterTitle, afterLocation, afterUpdated, afterPolicy)
 	}
 }
+
+func TestNewAliasTakesEffectOnTheNextRead(t *testing.T) {
+	ts := newTestServer(t)
+	company := ts.seedCompany(t, "Acme")
+	offer := ts.seedOffer(t, company, "SRE", "Ville", model.AppNone, model.RemoteFull)
+
+	rec := ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
+	wantCode(t, rec, 200)
+	before := decodeBody[offerDetailResp](t, rec).Offer
+	if before.LocationAffinity != 0 || len(before.MatchReasons.Location.Unmapped) != 1 {
+		t.Fatalf("before alias = %d/%v, want 0 and unmapped Ville", before.LocationAffinity, before.MatchReasons.Location.Unmapped)
+	}
+
+	paris := findPlace(t, decodeBody[placesResp](t, ts.do(t, "GET", "/api/places", nil)).Places, "Paris")
+	rec = ts.do(t, "POST", "/api/places/"+itoa(paris.ID)+"/aliases", map[string]any{"alias": "Ville"})
+	wantCode(t, rec, 200)
+
+	rec = ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
+	wantCode(t, rec, 200)
+	after := decodeBody[offerDetailResp](t, rec).Offer
+	if after.LocationAffinity != 50 {
+		t.Errorf("after alias = %d, want 50", after.LocationAffinity)
+	}
+	if after.MatchReasons.Location.Winner == nil || after.MatchReasons.Location.Winner.Place != "Paris" {
+		t.Errorf("winner after alias = %+v, want Paris", after.MatchReasons.Location.Winner)
+	}
+}
+
+func TestCreateTimezoneUnderRegionResolves(t *testing.T) {
+	ts := newTestServer(t)
+	europe := findPlace(t, decodeBody[placesResp](t, ts.do(t, "GET", "/api/places", nil)).Places, "Europe")
+
+	rec := ts.do(t, "POST", "/api/places", map[string]any{
+		"parent_id": europe.ID, "name": "Euro Time", "kind": "timezone",
+	})
+	wantCode(t, rec, 201)
+	created := decodeBody[struct {
+		Place placeJSON `json:"place"`
+	}](t, rec).Place
+	if created.Kind != "timezone" {
+		t.Errorf("created kind = %q, want timezone", created.Kind)
+	}
+	europe = findPlace(t, decodeBody[placesResp](t, ts.do(t, "GET", "/api/places", nil)).Places, "Europe")
+	found := false
+	for _, child := range europe.Children {
+		if child.ID == created.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("timezone %d is not a child of Europe", created.ID)
+	}
+
+	company := ts.seedCompany(t, "Acme")
+	offer := ts.seedOffer(t, company, "SRE", "Euro Time", model.AppNone, model.RemoteFull)
+	rec = ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
+	wantCode(t, rec, 200)
+	if got := decodeBody[offerDetailResp](t, rec).Offer.LocationAffinity; got != 35 {
+		t.Errorf("timezone location affinity = %d, want Europe's 35", got)
+	}
+}
