@@ -225,6 +225,20 @@ describe('SettingsPage', () => {
     expect(within(parisRow).getByText(/inherited from France: 35/)).toBeTruthy()
   })
 
+  it('keeps a place edit when switching tabs', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    fireEvent.change(paris, { target: { value: '70' } })
+    await user.click(screen.getByRole('tab', { name: 'Remote' }))
+    expect(screen.queryByLabelText('Paris live value')).toBeNull()
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    expect((screen.getByLabelText('Paris live value') as HTMLInputElement).value).toBe('70')
+  })
+
   it('explains both axes, inheritance and the effect on policy', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -537,6 +551,28 @@ describe('SettingsPage', () => {
     )
     expect(onNotice).toHaveBeenCalledWith('error', expect.stringContaining('duplicate title term'))
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeTruthy()
+  })
+
+  it('switches to Places when a place value is rejected', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.replaceSearchProfile).mockRejectedValue(
+      new ApiError(
+        'validation_failed',
+        'invalid search profile: city place "Paris" does not carry window values',
+        400,
+      ),
+    )
+    const { onNotice } = renderPage()
+    await screen.findByDisplayValue('Default')
+
+    await user.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    expect(await screen.findByText(/does not carry window values/)).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Places/ }).getAttribute('aria-selected')).toBe('true')
+    expect(onNotice).toHaveBeenCalledWith(
+      'error',
+      expect.stringContaining('does not carry window values'),
+    )
   })
 })
 

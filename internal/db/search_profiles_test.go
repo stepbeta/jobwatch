@@ -428,3 +428,53 @@ func TestProfileLoadingIgnoresLegacyLocationTerms(t *testing.T) {
 		t.Errorf("legacy-only location score = %d, want 0", got.Score)
 	}
 }
+
+// TestPlaceValuesArePerProfile checks that a profile's place values do not
+// affect another profile's score.
+func TestPlaceValuesArePerProfile(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+	def, err := DefaultSearchProfile(ctx, sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vocab, err := places.Load(ctx, sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := classify.ScoreLocation("Paris, France", "", def, vocab)
+	if before.Score != 60 {
+		t.Fatalf("default location score = %d, want 60", before.Score)
+	}
+
+	if _, err := sqlDB.ExecContext(ctx,
+		`INSERT INTO search_profiles(name, bucket_scale, is_default, created_at, updated_at)
+		 VALUES ('Other', 'five', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	var otherID int64
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT id FROM search_profiles WHERE name = 'Other'`).Scan(&otherID); err != nil {
+		t.Fatal(err)
+	}
+	parisID, _, _, _ := placeByAlias(t, sqlDB, "paris")
+	if _, err := sqlDB.ExecContext(ctx,
+		`INSERT INTO search_profile_places(profile_id, place_id, axis, value)
+		 VALUES (?, ?, 'live', 5)`, otherID, parisID); err != nil {
+		t.Fatal(err)
+	}
+	other, err := GetSearchProfile(ctx, sqlDB, otherID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := classify.ScoreLocation("Paris, France", "", other, vocab); got.Score != 5 {
+		t.Errorf("other profile location score = %d, want 5", got.Score)
+	}
+	again, err := DefaultSearchProfile(ctx, sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := classify.ScoreLocation("Paris, France", "", again, vocab); got.Score != 60 {
+		t.Errorf("default location score after other change = %d, want 60", got.Score)
+	}
+}

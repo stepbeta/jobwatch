@@ -135,6 +135,36 @@ func TestSearchProfilePlaceValues(t *testing.T) {
 	}
 }
 
+func TestChangingProfilePlaceValueChangesAffinity(t *testing.T) {
+	ts := newTestServer(t)
+	company := ts.seedCompany(t, "Acme")
+	offer := ts.seedOffer(t, company, "Platform Engineer", "Paris, France", model.AppNone, model.RemoteFull)
+
+	rec := ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
+	wantCode(t, rec, 200)
+	if got := decodeBody[offerDetailResp](t, rec).Offer.LocationAffinity; got != 60 {
+		t.Fatalf("location affinity before = %d, want 60", got)
+	}
+
+	rec = ts.do(t, "PUT", "/api/search-profiles/1", map[string]any{
+		"name": "Places", "bucket_scale": "five",
+		"terms":  []map[string]any{},
+		"remote": []map[string]any{{"policy": "remote", "accepted": true}},
+		"places": []map[string]any{{"place_id": 100, "axis": "live", "value": 80}},
+	})
+	wantCode(t, rec, 200)
+
+	rec = ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
+	wantCode(t, rec, 200)
+	got := decodeBody[offerDetailResp](t, rec).Offer
+	if got.LocationAffinity != 80 {
+		t.Errorf("location affinity after profile change = %d, want 80", got.LocationAffinity)
+	}
+	if got.MatchReasons.Location.Winner == nil || got.MatchReasons.Location.Winner.Value != 80 {
+		t.Errorf("winner after profile change = %+v, want Paris 80", got.MatchReasons.Location.Winner)
+	}
+}
+
 func TestLegacyProfileTermsDoNotChangeScoring(t *testing.T) {
 	ts := newTestServer(t)
 	company := ts.seedCompany(t, "Acme")

@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	"github.com/stepbeta/jobwatch/internal/model"
+	"github.com/stepbeta/jobwatch/internal/places"
 	"github.com/stepbeta/jobwatch/migrations"
 )
 
@@ -215,14 +216,49 @@ func TestMigrationPlacesSeed(t *testing.T) {
 		}
 	}
 
-	// Structural regions carry no value at all.
+	// Structural regions carry no explicit value; their normal inheritance
+	// gives North America the globe's window and Asia/Oceania APAC's values.
 	for _, alias := range []string{"north america", "asia", "oceania"} {
 		id, _, _, _ := placeByAlias(t, sqlDB, alias)
 		for _, axis := range []string{"live", "window"} {
 			if value, ok := profilePlaceValue(t, sqlDB, id, axis); ok {
-				t.Errorf("structural region %s has %s value %d, want none", alias, axis, value)
+				t.Errorf("structural region %s has an explicit %s value %d, want none", alias, axis, value)
 			}
 		}
+	}
+	vocab, err := places.Load(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("places.Load: %v", err)
+	}
+	var defaultID int64
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT id FROM search_profiles WHERE is_default = 1`).Scan(&defaultID); err != nil {
+		t.Fatal(err)
+	}
+	profileValues, err := places.LoadValues(ctx, sqlDB, defaultID)
+	if err != nil {
+		t.Fatalf("places.LoadValues: %v", err)
+	}
+	for _, tc := range []struct {
+		alias string
+		axis  places.Axis
+		want  int
+	}{
+		{"north america", places.AxisWindow, 10},
+		{"asia", places.AxisLive, -35},
+		{"asia", places.AxisWindow, -35},
+		{"oceania", places.AxisWindow, -35},
+	} {
+		id, _, _, _ := placeByAlias(t, sqlDB, tc.alias)
+		got, ok := vocab.Value(profileValues, id, tc.axis)
+		if !ok || got != tc.want {
+			t.Errorf("%s inherited %s value = %d (present %v), want %d",
+				tc.alias, tc.axis, got, ok, tc.want)
+		}
+	}
+	naID, _, _, _ := placeByAlias(t, sqlDB, "north america")
+	if got, ok := vocab.Value(profileValues, naID, places.AxisLive); ok {
+		t.Errorf("north america inherited an unexpected live value %d", got)
 	}
 
 	// A representative part of the hierarchy.

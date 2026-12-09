@@ -55,9 +55,10 @@ of one place MAY resolve to it.
 
 ### Requirement: Matching chooses the most specific place
 
-When several aliases match a segment, the system SHALL choose the match
-covering the longest token span and, when spans tie, the deepest place in
-the hierarchy. A segment MUST be charged to at most one place.
+When several aliases match a segment, the system SHALL choose the most
+specific ancestor-related place first; otherwise it SHALL choose the match
+covering the longest token span, and when spans tie the deepest place in the
+hierarchy. A segment MUST be charged to at most one place.
 
 #### Scenario: Longer alias wins
 

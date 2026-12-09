@@ -103,8 +103,9 @@ export function mapBucket(bucket: TermBucket, to: BucketScale): TermBucket {
   return bucket
 }
 
-// bucketWeight is the default numeric weight of a bucket. Title and
-// location/description use separate scales, matching the seeded profile.
+// bucketWeight is the default numeric weight of a bucket. The editor uses
+// the title scale; the legacy location/description scale is retained for
+// mapping old input, not for scoring.
 export function bucketWeight(affinity: TermAffinity, bucket: TermBucket): number {
   const title = affinity === 'title'
   switch (bucket) {
@@ -542,17 +543,11 @@ export function SettingsPage({
     })
   }
 
-  const section = (affinity: TermAffinity, explanation: string) => {
-    const list = terms.filter((t) => t.affinity === affinity)
+  const titleSection = (explanation: string) => {
+    const list = terms.filter((t) => t.affinity === 'title')
     return (
       <fieldset className="profile-section">
-        <legend>
-          {affinity === 'title'
-            ? 'Title terms'
-            : affinity === 'location'
-              ? 'Location terms'
-              : 'Description terms'}
-        </legend>
+        <legend>Title terms</legend>
         <p className="hint">{explanation}</p>
         <table className="grid profile-terms">
           <thead>
@@ -568,14 +563,14 @@ export function SettingsPage({
               <tr key={t.key}>
                 <td>
                   <input
-                    aria-label={`${affinity} term`}
+                    aria-label="title term"
                     value={t.term}
                     onChange={(e) => setTerm(t.key, { term: e.target.value })}
                   />
                 </td>
                 <td>
                   <select
-                    aria-label={`${affinity} bucket for ${t.term || 'new term'}`}
+                    aria-label={`title bucket for ${t.term || 'new term'}`}
                     value={t.bucket}
                     onChange={(e) => changeBucket(t, e.target.value as TermBucket)}
                   >
@@ -589,7 +584,7 @@ export function SettingsPage({
                 <td>
                   <input
                     type="number"
-                    aria-label={`${affinity} weight for ${t.term || 'new term'}`}
+                    aria-label={`title weight for ${t.term || 'new term'}`}
                     value={t.weight}
                     onChange={(e) => setTerm(t.key, { weight: Number(e.target.value) })}
                   />
@@ -603,8 +598,8 @@ export function SettingsPage({
             ))}
           </tbody>
         </table>
-        <button type="button" onClick={() => addTerm(affinity)}>
-          Add {affinity} term
+        <button type="button" onClick={() => addTerm('title')}>
+          Add title term
         </button>
       </fieldset>
     )
@@ -692,8 +687,7 @@ export function SettingsPage({
             )}
 
             {activeTab === 'title' &&
-              section(
-                'title',
+              titleSection(
                 'Positive title terms raise title affinity, negative terms lower it. Neutral terms only appear in the reasons.',
               )}
 

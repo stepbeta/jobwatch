@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// TermAffinity is the offer field a profile term applies to. Description
-// terms contribute to location affinity; they never affect the remote
-// policy.
+// TermAffinity is the offer field a profile term applies to. Only title
+// terms are loaded and scored; location and description rows are legacy
+// and kept for rollback, because location affinity uses place values.
 type TermAffinity string
 
 const (

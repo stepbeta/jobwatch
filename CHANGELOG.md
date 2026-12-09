@@ -96,6 +96,21 @@
   (`London, United Kingdom` → London) while still preferring the longest
   unrelated alias.
 
+#### Fixed
+- Unknown location alternatives read only the axes their place kind
+  allows. The extra fallback that let a city borrow its region's window
+  value was removed, so the code matches the `MUST NOT` requirement.
+- Structural regions are documented as having no explicit value but
+  inheriting normally: North America uses the globe's window 10, and
+  Asia/Oceania use APAC's values. A test pins the inherited values.
+- The place-matching requirement and design decision now say the most
+  specific ancestor-related place wins first; otherwise the longest token
+  span wins. Matching tests, the city-over-country scenario and the code
+  agree.
+- Added scenario tests for read-time profile changes, per-profile value
+  isolation, place edits surviving a tab switch, and a place validation
+  error opening the Places tab.
+
 ### Repository security hardening
 
 #### Added

@@ -112,12 +112,14 @@ numbers; the migration seeds today's term weights (see Data model).
       Globe                 -                window 45
 ```
 
-### D4. Matching: longest token span, then deepest place
+### D4. Matching: most specific related place, then longest token span
 
 Aliases are matched on whole tokens after the existing normalization.
-Among overlapping matches the longest token span wins; ties go to the
-deeper place. A segment resolves to exactly one place, so `Berlin,
-Germany` charges Berlin alone and never Berlin plus Germany.
+When one matched place is an ancestor of another, the deeper place wins
+regardless of span, so `London, United Kingdom` resolves to London alone.
+Otherwise the longest token span wins, and ties go to the deeper place. A
+segment resolves to exactly one place, so `Berlin, Germany` charges Berlin
+alone and never Berlin plus Germany.
 
 *Alternative considered:* match every alias and let the values sort it
 out. Rejected: it reintroduces duplicate charging and makes the reason
@@ -217,8 +219,8 @@ seeds the graph from the current terms:
   value wins.
 - Timezone terms (`cet`, `cest`, `central european time`, `utc 1`,
   `utc 2`, `european time zones`, `eu time zones`, `paris time`) become
-  timezone nodes under their region and carry their weight on `window`
-  only.
+  timezone nodes directly under the globe and carry their weight on
+  `window` only. They never inherit a country's or region's value.
 - Region terms (`europe`, `european union`, `eu`, `emea`, `apac`,
   `latam`) become region nodes and carry their weight on **both** axes.
   A region name was valid evidence under any policy before the change, so
@@ -232,8 +234,10 @@ seeds the graph from the current terms:
 - Terms that mean the same place become aliases of one node (`europe`,
   `european union`, `eu`; `worldwide`, `global`, `anywhere`).
 - Structural regions with no term of their own (North America, Asia,
-  Latin America, Oceania) are created with no value and therefore no
-  contribution.
+  Latin America, Oceania) are created with no explicit value. Their
+  contribution follows the normal inheritance rule, not a special zero:
+  North America inherits the globe's `window` 10, and Asia and Oceania
+  inherit APAC's `live`/`window` −35. They add nothing of their own.
 
 ## Reason payload
 

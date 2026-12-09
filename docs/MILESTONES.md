@@ -1564,7 +1564,7 @@ The second `--apply` changed 0.
 |---|---|
 | Alternatives split on `;`, `·`, `\|`, `/` and parentheses; comma and `" - "` bind a qualifier | keeps `Paris, France`, `Prague, Czech Republic` and `Remote - Europe` whole, which the winner and unmapped reasons require; the classification spec was corrected to match |
 | Description phrases still drive remote policy; description places do not | the fixed detector always read the description, and the change only excludes description geography from place values and axis selection |
-| Unknown alternatives use only their kind's axes, falling back to the other axis when the preferred one has no value | a city never borrows its region's window value; the fallback keeps a description-only or untyped place useful |
+| Unknown alternatives use only their kind's axes; no fallback to the other axis | a city never borrows its region's window value, matching the classification requirement and its scenario |
 | Europe's seeded `window` stays 15, not the illustrative 40 | the value comes from the `europe` term weight; the design example was corrected |
 | The vocabulary is seeded only; adding places/aliases is deferred | additive schema already supports it, so no migration is needed later |
 

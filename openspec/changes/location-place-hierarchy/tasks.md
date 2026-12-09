@@ -24,7 +24,7 @@
 
 ## 4. Classifier: alternatives, axes, policy precedence
 
-- [x] 4.1 Score each alternative independently, select the axis from that alternative's derived policy and return the maximum contribution clamped to 0..100; verify a table-driven test for a remote alternative (`window`), an onsite alternative (`live`) and an unknown alternative, including the case where an unknown alternative has no `live` value and falls back to `window`
+- [x] 4.1 Score each alternative independently, select the axis from that alternative's derived policy and return the maximum contribution clamped to 0..100; verify a table-driven test for a remote alternative (`window`), an onsite alternative (`live`) and an unknown alternative, including the case where an unknown city has no `live` value and therefore contributes nothing instead of borrowing its region's `window` value
 - [x] 4.2 Add property tests: adding an alternative never lowers the score, reordering alternatives preserves it, and a duplicated alternative changes nothing
 - [x] 4.3 Derive remote policy per alternative with ordering `remote > hybrid > onsite > unknown` and keep one alternative's remote and onsite phrases from making a different alternative hybrid; verify scenarios from the `classification` delta as tests
 - [x] 4.4 Use description places only when the location resolves no place, and never for policy; verify tests for location-with-place, location-with-nothing and description-only policy isolation

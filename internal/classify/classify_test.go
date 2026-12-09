@@ -188,7 +188,7 @@ func TestScoreLocationAlternatives(t *testing.T) {
 		{"unknown city uses live", "Paris", 50, "Paris", model.PlaceAxisLive, 50, model.RemoteUnknown},
 		{"unknown region takes the better axis", "Europe", 40, "Europe", model.PlaceAxisWindow, 40, model.RemoteUnknown},
 		{"unknown timezone uses window", "CET", 40, "Central European Time", model.PlaceAxisWindow, 40, model.RemoteUnknown},
-		{"unknown falls back to window without live", "Tokyo", 30, "Tokyo", model.PlaceAxisWindow, 30, model.RemoteUnknown},
+		{"unknown city does not borrow window", "Tokyo", 0, "Tokyo", "", 0, model.RemoteUnknown},
 		{"unknown incompatible city clamps", "Berlin", 0, "Berlin", model.PlaceAxisLive, -35, model.RemoteUnknown},
 		{"unmapped", "Atlantis", 0, "", "", 0, model.RemoteUnknown},
 	} {

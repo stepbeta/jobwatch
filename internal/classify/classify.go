@@ -181,9 +181,9 @@ func contribution(vocab *places.Vocabulary, values places.Values, place places.P
 		value, ok := vocab.Value(values, place.ID, places.AxisLive)
 		return model.PlaceAxisLive, value, ok
 	default:
-		// Prefer the axes the place kind allows. If none of them has a
-		// value, fall back to the other axis: an unknown alternative with
-		// no live value still uses the place's window value.
+		// An unknown alternative reads only the axes its place kind
+		// allows. A city never borrows its region's window value, so no
+		// fallback to the other axis is applied.
 		var bestAxis model.PlaceAxis
 		best, found := 0, false
 		for _, axis := range place.Kind.Axes() {
@@ -195,15 +195,7 @@ func contribution(vocab *places.Vocabulary, values places.Values, place places.P
 				bestAxis, best, found = axis, value, true
 			}
 		}
-		if found {
-			return bestAxis, best, true
-		}
-		for _, axis := range []model.PlaceAxis{model.PlaceAxisWindow, model.PlaceAxisLive} {
-			if value, ok := vocab.Value(values, place.ID, axis); ok {
-				return axis, value, true
-			}
-		}
-		return "", 0, false
+		return bestAxis, best, found
 	}
 }
 

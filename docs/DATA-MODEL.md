@@ -385,8 +385,10 @@ children.
 The 0024 seed has 71 places: Globe (root), seven regions (Europe, EMEA,
 APAC, LATAM, North America, Asia, Oceania), 19 countries, 40 cities and
 four timezones. Asia and Oceania hang under APAC; Europe, EMEA, APAC and
-LATAM are direct children of Globe; North America, Asia and Oceania are
-structural and carry no value.
+LATAM are direct children of Globe. North America, Asia and Oceania have
+no explicit value: inheritance makes North America use the globe's
+`window` 10 and Asia/Oceania use APAC's `live`/`window` −35, adding
+nothing of their own.
 
 ### place_aliases
 
