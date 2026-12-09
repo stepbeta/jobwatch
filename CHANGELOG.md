@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Location place hierarchy (OpenSpec change `location-place-hierarchy`)
+
+#### Added
+- Migration `0024_place_hierarchy.sql` adds the shared place vocabulary:
+  `places` (single-parent tree of globe, regions, countries, cities and
+  timezones), `place_aliases` (unique normalized alias) and
+  `search_profile_places` (one absolute value per profile, place and
+  axis, bounded to −100..100).
+- The migration seeds 71 places, 83 aliases and the default profile's 72
+  values from the 0015 location and description terms. Countries and
+  cities carry `live` values, timezones, the globe and the work regions
+  carry `window`, and Europe carries both. `Paris` 60, `Berlin` −40,
+  `CET` 10 and `Globe` 10 reproduce the old single-segment sums while
+  charging one place per segment.
+- Tests cover the new schema constraints, the seeded values, alias
+  groups and coverage of every legacy term, the default profile's axis
+  use, and an upgrade from a pre-0024 database.
+
+#### Changed
+- `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis
+  rules and the seeded hierarchy. The legacy `search_profile_terms`
+  location and description rows stay in place and are still read until
+  the classification step of the change lands.
+
 ### Repository security hardening
 
 #### Added

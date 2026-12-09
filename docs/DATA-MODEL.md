@@ -5,8 +5,8 @@ numbered migrations in `migrations/` (embedded in the binary) and
 tracked in `schema_migrations`. All timestamps are RFC3339 TEXT in UTC,
 second precision. Enum-like TEXT columns on the core tables are validated
 in Go (`internal/model`), not with CHECK constraints, so new values do not
-require a table rebuild. The timeline and age-rule tables below use CHECK
-constraints for their small fixed vocabularies.
+require a table rebuild. The timeline, age-rule and place tables below
+use CHECK constraints for their small fixed vocabularies.
 
 ## Migrations
 
@@ -35,6 +35,7 @@ constraints for their small fixed vocabularies.
 | 0021 | `0021_backfill_source_company.sql` | OpenSpec change `source-company-attribution`: data-only, idempotent backfill of `sources.config_json.company` for sources without a declaration whose usable offers all resolve to exactly one company. The company's display name is copied with `json_set`; malformed config and existing declarations are skipped, and sources with no offers or several companies are unchanged. Every other config key is preserved |
 | 0022 | `0022_offer_visibility.sql` | OpenSpec change `offers-focus`: additive `ALTER TABLE job_offers ADD COLUMN hidden_at TEXT`. NULL means visible; a value is the UTC RFC3339 time the user hid the offer. Existing rows read as visible. The column is independent of `offer_state` and `application_state` |
 | 0023 | `0023_drop_fts.sql` | OpenSpec change `offers-substring-search`: drops the `job_offers_fts` and `notes_fts` FTS5 tables and their six triggers. The base tables keep every row. Dropping a table only frees pages; `jobwatch vacuum` reclaims the file space. Rollback is the pre-migration backup |
+| 0024 | `0024_place_hierarchy.sql` | OpenSpec change `location-place-hierarchy`: creates the shared place vocabulary `places` (single-parent tree, `kind` checked, one root), `place_aliases` (unique normalized alias) and `search_profile_places` (one absolute value per profile, place and axis, bounded to −100..100); seeds 71 places, 83 aliases and the default profile's 72 values from the 0015 location and description terms. Additive: legacy term rows stay in place and are not rewritten. The classifier reads them until the classification step of the change lands |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -359,6 +360,89 @@ clearly incompatible countries −35) and 15 description terms (5–20).
 check, never a weighted score: `job_offers.remote_policy` is detected from
 the offer text and `accepted` says whether the current profile wants it.
 The seed accepts `remote` and `unknown` and rejects `hybrid` and `onsite`.
+
+### places
+
+The shared place vocabulary. Every profile matches against the same
+hierarchy and aliases.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | autoincrement; the seed uses stable explicit ids |
+| parent_id | INTEGER NULL → places ON DELETE (no action) | NULL only for the single root; a place has at most one parent |
+| name | TEXT NOT NULL | display name and the source of the default alias |
+| kind | TEXT NOT NULL | `globe`, `region`, `country`, `city` or `timezone` (CHECK) |
+| sort_order | INTEGER NOT NULL DEFAULT 0 | position among siblings in the Places tree |
+
+`idx_places_single_root` is a partial unique index on `(parent_id IS NULL)
+WHERE parent_id IS NULL`, so at most one root row exists. A place cannot
+gain a second parent because `parent_id` is a single column; a cycle is
+rejected by the `internal/places` loader when the graph is loaded, because
+SQLite cannot express it as a table constraint. `idx_places_parent` orders
+children.
+
+The 0024 seed has 71 places: Globe (root), seven regions (Europe, EMEA,
+APAC, LATAM, North America, Asia, Oceania), 19 countries, 40 cities and
+four timezones. Asia and Oceania hang under APAC; Europe, EMEA, APAC and
+LATAM are direct children of Globe; North America, Asia and Oceania are
+structural and carry no value.
+
+### place_aliases
+
+What location text is matched against. Aliases are matched after
+`model.NormalizeKeywords` (case, accents, punctuation and whitespace
+normalized) as whole tokens.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | autoincrement |
+| place_id | INTEGER NOT NULL → places ON DELETE CASCADE | |
+| alias | TEXT NOT NULL | alias as entered (seed values are already lowercase) |
+| alias_normalized | TEXT NOT NULL UNIQUE | normalized form used for matching; one owner per normalized alias |
+
+`idx_place_aliases_place` lists the aliases of a place. The seed gives
+every place at least one alias and uses 83 rows. Equivalent terms share
+one node: `europe` / `european union` / `eu`; `worldwide` / `global` /
+`anywhere` (Globe); `latam` / `south america`; `central european time` /
+`cet` / `cest`; and `european time zones` / `eu time zones` /
+`paris time`.
+
+### search_profile_places
+
+The per-profile values that location affinity is built from. The
+hierarchy is shared; these values are not.
+
+| Column | Type | Notes |
+|---|---|---|
+| profile_id | INTEGER NOT NULL → search_profiles ON DELETE CASCADE | |
+| place_id | INTEGER NOT NULL → places ON DELETE CASCADE | |
+| axis | TEXT NOT NULL | `live` (willingness to be based there) or `window` (ability to work from there); CHECK |
+| value | INTEGER NOT NULL | absolute contribution, −100..100; CHECK |
+
+`PRIMARY KEY(profile_id, place_id, axis)` allows at most one value per
+place and axis. Values are absolute: the contribution of a place is the
+value of the nearest place in its ancestor-or-self chain that has an
+explicit value on the axis, never a sum along the path. Axis use is gated
+by kind: cities and countries carry `live`, timezones and the globe carry
+`window`, regions may carry both. The API rejects an axis a kind does not
+allow; the migration only seeds allowed pairs.
+
+The 0024 seed gives the default profile 72 values (63 `live`, 9
+`window`): countries and cities on `live`, timezones, the globe and the
+work regions on `window`, and Europe on both. Values come from the 0015
+location terms; description-only places would take their description
+weight but every description term also exists in location, so the
+location weight wins. A country, region, timezone or the globe carries
+its location term weight (`France` 35, `Germany` −20, `CET` 10, `Globe`
+10). A city carries its parent country's value plus its own weight, so
+one segment resolves to the city alone while `City, Country` reproduces
+the old flat sum: `Paris` 60 (France 35 + 25), `Berlin` −40 (Germany −20
++ −20), `New York` −70 (United States −35 + −35).
+
+The legacy `search_profile_terms` location and description rows stay in
+place and are not rewritten by 0024. The classifier reads them until the
+classification step of the change replaces the flat term sum with the
+place model; after that they are kept only for rollback.
 
 ### Manual description edits
 

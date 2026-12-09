@@ -2,11 +2,11 @@
 
 ## 1. Place vocabulary schema and seed
 
-- [ ] 1.1 Add the numbered migration creating `places`, `place_aliases` and `search_profile_places` (single root, `kind` check, unique normalized alias, unique profile/place/axis); verify with `go test ./internal/db -run Migration` that a fresh database applies it and reports the new tables
-- [ ] 1.2 Seed the hierarchy from the 0015 location and description terms, deriving child values as parent value plus term weight and creating valueless structural regions; verify with a table-driven test asserting the seeded values of `france`, `paris`, `berlin`, `cet` and `globe`
-- [ ] 1.3 Map equivalent terms to aliases of one node (`europe` / `european union` / `eu`, `worldwide` / `global` / `anywhere`) and verify the alias uniqueness constraint holds on the seeded graph
-- [ ] 1.4 Seed the default profile's place values from the same terms, location winning over description, and verify a test asserts the default profile has values on the `live` axis for countries and cities and on `window` for timezones
-- [ ] 1.5 Document the three tables, the `kind` and axis rules and the seeded values in `docs/DATA-MODEL.md`; verify every column in the migration appears in the doc
+- [x] 1.1 Add the numbered migration creating `places`, `place_aliases` and `search_profile_places` (single root, `kind` check, unique normalized alias, unique profile/place/axis); verify with `go test ./internal/db -run Migration` that a fresh database applies it and reports the new tables
+- [x] 1.2 Seed the hierarchy from the 0015 location and description terms, deriving child values as parent value plus term weight and creating valueless structural regions; verify with a table-driven test asserting the seeded values of `france`, `paris`, `berlin`, `cet` and `globe`
+- [x] 1.3 Map equivalent terms to aliases of one node (`europe` / `european union` / `eu`, `worldwide` / `global` / `anywhere`) and verify the alias uniqueness constraint holds on the seeded graph
+- [x] 1.4 Seed the default profile's place values from the same terms, location winning over description, and verify a test asserts the default profile has values on the `live` axis for countries and cities and on `window` for timezones
+- [x] 1.5 Document the three tables, the `kind` and axis rules and the seeded values in `docs/DATA-MODEL.md`; verify every column in the migration appears in the doc
 
 ## 2. Place resolution package
 
