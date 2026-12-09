@@ -11,6 +11,7 @@ Single Go binary (`cmd/jobwatch`), SQLite via `modernc.org/sqlite`
 | `migrations` | Numbered `NNNN_name.sql` files embedded with `go:embed` |
 | `internal/db` | `Open`/`OpenWithOptions` (DSN pragmas: WAL, foreign_keys, busy_timeout 5s, `_txlock=immediate`), migration runner and pending-migration detection, `Backup` (`VACUUM INTO`), queries over a `Querier` (`*sql.DB` or `*sql.Tx`) |
 | `internal/model` | Table structs, enum constants, `normalize.go` (company/title keyword normalization, location bucket, fingerprint, text hash), time helpers |
+| `internal/places` | Shared place vocabulary: loads and validates the single-parent graph and its aliases, resolves a location segment to one place, and looks up a profile's nearest absolute value on the `live`/`window` axis. Pure after load |
 | `internal/sources` | `Fetcher` interface, `RawOffer`, `Config` (config_json), `Registry`, polite HTTP `Client`, robots.txt parser, URL type detection, adapters |
 | `internal/scan` | Scan pipeline and manual import; depends on `db`, `classify` and `sources`, shared by CLI and API |
 | `internal/importmeta` | Lightweight metadata extraction from a job page (JSON-LD, Open Graph, meta tags, title) for URL imports |
@@ -19,6 +20,21 @@ Single Go binary (`cmd/jobwatch`), SQLite via `modernc.org/sqlite`
 | `internal/diff` | Small line diff used for snapshot version comparisons |
 | `internal/api` | REST handlers under `/api`: sources, offers, events, notes, companies, import, health |
 | `web/` | React + TypeScript SPA source and its Go embedding (`Handler`) |
+
+## Place vocabulary (`internal/places`)
+
+`internal/places` owns the shared place graph used for location affinity.
+`Load` reads the `places` and `place_aliases` rows once; `NewVocabulary`
+then validates that the graph has exactly one globe root, one parent per
+place, no cycle, at least one alias per place and one owner per
+normalized alias, and rejects the input otherwise. `Resolve` normalizes a
+location segment with `model.NormalizeKeywords`, matches whole tokens,
+takes the longest alias span and, on a tie, the deeper place, returning
+at most one place per segment (so `Berlin, Germany` charges Berlin alone).
+`Value` walks the ancestor-or-self chain on one axis and returns the
+nearest explicit value without adding anything along the path.
+`LoadValues` reads one profile's absolute values. Only `Load` and
+`LoadValues` perform I/O; resolution and value lookup are pure.
 
 ## Fetching
 

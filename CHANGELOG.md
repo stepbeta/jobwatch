@@ -19,12 +19,22 @@
 - Tests cover the new schema constraints, the seeded values, alias
   groups and coverage of every legacy term, the default profile's axis
   use, and an upgrade from a pre-0024 database.
+- `internal/places` loads and validates the shared vocabulary (one globe
+  root, one parent per place, no cycle, one alias owner per normalized
+  alias, at least one alias per place). `Resolve` matches whole tokens by
+  longest span and then deeper place; `Value` returns the nearest
+  ancestor-or-self value per axis without adding; `LoadValues` reads a
+  profile's values. Tests cover the seeded graph, two-parent and cycle
+  rejection, resolution of `Berlin, Germany`, `united kingdom`, `eu` and
+  unmapped text, explicit/inherited/cleared values, and purity.
 
 #### Changed
 - `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis
   rules and the seeded hierarchy. The legacy `search_profile_terms`
   location and description rows stay in place and are still read until
   the classification step of the change lands.
+- `docs/ARCHITECTURE.md` and `AGENTS.md` name `internal/places` and its
+  responsibilities.
 
 ### Repository security hardening
 

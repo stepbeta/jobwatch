@@ -10,11 +10,11 @@
 
 ## 2. Place resolution package
 
-- [ ] 2.1 Create `internal/places` with the vocabulary types, alias normalization and a loader for the graph; verify a test loads the seeded graph and rejects a two-parent place and a cycle
-- [ ] 2.2 Implement segment resolution (longest token span, deeper place on ties, exactly one place per segment) and verify with table-driven tests covering `Berlin, Germany`, `united kingdom`, `eu` and an unmapped segment
-- [ ] 2.3 Implement nearest-ancestor-or-self value lookup per axis and verify tests for explicit override, inherited value, no-value-anywhere and a cleared value falling back to the parent
-- [ ] 2.4 Add a builder/loader test that the resolver is pure (no I/O after load) and returns the same result for the same graph and text
-- [ ] 2.5 Add `internal/places` to the repository layout table in `AGENTS.md` and describe its role in `docs/ARCHITECTURE.md`; verify both files name the package and its responsibilities
+- [x] 2.1 Create `internal/places` with the vocabulary types, alias normalization and a loader for the graph; verify a test loads the seeded graph and rejects a two-parent place and a cycle
+- [x] 2.2 Implement segment resolution (longest token span, deeper place on ties, exactly one place per segment) and verify with table-driven tests covering `Berlin, Germany`, `united kingdom`, `eu` and an unmapped segment
+- [x] 2.3 Implement nearest-ancestor-or-self value lookup per axis and verify tests for explicit override, inherited value, no-value-anywhere and a cleared value falling back to the parent
+- [x] 2.4 Add a builder/loader test that the resolver is pure (no I/O after load) and returns the same result for the same graph and text
+- [x] 2.5 Add `internal/places` to the repository layout table in `AGENTS.md` and describe its role in `docs/ARCHITECTURE.md`; verify both files name the package and its responsibilities
 
 ## 3. Shared location segmentation
 
