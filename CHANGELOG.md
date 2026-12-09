@@ -75,6 +75,12 @@
   description fallback. Component tests cover browsing, override, clear,
   axis gating, the explanation, the weak-child hint, a successful save,
   multi-alternative reasons and the fallback source.
+- The full-corpus dry run on a copy of the 4,989-offer database is
+  recorded in `docs/MILESTONES.md`: average location affinity moved from
+  14.9 to 17.1, the zero bucket from 2,809 to 1,759, 409 stored policies
+  were re-derived, and every offer, company row and provenance row kept
+  its identity. The remaining `hybrid retrieval` phrase false-positive
+  gap stays open and documented.
 
 #### Changed
 - `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis

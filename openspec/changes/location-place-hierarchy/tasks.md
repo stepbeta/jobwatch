@@ -57,9 +57,9 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Run a full-corpus dry run on a copy of the database, record the affinity and policy shifts, and confirm no offer loses its company or provenance
-- [ ] 8.2 Verify `go build ./...`, `go vet ./...`, `go test ./...` and the web build and tests all pass together
-- [ ] 8.3 Update `docs/MILESTONES.md` with what the change closed (location affinity monotonicity, `anywhere in the world` scoring, the flat location config) and the remaining `hybrid retrieval` gap
+- [x] 8.1 Run a full-corpus dry run on a copy of the database, record the affinity and policy shifts, and confirm no offer loses its company or provenance
+- [x] 8.2 Verify `go build ./...`, `go vet ./...`, `go test ./...` and the web build and tests all pass together
+- [x] 8.3 Update `docs/MILESTONES.md` with what the change closed (location affinity monotonicity, `anywhere in the world` scoring, the flat location config) and the remaining `hybrid retrieval` gap
 
 ## Workflow follow-up
 

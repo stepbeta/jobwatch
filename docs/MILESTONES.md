@@ -33,6 +33,12 @@ task group 4: source registration declares the company explicitly, source
 payloads expose the resolved company, and migration 0021 backfills
 existing single-employer sources. It is not archived yet; archiving is
 the remaining workflow step.
+The OpenSpec change `location-place-hierarchy` is implemented through
+task group 8: a shared place vocabulary replaces the flat location and
+description term lists, each location alternative is scored on the axis
+its own policy selects, and the maximum wins. The Settings Places editor,
+the grouped offer reasons, the `rederive-policy` command and migration
+0024 are in place; it is not archived yet.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1494,10 +1500,83 @@ Done criteria (all met):
 | Sections with their own headings put the heading row in the summary | keeps every section collapsible without duplicating a panel header |
 | New registry sections append at the end | deterministic merge for later releases; placement can be refined then |
 
+## Location place hierarchy — DONE
+
+OpenSpec change `location-place-hierarchy`, implemented through task
+group 8. It replaces the flat location/description term lists with a
+shared single-parent place vocabulary, scores each location alternative
+independently on the axis its policy selects, and makes every score
+explainable as one alternative, one place and one value.
+
+Done criteria (all met):
+- [x] Migration 0024 creates `places`, `place_aliases` and
+      `search_profile_places`, and seeds 71 places, 83 aliases and the
+      default profile's 72 values from the 0015 terms.
+- [x] `internal/places` loads and validates the graph, resolves one place
+      per segment, and returns the nearest ancestor value per axis.
+- [x] `internal/classify` scores each top-level alternative, selects
+      `window` for remote and `live` for onsite/hybrid, uses the
+      kind-allowed axes for unknown, takes the maximum and clamps to
+      0–100. Description geography is a fallback only; description
+      phrases still drive policy.
+- [x] Result reasons carry the winner, every resolved alternative, the
+      unmapped list and the source; the API and offer badge group them.
+- [x] The CLI `rederive-policy` dry run, `--apply` and idempotent second
+      apply re-derive stored facts without bumping `updated_at`.
+- [x] The Settings Places editor edits the shared tree with `live` and
+      `window` values, inherited values, axis gating, the weaker-child
+      hint and the required explanations; the old term tabs are gone.
+- [x] Corpus dry run on a copy of the 2026-12-09 database (4,989
+      offers): no offer or company row was lost or changed and all 4,929
+      provenance rows kept their identity. Stored policy mismatches after
+      re-derive: 0.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `cd web && npm
+      test` and `cd web && npm run build` pass.
+
+### Corpus affinity shift
+
+New scorer compared with the old flat term sum on the same 4,989 offers:
+
+| Measure | Old | New |
+|---|---|---|
+| Average location affinity | 14.9 | 17.1 |
+| Affinity 0 | 2,809 | 1,759 |
+| 1–34 | 1,181 | 2,179 |
+| 35–69 | 667 | 1,051 |
+| 70–100 | 332 | 0 |
+| Increased / decreased / unchanged | — | 2,017 / 953 / 2,019 |
+
+Average by `;`-separated alternatives now rises with the count instead of
+falling: 1 alternative 15.9 → 16.5, 4 → 25.7, 6 → 27.8, 10 → 32.4. Some
+offers fell where the old sum double-charged a country and its city, or
+summed incompatible alternatives; the per-offer max property is tested
+directly. `Remote - Europe` in offer 4628 moves 0 → 15 and wins on
+`window`; offer 4620's single London alternative stays 0 with live −40;
+`anywhere in the world` moves 0 → 10 on the globe's `window` 10.
+
+Policy re-derive from the pre-rederive backup changed 409 of 4,989 offers:
+`hybrid -> remote` 386, `unknown -> hybrid` 13, `unknown -> remote` 10.
+The second `--apply` changed 0.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| Alternatives split on `;`, `·`, `\|`, `/` and parentheses; comma and `" - "` bind a qualifier | keeps `Paris, France`, `Prague, Czech Republic` and `Remote - Europe` whole, which the winner and unmapped reasons require; the classification spec was corrected to match |
+| Description phrases still drive remote policy; description places do not | the fixed detector always read the description, and the change only excludes description geography from place values and axis selection |
+| Unknown alternatives use only their kind's axes, falling back to the other axis when the preferred one has no value | a city never borrows its region's window value; the fallback keeps a description-only or untyped place useful |
+| Europe's seeded `window` stays 15, not the illustrative 40 | the value comes from the `europe` term weight; the design example was corrected |
+| The vocabulary is seeded only; adding places/aliases is deferred | additive schema already supports it, so no migration is needed later |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
 |---|---|---|
+| `hybrid retrieval` false positives | §6 | Open by design after OpenSpec change `location-place-hierarchy`: the fixed phrase lists are unchanged, so a description that mentions "hybrid retrieval" can still yield the hybrid policy. Lexical remote/hybrid/onsite tuning is a separate change |
+| ~~Location affinity falls as alternatives grow~~ — closed by OpenSpec change `location-place-hierarchy`: each alternative is scored independently and the maximum wins, so adding an alternative never lowers the score | §6 | monotone/commutative/idempotent properties are tested; the old sum of mutually exclusive alternatives is gone |
+| ~~`anywhere in the world` scores 0~~ — closed by OpenSpec change `location-place-hierarchy`: the globe aliases resolve to the globe and its seeded `window` value is 10 | §6 | the common unrestricted location now contributes positively and appears in the reasons |
+| ~~Flat location and description term configuration~~ — closed by OpenSpec change `location-place-hierarchy`: the profile edits place values on the shared hierarchy and the legacy term rows stay unread | §6, §9 | the old tabs are replaced by Places; the legacy rows remain only for rollback |
+| Place vocabulary editing is limited to the seeded values | §6 | Open by design for this change: the schema supports adding places and aliases, but the UI only edits values of the seeded tree. Adding them later needs no migration |
 | ATS workplace hints discarded | §6 | Open. Lever/Ashby `workplaceType` is not carried in `RawOffer`; Workable's `telecommuting` and BambooHR's `isRemote` are used, and `remote_policy` is otherwise derived from location and description text |
 | BambooHR offers have no description | §7 | Open. The public listing has no description and per-offer pages are not fetched; `raw_text` stays empty unless the offer is imported from its detail URL |
 | ~~Title change of a posting creates a new offer~~ — closed by OpenSpec change `offer-identity-from-source-uid`: identity is provenance `(source, uid)` then `(source, url)`, so a title edit updates the existing offer | §5 | the fingerprint is no longer read for matching |
