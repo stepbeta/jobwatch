@@ -34,11 +34,11 @@ built on scores.
 - Score each **alternative** in a location string independently (split on
   `;`, `,`, `·`, `|`, `/`, parentheses and ` - `), then take the best
   alternative instead of the sum.
-- Give each place an absolute per-profile value on one of **two axes**:
-  `live` (would I be based there — used for onsite and hybrid
-  alternatives) and `window` (can I work from there — used for remote
-  alternatives). Deeper nodes carry stronger values; the most specific
-  match wins; values are never added.
+- Give each place one absolute per-profile **fit value**: how plausible it
+  is that an employer based there can employ the user from France. Deeper
+  nodes carry stronger values; the most specific match wins; values are
+  never added. Remote policy gates the offer separately and no longer
+  changes the score.
 - Derive the remote policy **per alternative** and keep the most
   permissive one, instead of conjoining phrases across the whole string.
 - Use description text **only as a fallback** when the location yields no
@@ -62,8 +62,8 @@ loop, shadow-mode automatic hiding, and title-affinity changes.
 ### New Capabilities
 
 - `place-preferences`: the place vocabulary and hierarchy, alias
-  matching with most-specific-wins, the `live` and `window` axes and their
-  per-profile absolute values, and validation of the place graph.
+  matching with most-specific-wins, the single `fit` value per place and
+  its per-profile storage, and validation of the place graph.
 
 ### Modified Capabilities
 
@@ -74,7 +74,7 @@ loop, shadow-mode automatic hiding, and title-affinity changes.
   resolved place.
 - `search-profiles`: profiles own place values instead of location and
   description terms; the Settings editor presents the Places hierarchy
-  with explanations of what each axis and value means.
+  with explanations of what the value means and how it is used.
 
 ## Impact
 

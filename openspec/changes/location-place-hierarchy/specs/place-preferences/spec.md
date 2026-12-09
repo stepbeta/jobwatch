@@ -3,8 +3,8 @@
 ## Purpose
 
 Defines the place vocabulary that location text is matched against, its
-single-parent hierarchy and alias matching, and the per-profile absolute
-values on the live and window axes that location affinity is built from.
+single-parent hierarchy and alias matching, and the single per-profile
+`fit` value that location affinity is built from.
 
 ## ADDED Requirements
 
@@ -77,20 +77,19 @@ hierarchy. A segment MUST be charged to at most one place.
 
 ### Requirement: Place values are absolute and per profile
 
-The system SHALL store at most one value per profile, place and axis. A
-value MUST NOT be added to an ancestor's value: the place's score
-contribution is the value of the nearest place in the ancestor-or-self
-chain that has an explicit value on that axis. Values SHALL be bounded to
-−100..100.
+The system SHALL store at most one `fit` value per profile and place. A value
+MUST NOT be added to an ancestor's value: a place's contribution is the value
+of the nearest place in the ancestor-or-self chain that has an explicit value.
+Values SHALL be bounded to −100..100.
 
 #### Scenario: Explicit value replaces inheritance
 
-- **WHEN** a place and its ancestor both have a value on the same axis
+- **WHEN** a place and its ancestor both have a value
 - **THEN** the place's contribution is its own value only
 
 #### Scenario: No value anywhere makes no contribution
 
-- **WHEN** neither a place nor any of its ancestors has a value on the axis
+- **WHEN** neither a place nor any of its ancestors has a value
 - **THEN** the place contributes nothing to the score
 
 #### Scenario: Out-of-range value is rejected
@@ -98,33 +97,22 @@ chain that has an explicit value on that axis. Values SHALL be bounded to
 - **WHEN** a value outside −100..100 is saved
 - **THEN** the system rejects the save and reports the allowed range
 
-### Requirement: Place values are carried on two axes
+### Requirement: A place value expresses employment fit
 
-The system SHALL support two value axes: `live`, meaning willingness to be
-based in the place, and `window`, meaning ability to work from the current
-location. Cities and countries SHALL carry `live` values, timezones SHALL
-carry `window` values, regions MAY carry both, and the globe SHALL carry a
-`window` value.
+A place value SHALL express how plausible it is that an employer based in
+that place can employ the user, given where the user lives. It MUST NOT be a
+residence preference: offers naming the same place SHALL receive the same
+value whatever their remote policy.
 
-#### Scenario: City carries only live
+#### Scenario: Remote and onsite score the same place
 
-- **WHEN** a value is saved on a city for the `window` axis
-- **THEN** the system rejects it and explains that cities use `live`
+- **WHEN** two offers name the same place and derive different remote policies
+- **THEN** both receive the same place value
 
-#### Scenario: Timezone carries only window
+#### Scenario: The globe fits an unrestricted alternative
 
-- **WHEN** a value is saved on a timezone for the `live` axis
-- **THEN** the system rejects it and explains that timezones use `window`
-
-#### Scenario: Region carries both
-
-- **WHEN** a region is given a `live` value and a different `window` value
-- **THEN** the system stores both and reports them separately
-
-#### Scenario: Globe carries a window value
-
-- **WHEN** the globe place has a `window` value
-- **THEN** an unrestricted alternative such as "anywhere in the world" can use it
+- **WHEN** an alternative reads `anywhere in the world`
+- **THEN** it resolves to the globe and uses the globe's value
 
 ### Requirement: The vocabulary is shared while values are per profile
 

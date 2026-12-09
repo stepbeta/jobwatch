@@ -85,46 +85,31 @@ resolved a place.
 
 The system SHALL compute location affinity when an offer is read, from the
 offer's location, its description and the current profile's place values.
-Each alternative SHALL be scored on the axis its derived policy selects:
-`window` for a remote alternative, `live` for an onsite or hybrid
-alternative, and for an unknown alternative the axes its place kind allows,
-taking the higher value. An unknown alternative MUST NOT borrow an axis its
-kind does not allow. The returned score SHALL be the highest alternative
-score.
+Each alternative SHALL be resolved to one place and scored with that place's
+value. The returned score SHALL be the highest alternative value, clamped to
+0..100. The offer's remote policy MUST NOT change the score.
 
-#### Scenario: Remote alternative uses window values
+#### Scenario: Remote and onsite alternatives score alike
 
-- **WHEN** an alternative states a remote policy and names a region or timezone
-- **THEN** its contribution comes from `window` values
-- **AND** no city or country `live` values are charged for it
-
-#### Scenario: Onsite alternative uses live values
-
-- **WHEN** an alternative states an onsite or hybrid policy and names a place
-- **THEN** its contribution comes from `live` values
+- **WHEN** two offers name the same place but derive different remote policies
+- **THEN** their location affinity is the same
 
 #### Scenario: The best alternative wins
 
 - **WHEN** a location lists several alternatives with different values
-- **THEN** the location affinity equals the highest alternative's contribution
+- **THEN** the location affinity equals the highest alternative's value
 
 #### Scenario: Reading an offer with matching location terms
 
 - **WHEN** an offer is read and its location or description matches places in the current profile
-- **THEN** the system returns a location affinity equal to the highest alternative's contribution
-- **AND** it returns the matched place, axis and value as reasons
+- **THEN** the system returns a location affinity equal to the highest alternative's value
+- **AND** it returns the matched place and value as reasons
 
 #### Scenario: Description terms do not change remote policy
 
 - **WHEN** an offer's description matches a place
 - **THEN** the location affinity may include that place
 - **AND** the offer's remote policy remains the value derived by the fixed detector
-
-#### Scenario: Unknown alternative uses only its kind's axes
-
-- **WHEN** an alternative names a place but states no policy
-- **THEN** it is scored on the axes its place kind allows, taking the higher value
-- **AND** a city, which allows only `live`, never borrows its region's `window` value
 
 #### Scenario: Changing the profile changes location affinity
 
@@ -176,9 +161,9 @@ NOT edit the detection phrases through the application.
 
 The system SHALL return the matched terms and weights that produced title
 affinity, and for location affinity the winning alternative, the place it
-resolved to, the axis used, that place's contribution and any unmapped
-alternatives. Reasons SHALL be computed from the current profile and MUST NOT
-be read from a stored field.
+resolved to, that place's value and any unmapped alternatives. Reasons SHALL
+be computed from the current profile and MUST NOT be read from a stored
+field.
 
 #### Scenario: Explaining a title affinity
 
@@ -189,7 +174,7 @@ be read from a stored field.
 
 - **WHEN** an offer's location affinity is returned
 - **THEN** the response names the winning alternative and its place
-- **AND** it reports the axis and value that produced the score
+- **AND** it reports the value that produced the score
 
 #### Scenario: Explaining an unmapped alternative
 

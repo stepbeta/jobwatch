@@ -57,7 +57,7 @@ profile-dependent, which would make two profiles disagree about what
 
 ### D2. Absolute values with inheritance, no addition
 
-Each place carries at most one value per axis. The contribution of a
+Each place carries at most one value. The contribution of a
 place is the value of the nearest place in its ancestor-or-self chain
 that has an explicit value. Values are never summed along the path.
 
@@ -65,52 +65,46 @@ that has an explicit value. Values are never summed along the path.
 because it reproduces the double-counting defect this change exists to
 remove: London plus United Kingdom would charge twice.
 
-*Consequence for authoring:* the convention is that a deeper place
-carries a stronger value than its parent (Paris 50 > France 35 > Europe
-20) because a more specific match is a stronger statement. The model does
-not enforce the ordering; the editor shows a hint when a child is weaker
-than its parent and does not block the save, because a deliberate
-inversion (an unwanted country with one acceptable city) is legitimate.
+*Consequence for authoring:* a deeper place normally carries a value at
+least as strong as its parent, because a more specific match is a stronger
+statement. The seed follows that shape across levels (Europe 35 → France 50)
+and leaves cities to inherit. The model does not enforce the ordering; the
+editor shows a hint when a child is weaker than its parent and does not block
+the save, because a deliberate inversion (an unwanted country with one
+acceptable city) is legitimate.
 
-### D3. Two axes selected by the alternative's policy
+### D3. One fit value; policy is a separate gate
 
-`live` = willingness to be based there; `window` = ability to work from
-the current location. The axis is chosen per alternative by that
-alternative's derived policy: remote uses `window`, onsite and hybrid use
-`live`. An unknown alternative reads only the axes its place kind allows
-and takes the higher value.
+A place carries a single value answering one question: how plausible is it
+that an employer based there can employ the user, who lives in France and
+wants a remote role. Two axes were built first and removed here; the reasons
+are worth recording because it is the second design of this model.
 
-The kind restriction is what keeps an unknown alternative honest. An
-alternative that names a city but states no policy describes where the
-job is, not a remote allowance; without the restriction a city would
-inherit its region's `window` value — `Berlin` would inherit
-`Europe window 15` and turn −40 into +15 — which contradicts the
-pre-change behaviour and hides the penalty the model exists to express. A
-region, whose kind allows both axes, may still use its `window` value.
-
-Node kinds gate the axes: cities and countries carry `live`, timezones
-carry `window`, regions may carry both, the globe carries `window`.
-
-*Alternative considered:* one value per place with node kinds deciding
-eligibility. Rejected: Europe must be able to mean "as a place to live,
-20" and "as a work window, 40" at the same time, and CET spans countries
-with opposite `live` values, so a timezone cannot inherit a country's
-value.
-
-The ladder below is illustrative of the intended shape, not the seeded
-numbers; the migration seeds today's term weights (see Data model).
+With the profile accepting `remote` and `unknown` and rejecting
+`hybrid`/`onsite`, a two-axis model spends two values per place to express a
+distinction the policy filter throws away. The user's rule is sharper: a
+hybrid or onsite job in Berlin is simply out, a remote job at a Berlin
+employer is potentially in because an EOR may let them hire from France. The
+score therefore measures employability, not relocation, and it is identical
+for every policy.
 
 ```
-                 lives where?          can I work from there?
-                 (onsite / hybrid)      (remote)
-      Europe           live 20               window 40
-        France         live 35                    -
-          Paris        live 50                    -
-        Germany        live -20                   -
-          Berlin       live -35                   -
-        CET                 -                window 40
-      Globe                 -                window 45
+      Globe / worldwide  20     plausible, entity and timezone unknown
+      Europe             35     CET overlap, EOR common
+        France           50     no timezone gap, simplest entity
+        UK / Switzerland 25     timezone fine, entity friction
+      Americas / Asia / Oceania 0   collaboration window impractical
 ```
+
+*Alternative rejected:* deriving a country's value from its timezone.
+Countries span several timezones — the United States and Australia each have
+at least three — so the mapping is not a function.
+
+*Known limit:* a remote role that hires only in its own country is
+indistinguishable from the posting text, so the value is an upper bound on
+eligibility and the Places editor says so.
+
+### D4. Matching: most specific related place, then longest token span
 
 ### D4. Matching: most specific related place, then longest token span
 
@@ -197,47 +191,33 @@ migration is additive; rollback is restoring the backup.
 ```
 places                id, parent_id (nullable, one root), name, kind, sort_order
 place_aliases         place_id, alias, alias_normalized (unique)
-search_profile_places profile_id, place_id, axis, value, PRIMARY KEY(profile_id, place_id, axis)
+search_profile_places profile_id, place_id, value, PRIMARY KEY(profile_id, place_id)
 ```
 
-`kind` ∈ `globe | region | country | city | timezone`. The migration
-seeds the graph from the current terms:
+0025 rebuilds `search_profile_places` without the `axis` column: one value
+per profile and place. `places` and `place_aliases` are unchanged. The
+rebuild is a copy-free recreate plus reseed; the backup restores the
+two-axis table.
 
-- A term becomes a node. A country, region, timezone or the globe takes
-  its own term weight as its value. Only a city adds its country's seeded
-  value to its own weight, and never the region's: `europe` 15 →
-  `france` 35 → `paris` 35 + 25 = 60. This reproduces today's sums for
-  single-place and city-plus-country locations while charging one place
-  per segment. Adding the region to a country would reintroduce the
-  ancestor charging that this change removes, so it is not done.
-- Consequence: a city named without its country is uplifted by the
-  inferred country (`Paris` alone was 25 and becomes 60, `Berlin` alone
-  was −20 and becomes −40). This is intended, and it is the one place
-  where the seeded values are not behaviour-preserving.
-- Only location terms define canonical `live` values. Description-only
-  places get their description weight; where both exist the location
-  value wins.
-- Timezone terms (`cet`, `cest`, `central european time`, `utc 1`,
-  `utc 2`, `european time zones`, `eu time zones`, `paris time`) become
-  timezone nodes directly under the globe and carry their weight on
-  `window` only. They never inherit a country's or region's value.
-- Region terms (`europe`, `european union`, `eu`, `emea`, `apac`,
-  `latam`) become region nodes and carry their weight on **both** axes.
-  A region name was valid evidence under any policy before the change, so
-  dropping the `live` value would make an onsite or hybrid offer located
-  `Europe` score nothing.
-- Globe aliases (`worldwide`, `global`, `anywhere`) resolve to the globe,
-  seeded at `window` 10. `anywhere in the world` therefore moves from 0
-  (matched no term at all) to 10: the seed preserves the old weight
-  rather than expressing a preference, and the higher ladder is editor
-  tuning.
-- Terms that mean the same place become aliases of one node (`europe`,
-  `european union`, `eu`; `worldwide`, `global`, `anywhere`).
-- Structural regions with no term of their own (North America, Asia,
-  Latin America, Oceania) are created with no explicit value. Their
-  contribution follows the normal inheritance rule, not a special zero:
-  North America inherits the globe's `window` 10, and Asia and Oceania
-  inherit APAC's `live`/`window` −35. They add nothing of their own.
+`kind` ∈ `globe | region | country | city | timezone`. The graph still comes
+from the 0015 terms, but the values do not: `live` was a residence penalty,
+and copying it would make a remote German employer score negative, which is
+the opposite of the intent.
+
+- Equivalent terms merge into one node (`europe` / `european union` / `eu`;
+  `worldwide` / `global` / `anywhere`), and timezone terms become timezone
+  nodes under the region they belong to (`cet`, `cest`, `utc`, `utc 1`,
+  `utc 2`, `european time zones`, `paris time`).
+- The default profile stores explicit values only where the ladder differs
+  from inheritance: `France` 50, `Europe` 35, `EMEA` 35, `United Kingdom`
+  25, `Switzerland` 25, the globe 20, and `APAC`, `LATAM`, `North America`,
+  `Asia`, `Oceania`, `United States`, `Canada` at 0.
+- Cities, timezones and every other country store nothing and inherit:
+  `Paris` is 50 through France, `Berlin` is 35 through Europe, and `CET` is
+  35 through Europe.
+- Structural regions therefore no longer rely on the globe's value by
+  accident: the Americas, Asia and Oceania are set to 0 explicitly, which is
+  what stops every unknown country from inheriting "worldwide is fine".
 
 ## Reason payload
 
@@ -245,17 +225,18 @@ seeds the graph from the current terms:
 {
   "title": [ {"term": "sre", "weight": 60} ],
   "location": {
-    "score": 15,
+    "score": 35,
     "winner": {
-      "alternative": "Remote - Europe",
-      "place": "Europe",
-      "axis": "window",
-      "value": 15,
-      "policy": "remote"
+      "alternative": "Amsterdam, Netherlands",
+      "place": "Amsterdam",
+      "value": 35,
+      "policy": "unknown"
     },
     "alternatives": [
-      {"alternative": "Berlin, Germany", "place": "Berlin", "axis": "live", "value": -40},
-      {"alternative": "Remote - Europe", "place": "Europe", "axis": "window", "value": 15}
+      {"alternative": "Amsterdam, Netherlands", "place": "Amsterdam", "value": 35, "policy": "unknown"},
+      {"alternative": "Berlin, Germany", "place": "Berlin", "value": 35, "policy": "unknown"},
+      {"alternative": "London, United Kingdom", "place": "London", "value": 25, "policy": "unknown"},
+      {"alternative": "Remote - Europe", "place": "Europe", "value": 35, "policy": "remote"}
     ],
     "unmapped": ["Israel", "Prague, Czech Republic"],
     "source": "location"
@@ -263,44 +244,49 @@ seeds the graph from the current terms:
 }
 ```
 
-The numbers are the seeded ones, so this is what a fresh install returns
-for 4628: the winner is chosen on the axis and by the max rule, not by a
-high absolute number. The illustrative 20/35/50 ladder in D3 is editor
-tuning applied after the change lands.
+The numbers are the seeded ones. Note that with one axis the winner is the
+first alternative at the maximum, so 4628 reports `Amsterdam` and not
+`Remote - Europe`: both are 35, and ties keep the earlier alternative. The
+policy stays in each alternative entry for display, but it no longer affects
+a score.
 
 `source` is `location` or `description`, so the fallback is visible in the
 UI rather than implied.
 
 ## UI
 
-The Places tab shows the hierarchy as a tree with two value columns
-(`live`, `window`), inherited values in a muted style with the ancestor
-name, and an explanation block above it covering: what each axis
-answers, which policy selects which axis, why deeper is stronger, what
-inheritance means, that values affect location affinity only, and that
-unmapped text scores nothing. The same explanation is available from the
-offer page, where the location badge popover lists the alternatives,
-marks the winner and names the axis.
+The Places tab shows the hierarchy as a tree with one value column,
+inherited values in a muted style with the ancestor name, and an
+explanation block above it covering: what the value means (how plausible it
+is that an employer based there can employ you), why deeper is stronger,
+what inheritance means, that it affects location affinity only and never
+the remote policy, that unmapped text scores nothing, and that the value
+does not verify work authorization or whether the employer hires abroad.
+The same explanation is available from the offer page, where the location
+badge popover lists the alternatives and marks the best one.
 
 ## Risks / Trade-offs
 
 | Risk | Mitigation |
 |---|---|
-| Affinity values change for most offers, shifting sort and filter results | Document in CHANGELOG; add golden tests for 4628, 4620 and a single-city offer; call the shift out in the milestone entry |
-| Seeded values reproduce old sums only for single-place locations | Intentional; the monotone property is the new contract and is tested |
+| The score cannot verify work authorization or in-country-only hiring | Stated in the Places explanation and in the milestone known gaps; the score is an upper bound, never a promise |
+| Affinity values change for every offer again, shifting sort and filter results | Document in CHANGELOG; golden tests for 4628, 4620 and a single-city offer; call the shift out in the milestone entry |
+| Seeded values are a new default, not a copy of the old weights | Intentional: the axis meaning changed, so fidelity is impossible; the ladder is small, readable and editable |
 | Many real location strings match no place (`home based - emea`, `usa only`) | Report unmapped alternatives in reasons and the UI; seed the obvious aliases; tolerate gaps without inventing places |
 | Stored policies stay stale until re-derive | Dry-run counts by transition, explicit second run, documented in README |
 | Refactoring `LocationBucket` changes fingerprints | Shared splitter is behaviour-preserving for the bucket; existing fingerprint tests must pass unchanged |
-| Tree editing becomes a large UI surface | Ship read + value editing for the seeded vocabulary first; adding places can follow without changing the model |
+| Tree editing becomes a large UI surface | Ship read + value editing for the seeded vocabulary first; adding places is the follow-up change |
 
 ## Migration Plan
 
 1. Back up the database (`jobwatch backup`, or `cp` when nothing holds
    it).
-2. Apply the additive migration: three tables plus the seeded graph and
-   the default profile's place values. Nothing is dropped or rewritten.
-3. Run the policy re-derive dry-run; review counts; run it to apply.
-4. Rollback: restore the backup. The previous binary ignores the new
+2. Apply 0024 as already built (graph, aliases, first value table).
+3. Apply 0025: recreate `search_profile_places` with one value per place
+   and reseed the default profile from the ladder. The graph and aliases
+   are untouched.
+4. Run the policy re-derive dry-run; review counts; run it to apply.
+5. Rollback: restore the backup. The previous binary ignores the new
    tables, and legacy term rows are untouched.
 
 ## Open Questions
