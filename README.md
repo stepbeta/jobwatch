@@ -111,8 +111,22 @@ until it is repaired.
 | `list` | Print offers, remote acceptance and affinity; `--sources` lists sources instead |
 | `import <url \| json \| file.json \| ->` | Add an offer seen elsewhere |
 | `reattribute [--all \| --source <id>]` | Re-fetch a source and move offers matched by `(source, uid)` to the company and title the adapter now reports, preserving history |
+| `rederive-policy [--apply]` | Re-derive every offer's stored `remote_policy`; the first run is a dry run, `--apply` writes the changes |
 | `backup <dest>` | Write and validate a consistent copy of the database |
 | `vacuum` | Rewrite the database file to reclaim free pages; stop `serve` first |
+
+After the place-vocabulary upgrade, review the stored policies before the
+first scan:
+
+```sh
+./jobwatch backup jobwatch.db.$(date +%F).bkp
+./jobwatch rederive-policy           # dry run: prints hybrid -> remote, etc.
+./jobwatch rederive-policy --apply   # second run writes the changes
+```
+
+A second `--apply` reports no transitions. The command re-derives policy
+from the offer text only; location affinity is always computed from the
+current profile at read time.
 
 All commands accept `--db <path>` (default `./jobwatch.db`). Run
 `./jobwatch <command> --help` for the exact flags; the full command

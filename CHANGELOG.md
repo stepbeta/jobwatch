@@ -45,6 +45,12 @@
 - Profile loading now returns title terms and place values; the legacy
   location and description rows stay in the database but are never
   loaded, written or scored.
+- `jobwatch rederive-policy` re-runs the fixed detector over every offer
+  and prints the policy transition counts (`hybrid -> remote`, etc.). The
+  first run is a dry run and writes nothing; `--apply` stores the differing
+  policies in one transaction without bumping `updated_at`. A second
+  `--apply` reports zero transitions. Tests cover the dry run, apply and
+  idempotency at the database and CLI levels.
 
 #### Changed
 - `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis

@@ -31,13 +31,13 @@
 - [x] 4.5 Add golden tests for offers 4628 (expected winner `Remote - Europe` on the `window` axis), 4620 (single London alternative) and `anywhere in the world` (resolves to the globe at `window` 10) using fixtures rather than the live database
 - [x] 4.6 Stop reading location and description rows from `search_profile_terms` in the scoring and profile-loading paths; verify a test loads a profile whose legacy location rows are ignored
 - [x] 4.7 Update the classification section of `docs/ARCHITECTURE.md` with the alternative/axis/aggregation model; verify it no longer describes summing location terms
-- [ ] 4.8 Point the 4628 golden fixture at the seeded value (`Europe` `window` 15) instead of the illustrative 40, so the test also pins what a fresh install returns; verify the golden test asserts a score of 15 and still picks `Remote - Europe` as the winner
+- [x] 4.8 Point the 4628 golden fixture at the seeded value (`Europe` `window` 15) instead of the illustrative 40, so the test also pins what a fresh install returns; verify the golden test asserts a score of 15 and still picks `Remote - Europe` as the winner
 
 ## 5. Stored policy re-derivation
 
-- [ ] 5.1 Add a CLI command that re-derives `remote_policy` for all offers, printing transition counts (`hybrid -> remote`, etc.) on a dry run and applying on `--apply`; verify against a fixture database that the dry run writes nothing
-- [ ] 5.2 Verify the command is idempotent: a second `--apply` reports zero transitions
-- [ ] 5.3 Document the command and the dry-run step in `README.md` and add the CHANGELOG entry under Unreleased
+- [x] 5.1 Add a CLI command that re-derives `remote_policy` for all offers, printing transition counts (`hybrid -> remote`, etc.) on a dry run and applying on `--apply`; verify against a fixture database that the dry run writes nothing
+- [x] 5.2 Verify the command is idempotent: a second `--apply` reports zero transitions
+- [x] 5.3 Document the command and the dry-run step in `README.md` and add the CHANGELOG entry under Unreleased
 
 ## 6. API: places, profile values, reasons
 

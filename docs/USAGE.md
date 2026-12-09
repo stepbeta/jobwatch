@@ -527,6 +527,21 @@ per source how many offers moved, stayed unchanged or were skipped, plus
 any company left without offers. An emptied company stays in the
 database for you to delete.
 
+## Remote-policy re-derivation
+
+```sh
+./jobwatch rederive-policy           # dry run: prints the transition counts
+./jobwatch rederive-policy --apply   # writes the differing stored policies
+```
+
+The fixed detector is run again over every offer's location and
+description. The dry run reads only and writes nothing; it reports counts
+such as `hybrid -> remote: 125`. Run `--apply` to store the changed
+policies in one transaction; `updated_at` is not bumped. The command is
+idempotent: a second `--apply` reports `0` changes. Take a backup first,
+and run it after the place-vocabulary migration so offers scanned before
+the change do not keep a stale policy until their next sighting.
+
 ## Backups
 
 ```sh
@@ -572,6 +587,7 @@ unchanged; only the file layout is rewritten.
 | `list [--offer-state S] [--app-state S] [--limit N] [--sources]` | List offers (most recently seen first) or sources |
 | `import <url \| json \| file.json \| ->` | Add an offer seen elsewhere. A bare URL is fetched for JSON-LD/Open Graph/title metadata (`--no-fetch` disables); JSON fields can be supplied manually |
 | `reattribute [--all \| --source <id>]` | Re-fetch a source and move offers matched by `(source, uid)` to the company and title the adapter now reports, preserving history; `--source` accepts a disabled source |
+| `rederive-policy [--apply]` | Re-derive every offer's stored `remote_policy`; without `--apply` it is a dry run that writes nothing |
 | `backup <dest>` | Write and validate a consistent copy of the database (must not exist) |
 | `vacuum` | Rewrite the database file to reclaim free pages; stop `serve` first |
 
@@ -613,6 +629,8 @@ All commands accept the global `--db <path>` flag (default
 ./jobwatch list --sources        # includes notes on disabled seeded sources
 ./jobwatch reattribute --source 36   # move old We Work Remotely offers to their employers
 ./jobwatch reattribute --all         # reattribute every enabled source
+./jobwatch rederive-policy           # dry run of stored remote policies
+./jobwatch rederive-policy --apply   # write the changed policies
 ./jobwatch backup ~/jobwatch-$(date +%F).db   # validated copy
 ```
 
@@ -627,6 +645,7 @@ All commands accept the global `--db <path>` flag (default
 | `list` | `--offer-state`, `--app-state`, `--limit` (default 100; `0` = no limit), `--sources` |
 | `import` | `--company`, `--title`, `--location`, `--description`, `--no-fetch` |
 | `reattribute` | `--all` or `--source <id>`; no argument |
+| `rederive-policy` | `--apply`; no argument |
 | `backup` | none; destination must not exist |
 
 Field flags cannot be combined with a JSON array. `scan` exits non-zero
