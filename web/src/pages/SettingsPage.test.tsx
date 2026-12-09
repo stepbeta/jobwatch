@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ApplicationAgeRule, SearchProfile } from '../types'
+import type { ApplicationAgeRule, PlaceNode, SearchProfile } from '../types'
 import { defaultOfferTemplate, readOfferTemplate } from '../layout/offerTemplate'
 
 vi.mock('../api', async (importOriginal) => {
@@ -11,6 +11,7 @@ vi.mock('../api', async (importOriginal) => {
     api: {
       listSearchProfiles: vi.fn(),
       replaceSearchProfile: vi.fn(),
+      listPlaces: vi.fn(),
       getApplicationAgeRules: vi.fn(),
       updateApplicationAgeRules: vi.fn(),
     },
@@ -38,24 +39,11 @@ function makeProfile(overrides: Partial<SearchProfile> = {}): SearchProfile {
         weight: 60,
         sort_order: 0,
       },
-      {
-        id: 2,
-        profile_id: 1,
-        affinity: 'location',
-        bucket: 'mild_positive',
-        term: 'france',
-        weight: 35,
-        sort_order: 0,
-      },
-      {
-        id: 3,
-        profile_id: 1,
-        affinity: 'description',
-        bucket: 'mild_positive',
-        term: 'paris',
-        weight: 15,
-        sort_order: 0,
-      },
+    ],
+    places: [
+      { place_id: 2, axis: 'live', value: 20 },
+      { place_id: 2, axis: 'window', value: 40 },
+      { place_id: 3, axis: 'live', value: 35 },
     ],
     remote: [
       { policy: 'remote', accepted: true },
@@ -67,6 +55,54 @@ function makeProfile(overrides: Partial<SearchProfile> = {}): SearchProfile {
     updated_at: null,
     ...overrides,
   }
+}
+
+function makePlaceTree(): PlaceNode[] {
+  return [
+    {
+      id: 1,
+      name: 'Globe',
+      kind: 'globe',
+      sort_order: 0,
+      aliases: ['anywhere', 'global', 'worldwide'],
+      children: [
+        {
+          id: 2,
+          name: 'Europe',
+          kind: 'region',
+          sort_order: 10,
+          aliases: ['eu', 'europe'],
+          children: [
+            {
+              id: 3,
+              name: 'France',
+              kind: 'country',
+              sort_order: 10,
+              aliases: ['france'],
+              children: [
+                {
+                  id: 4,
+                  name: 'Paris',
+                  kind: 'city',
+                  sort_order: 10,
+                  aliases: ['paris'],
+                  children: [],
+                },
+              ],
+            },
+            {
+              id: 11,
+              name: 'Central European Time',
+              kind: 'timezone',
+              sort_order: 20,
+              aliases: ['cet', 'central european time'],
+              children: [],
+            },
+          ],
+        },
+      ],
+    },
+  ]
 }
 
 function makeRules(): ApplicationAgeRule[] {
@@ -104,11 +140,13 @@ beforeEach(() => {
   vi.clearAllMocks()
   window.location.hash = '#/settings'
   vi.mocked(api.listSearchProfiles).mockResolvedValue({ profiles: [makeProfile()] })
+  vi.mocked(api.listPlaces).mockResolvedValue({ places: makePlaceTree() })
   vi.mocked(api.replaceSearchProfile).mockImplementation(async (_id, input) => ({
     profile: makeProfile({
       name: input.name,
       bucket_scale: input.bucket_scale,
       terms: input.terms.map((t, i) => ({ ...t, id: i + 1, profile_id: 1, sort_order: i })),
+      places: input.places ?? makeProfile().places,
       remote: input.remote,
     }),
   }))
@@ -126,8 +164,7 @@ describe('SettingsPage', () => {
     expect(screen.getByDisplayValue('Platform Engineer / SRE')).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tab', { name: 'Title terms' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Location terms' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Description' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Places' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Remote' })).toBeTruthy()
     expect(screen.getByText(/Buckets are editor labels/)).toBeTruthy()
   })
@@ -141,17 +178,89 @@ describe('SettingsPage', () => {
     expect(screen.getAllByLabelText('title term')[0]).toHaveProperty('value', 'platform engineer')
     expect(screen.getByText(/Positive title terms raise title affinity/)).toBeTruthy()
 
-    await user.click(screen.getByRole('tab', { name: 'Location terms' }))
-    expect(screen.getByDisplayValue('france')).toBeTruthy()
-    expect(screen.getByText(/Location terms match the offer location/)).toBeTruthy()
-
-    await user.click(screen.getByRole('tab', { name: 'Description' }))
-    expect(screen.getByText(/Description terms add weaker location evidence only/)).toBeTruthy()
-    expect(screen.getByDisplayValue('paris')).toBeTruthy()
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    expect(screen.getByText(/Remote alternatives use the window value/)).toBeTruthy()
+    expect(screen.getByLabelText('France live value')).toHaveProperty('value', '35')
 
     await user.click(screen.getByRole('tab', { name: 'Remote' }))
     expect(screen.getByText(/membership check, not a weighted score/)).toBeTruthy()
   })
+
+  it('browses the place tree with inherited values and axis gating', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const france = screen.getByLabelText('France live value') as HTMLInputElement
+    expect(france.value).toBe('35')
+    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    expect(paris.value).toBe('')
+    expect(paris.placeholder).toBe('35')
+    const parisRow = paris.closest('tr') as HTMLElement
+    expect(within(parisRow).getByText(/inherited from France: 35/)).toBeTruthy()
+    expect(within(parisRow).getByText('—')).toBeTruthy()
+
+    expect(screen.getByLabelText('Central European Time window value')).toBeTruthy()
+    const cetRow = screen.getByLabelText('Central European Time window value').closest(
+      'tr',
+    ) as HTMLElement
+    expect(within(cetRow).getByText('—')).toBeTruthy()
+  })
+
+  it('overrides and clears an inherited place value', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    fireEvent.change(paris, { target: { value: '50' } })
+    expect(paris.value).toBe('50')
+    const parisRow = paris.closest('tr') as HTMLElement
+    expect(within(parisRow).queryByText(/inherited from France: 35/)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Clear Paris live value' }))
+    expect(paris.value).toBe('')
+    expect(within(parisRow).getByText(/inherited from France: 35/)).toBeTruthy()
+  })
+
+  it('explains both axes, inheritance and the effect on policy', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    expect(screen.getByText(/would I be based there/)).toBeTruthy()
+    expect(screen.getByText(/can I work from there/)).toBeTruthy()
+    expect(screen.getByText(/Remote alternatives use the window value/)).toBeTruthy()
+    expect(screen.getByText(/deeper place should carry the stronger value/)).toBeTruthy()
+    expect(screen.getByText(/inherits the nearest ancestor's value/)).toBeTruthy()
+    expect(screen.getByText(/affect location affinity only and never change the detected remote policy/)).toBeTruthy()
+    expect(screen.getByText(/matching no place scores nothing/)).toBeTruthy()
+  })
+
+  it('warns when a child value is weaker than its parent but still saves', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    fireEvent.change(paris, { target: { value: '10' } })
+    expect(screen.getByText(/Weaker than France \(35\)/)).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() =>
+      expect(api.replaceSearchProfile).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          places: expect.arrayContaining([{ place_id: 4, axis: 'live', value: 10 }]),
+        }),
+      ),
+    )
+  })
+
 
   it('switches the bucket scale, maps buckets and saves the new scale', async () => {
     const user = userEvent.setup()
@@ -234,17 +343,17 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByDisplayValue('Default')
-    await user.click(screen.getByRole('tab', { name: 'Location terms' }))
+    await user.click(screen.getByRole('tab', { name: 'Title terms' }))
 
-    await user.click(screen.getByRole('button', { name: 'Add location term' }))
-    const terms = screen.getAllByLabelText('location term') as HTMLInputElement[]
+    await user.click(screen.getByRole('button', { name: 'Add title term' }))
+    const terms = screen.getAllByLabelText('title term') as HTMLInputElement[]
     expect(terms).toHaveLength(2)
-    await user.type(terms[1], 'lyon')
+    await user.type(terms[1], 'sre')
 
     const section = terms[1].closest('fieldset') as HTMLElement
     const rows = within(section).getAllByRole('row')
     await user.click(within(rows[rows.length - 1]).getByRole('button', { name: 'Remove' }))
-    expect(screen.getAllByLabelText('location term')).toHaveLength(1)
+    expect(screen.getAllByLabelText('title term')).toHaveLength(1)
   })
 
   it('switches tabs without losing unsaved edits', async () => {
@@ -304,10 +413,8 @@ describe('SettingsPage', () => {
     view.unmount()
     window.location.hash = '#/settings?tab=description'
     renderPage()
-    await screen.findByRole('tab', { name: 'Description' })
-    expect(screen.getByRole('tab', { name: 'Description' }).getAttribute('aria-selected')).toBe(
-      'true',
-    )
+    await screen.findByRole('tab', { name: 'Places' })
+    expect(screen.getByRole('tab', { name: 'Places' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('rejects an empty term on its tab before calling the API', async () => {
@@ -327,15 +434,13 @@ describe('SettingsPage', () => {
     expect(api.replaceSearchProfile).not.toHaveBeenCalled()
   })
 
-  it('marks every invalid tab and opens the first one on save', async () => {
+  it('marks the invalid title tab and opens it on save', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByDisplayValue('Default')
 
     await user.click(screen.getByRole('tab', { name: 'Title terms' }))
     await user.clear(screen.getAllByLabelText('title term')[0])
-    await user.click(screen.getByRole('tab', { name: 'Location terms' }))
-    await user.clear(screen.getAllByLabelText('location term')[0])
     await user.click(screen.getByRole('tab', { name: 'Profile' }))
     await user.click(screen.getByRole('button', { name: 'Save profile' }))
 
@@ -343,7 +448,7 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('tab', { name: /Title terms/ }).getAttribute('aria-selected')).toBe(
       'true',
     )
-    expect(screen.getByRole('tab', { name: /Location terms/ }).querySelector('[aria-label="has errors"]')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Title terms/ }).querySelector('[aria-label="has errors"]')).toBeTruthy()
   })
 
   it('loads the Tracking tab with the seeded thresholds', async () => {

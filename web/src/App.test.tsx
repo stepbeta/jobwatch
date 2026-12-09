@@ -36,7 +36,7 @@ const detail: OfferDetail = {
     title_affinity: 80,
     location_affinity: 80,
     remote_policy_accepted: true,
-    match_reasons: { title: [], location: [] },
+    match_reasons: { title: [], location: { score: 0, winner: null, alternatives: [], unmapped: [], source: "" } },
     last_event_at: null,
     saved_at: null,
     hidden_at: null,

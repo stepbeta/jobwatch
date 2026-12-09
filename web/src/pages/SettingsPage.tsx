@@ -19,6 +19,8 @@ import type {
   ApplicationAgeRule,
   ApplicationAgeRuleInput,
   BucketScale,
+  PlaceAxis,
+  PlaceNode,
   RemotePolicy,
   SearchProfile,
   SearchProfileInput,
@@ -39,8 +41,7 @@ const REMOTE_POLICIES_UI: RemotePolicy[] = ['remote', 'hybrid', 'onsite', 'unkno
 type TabID =
   | 'profile'
   | 'title'
-  | 'location'
-  | 'description'
+  | 'places'
   | 'remote'
   | 'tracking'
   | 'layout'
@@ -48,8 +49,7 @@ type TabID =
 const TABS: { id: TabID; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'title', label: 'Title terms' },
-  { id: 'location', label: 'Location terms' },
-  { id: 'description', label: 'Description' },
+  { id: 'places', label: 'Places' },
   { id: 'remote', label: 'Remote' },
   { id: 'tracking', label: 'Tracking' },
   { id: 'layout', label: 'Layout' },
@@ -57,9 +57,13 @@ const TABS: { id: TabID; label: string }[] = [
 
 const TAB_IDS = TABS.map((tab) => tab.id)
 
+// The old term tabs are gone; a bookmarked URL opens the Places editor.
+const LEGACY_TABS: Record<string, TabID> = { location: 'places', description: 'places' }
+
 function readTab(): TabID {
-  const raw = currentRouteQuery().get('tab')
-  return TAB_IDS.includes(raw as TabID) ? (raw as TabID) : 'profile'
+  const raw = currentRouteQuery().get('tab') ?? ''
+  const mapped = LEGACY_TABS[raw] ?? (raw as TabID)
+  return TAB_IDS.includes(mapped) ? mapped : 'profile'
 }
 
 function writeTab(tab: TabID): void {
@@ -72,8 +76,7 @@ function writeTab(tab: TabID): void {
 // the offending field, so the error is never hidden behind another tab.
 function tabForServerError(message: string): TabID | null {
   if (/title term/i.test(message)) return 'title'
-  if (/location term/i.test(message)) return 'location'
-  if (/description term/i.test(message)) return 'description'
+  if (/place|axis|kind/i.test(message)) return 'places'
   if (/remote/i.test(message)) return 'remote'
   if (/age|threshold|clock|tracking/i.test(message)) return 'tracking'
   if (/profile name|\bname\b/i.test(message)) return 'profile'
@@ -153,6 +156,47 @@ function remoteMap(p: SearchProfile): Record<RemotePolicy, boolean> {
   return out
 }
 
+export function placeAxes(kind: PlaceNode['kind']): PlaceAxis[] {
+  switch (kind) {
+    case 'region':
+      return ['live', 'window']
+    case 'country':
+    case 'city':
+      return ['live']
+    case 'timezone':
+    case 'globe':
+      return ['window']
+  }
+}
+
+function placeKey(placeID: number, axis: PlaceAxis): string {
+  return `${placeID}:${axis}`
+}
+
+function placeValuesFromProfile(p: SearchProfile): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const value of p.places ?? []) out[placeKey(value.place_id, value.axis)] = value.value
+  return out
+}
+
+interface FlatPlace {
+  node: PlaceNode
+  depth: number
+  parent: PlaceNode | null
+}
+
+function flattenPlaces(roots: PlaceNode[]): FlatPlace[] {
+  const out: FlatPlace[] = []
+  const walk = (nodes: PlaceNode[], depth: number, parent: PlaceNode | null) => {
+    for (const node of nodes) {
+      out.push({ node, depth, parent })
+      walk(node.children, depth + 1, node)
+    }
+  }
+  walk(roots, 0, null)
+  return out
+}
+
 export function SettingsPage({
   onNotice,
 }: {
@@ -164,6 +208,8 @@ export function SettingsPage({
   const [locationLabel, setLocationLabel] = useState('')
   const [scale, setScale] = useState<BucketScale>('five')
   const [terms, setTerms] = useState<EditableTerm[]>([])
+  const [places, setPlaces] = useState<PlaceNode[]>([])
+  const [placeValues, setPlaceValues] = useState<Record<string, number>>({})
   const [remote, setRemote] = useState<Record<RemotePolicy, boolean>>({
     remote: true,
     hybrid: false,
@@ -202,7 +248,23 @@ export function SettingsPage({
         setLocationLabel(def.location_label)
         setScale(def.bucket_scale)
         setTerms(editableTerms(def))
+        setPlaceValues(placeValuesFromProfile(def))
         setRemote(remoteMap(def))
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errorMessage(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .listPlaces()
+      .then((r) => {
+        if (!cancelled) setPlaces(r.places)
       })
       .catch((e) => {
         if (!cancelled) setError(errorMessage(e))
@@ -379,13 +441,11 @@ export function SettingsPage({
     if (name.trim() === '') {
       problems.push({ tab: 'profile', message: 'Profile name is required.' })
     }
-    for (const affinity of ['title', 'location', 'description'] as TermAffinity[]) {
-      if (terms.some((t) => t.affinity === affinity && t.term.trim() === '')) {
-        problems.push({
-          tab: affinity,
-          message: 'Every term needs a value; remove empty rows or fill them in.',
-        })
-      }
+    if (terms.some((t) => t.affinity === 'title' && t.term.trim() === '')) {
+      problems.push({
+        tab: 'title',
+        message: 'Every term needs a value; remove empty rows or fill them in.',
+      })
     }
     if (problems.length > 0) {
       const next: Partial<Record<TabID, string>> = {}
@@ -408,6 +468,10 @@ export function SettingsPage({
         term: t.term.trim(),
         weight: t.weight,
       })),
+      places: Object.entries(placeValues).map(([key, value]) => {
+        const [id, axis] = key.split(':')
+        return { place_id: Number(id), axis: axis as PlaceAxis, value }
+      }),
       remote: REMOTE_POLICIES_UI.map((policy) => ({ policy, accepted: remote[policy] })),
     }
     setSaving(true)
@@ -416,6 +480,7 @@ export function SettingsPage({
       setProfile(r.profile)
       setName(r.profile.name)
       setTerms(editableTerms(r.profile))
+      setPlaceValues(placeValuesFromProfile(r.profile))
       setRemote(remoteMap(r.profile))
       setTabErrors({})
       onNotice('success', 'Search profile saved. Offer affinities update on the next view.')
@@ -441,6 +506,42 @@ export function SettingsPage({
   }
 
   const buckets = profileBuckets(scale)
+  const flatPlaces = flattenPlaces(places)
+  const placeParents = new Map<number, PlaceNode | null>()
+  for (const row of flatPlaces) placeParents.set(row.node.id, row.parent)
+
+  function inheritedValue(node: PlaceNode, axis: PlaceAxis): { value: number; from: string } | null {
+    let parent = placeParents.get(node.id) ?? null
+    while (parent) {
+      const value = placeValues[placeKey(parent.id, axis)]
+      if (value !== undefined) return { value, from: parent.name }
+      parent = placeParents.get(parent.id) ?? null
+    }
+    return null
+  }
+
+  function setPlaceValue(placeID: number, axis: PlaceAxis, raw: string) {
+    setPlaceValues((current) => {
+      const next = { ...current }
+      const key = placeKey(placeID, axis)
+      if (raw.trim() === '') {
+        delete next[key]
+      } else {
+        const value = Number(raw)
+        if (Number.isFinite(value)) next[key] = value
+      }
+      return next
+    })
+  }
+
+  function clearPlaceValue(placeID: number, axis: PlaceAxis) {
+    setPlaceValues((current) => {
+      const next = { ...current }
+      delete next[placeKey(placeID, axis)]
+      return next
+    })
+  }
+
   const section = (affinity: TermAffinity, explanation: string) => {
     const list = terms.filter((t) => t.affinity === affinity)
     return (
@@ -596,23 +697,101 @@ export function SettingsPage({
                 'Positive title terms raise title affinity, negative terms lower it. Neutral terms only appear in the reasons.',
               )}
 
-            {activeTab === 'location' &&
-              section(
-                'location',
-                'Location terms match the offer location. Positive terms add evidence for the target geography, negative terms subtract it.',
-              )}
-
-            {activeTab === 'description' && (
-              <>
-                <p className="hint">
-                  Description terms add weaker location evidence only. They never change the
-                  detected remote policy.
-                </p>
-                {section(
-                  'description',
-                  'Description terms are matched against the offer description and add to location affinity. They do not affect remote detection.',
-                )}
-              </>
+            {activeTab === 'places' && (
+              <fieldset className="profile-section">
+                <legend>Places</legend>
+                <div className="hint">
+                  <p>
+                    <strong>live</strong> answers "would I be based there";{' '}
+                    <strong>window</strong> answers "can I work from there". Remote alternatives use
+                    the window value; onsite and hybrid alternatives use live.
+                  </p>
+                  <p>
+                    A deeper place should carry the stronger value: a more specific match is a
+                    stronger statement.
+                  </p>
+                  <p>
+                    A place without its own value inherits the nearest ancestor's value. Clearing an
+                    explicit value falls back to that ancestor.
+                  </p>
+                  <p>
+                    These values affect location affinity only and never change the detected remote
+                    policy. Location text matching no place scores nothing and is reported as
+                    unmapped.
+                  </p>
+                </div>
+                <table className="grid place-tree">
+                  <thead>
+                    <tr>
+                      <th>Place</th>
+                      <th>live</th>
+                      <th>window</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {flatPlaces.map(({ node, depth }) => {
+                      const axes = placeAxes(node.kind)
+                      return (
+                        <tr key={node.id}>
+                          <td style={{ paddingLeft: `${depth * 16}px` }}>
+                            {node.name} <span className="muted">{node.kind}</span>
+                          </td>
+                          {(['live', 'window'] as PlaceAxis[]).map((axis) => {
+                            if (!axes.includes(axis)) {
+                              return (
+                                <td key={axis} className="muted">
+                                  —
+                                </td>
+                              )
+                            }
+                            const key = placeKey(node.id, axis)
+                            const explicit = placeValues[key]
+                            const inherited = inheritedValue(node, axis)
+                            const weaker =
+                              explicit !== undefined &&
+                              inherited !== null &&
+                              explicit < inherited.value
+                            return (
+                              <td key={axis}>
+                                <input
+                                  type="number"
+                                  min={-100}
+                                  max={100}
+                                  aria-label={`${node.name} ${axis} value`}
+                                  value={explicit ?? ''}
+                                  placeholder={inherited ? String(inherited.value) : ''}
+                                  onChange={(e) => setPlaceValue(node.id, axis, e.target.value)}
+                                />
+                                {explicit === undefined && inherited && (
+                                  <span className="muted">
+                                    {' '}
+                                    inherited from {inherited.from}: {inherited.value}
+                                  </span>
+                                )}
+                                {explicit !== undefined && (
+                                  <button
+                                    type="button"
+                                    aria-label={`Clear ${node.name} ${axis} value`}
+                                    onClick={() => clearPlaceValue(node.id, axis)}
+                                  >
+                                    Clear
+                                  </button>
+                                )}
+                                {weaker && inherited && (
+                                  <span className="hint">
+                                    {' '}
+                                    Weaker than {inherited.from} ({inherited.value})
+                                  </span>
+                                )}
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </fieldset>
             )}
 
             {activeTab === 'remote' && (

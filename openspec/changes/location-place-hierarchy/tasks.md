@@ -48,12 +48,12 @@
 
 ## 7. UI: Places editor and offer explanation
 
-- [ ] 7.1 Build the Places tab as a tree with `live` and `window` columns, inherited values shown muted with their ancestor and explicit values editable and clearable; verify component tests for browse, override, clear and axis gating
-- [ ] 7.2 Add the explanation block required by the `search-profiles` delta: what each axis answers, which policy selects which axis, why deeper is stronger, inheritance, "affects location affinity only", and "unmapped scores nothing"; verify a component test asserts each of the five statements is rendered
-- [ ] 7.3 Remove the Location terms and Description tabs and route the old tab ids to Places; verify a test that a `tab=description` URL opens Places
-- [ ] 7.4 Show a hint when a child value is weaker than its parent without blocking the save; verify a component test for the hint and for a successful save
-- [ ] 7.5 Group the offer page location reasons by alternative, marking the winner, its axis, the value and the fallback `source`; verify component tests for a multi-alternative offer and an unmapped segment
-- [ ] 7.6 Update the UI component table in `docs/ARCHITECTURE.md` for the Places tab and the reason popover; verify the table names both changes
+- [x] 7.1 Build the Places tab as a tree with `live` and `window` columns, inherited values shown muted with their ancestor and explicit values editable and clearable; verify component tests for browse, override, clear and axis gating
+- [x] 7.2 Add the explanation block required by the `search-profiles` delta: what each axis answers, which policy selects which axis, why deeper is stronger, inheritance, "affects location affinity only", and "unmapped scores nothing"; verify a component test asserts each of the five statements is rendered
+- [x] 7.3 Remove the Location terms and Description tabs and route the old tab ids to Places; verify a test that a `tab=description` URL opens Places
+- [x] 7.4 Show a hint when a child value is weaker than its parent without blocking the save; verify a component test for the hint and for a successful save
+- [x] 7.5 Group the offer page location reasons by alternative, marking the winner, its axis, the value and the fallback `source`; verify component tests for a multi-alternative offer and an unmapped segment
+- [x] 7.6 Update the UI component table in `docs/ARCHITECTURE.md` for the Places tab and the reason popover; verify the table names both changes
 
 ## 8. Integration
 

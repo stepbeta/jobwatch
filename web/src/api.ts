@@ -16,6 +16,7 @@ import type {
   ScanResponse,
   SearchProfile,
   SearchProfileInput,
+  PlaceNode,
   SnapshotDiff,
   Source,
   SourceType,
@@ -160,6 +161,7 @@ export const api = {
   getSearchProfile: (id: number) => request<{ profile: SearchProfile }>(`/search-profiles/${id}`),
   replaceSearchProfile: (id: number, input: SearchProfileInput) =>
     request<{ profile: SearchProfile }>(`/search-profiles/${id}`, body('PUT', input)),
+  listPlaces: () => request<{ places: PlaceNode[] }>('/places'),
 
   // offers
   listOffers: (query: OfferQuery = {}) => request<OfferList>(`/offers${queryString({ ...query })}`),

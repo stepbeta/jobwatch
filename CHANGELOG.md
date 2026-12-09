@@ -63,6 +63,18 @@
   term list. Handler tests cover the 4628 payload, place-value updates and
   both rejections, and a client sending legacy location terms that are
   ignored.
+- The Settings editor replaces the Location terms and Description tabs
+  with a Places tree: `live`/`window` columns, inherited values shown
+  muted with their ancestor, explicit values editable and clearable, axis
+  gating by place kind, a non-blocking weaker-than-parent hint, and the
+  plain-language explanation of both axes, inheritance, deeper-is-stronger
+  and the affinity-only effect. Old `tab=location` and `tab=description`
+  URLs open Places.
+- The offer location badge tooltip groups reasons by alternative, marks
+  the winner with its axis and value, lists unmapped text and names the
+  description fallback. Component tests cover browsing, override, clear,
+  axis gating, the explanation, the weak-child hint, a successful save,
+  multi-alternative reasons and the fallback source.
 
 #### Changed
 - `docs/DATA-MODEL.md` documents the three tables, the `kind` and axis

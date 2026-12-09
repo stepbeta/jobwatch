@@ -237,11 +237,37 @@ export function eventTimestamp(date: string, time: string): string {
   return d.toISOString()
 }
 
-// reasonsText renders the profile terms that produced one affinity as a
-// badge tooltip. Neutral terms appear with weight 0.
+// reasonsText renders the profile evidence that produced one affinity as a
+// badge tooltip. Title terms show bucket and weight; location reasons group
+// the resolved alternatives, mark the winner with its axis and value, and
+// list the unmapped text and fallback source.
 export function reasonsText(reasons: MatchReasons | null | undefined, kind: 'title' | 'location'): string {
-  const list = reasons?.[kind] ?? []
-  return list
-    .map((r) => `${bucketLabel(r.bucket)} "${r.term}" (${r.weight >= 0 ? '+' : ''}${r.weight})`)
-    .join('\n')
+  if (kind === 'title') {
+    const list = reasons?.title ?? []
+    return list
+      .map((r) => `${bucketLabel(r.bucket)} "${r.term}" (${r.weight >= 0 ? '+' : ''}${r.weight})`)
+      .join('\n')
+  }
+  const location = reasons?.location
+  if (!location) return ''
+  const lines: string[] = []
+  if (location.source === 'description') {
+    lines.push('From the description (the location resolved no place)')
+  }
+  for (const alt of location.alternatives) {
+    const winner =
+      location.winner?.alternative === alt.alternative &&
+      location.winner.place === alt.place &&
+      location.winner.axis === alt.axis
+    const marker = winner ? '* ' : '  '
+    const policy = winner ? ` [${remoteLabel(location.winner!.policy)}]` : ''
+    lines.push(
+      `${marker}${alt.alternative} — ${alt.place} (${alt.axis} ${alt.value >= 0 ? '+' : ''}${alt.value})${policy}`,
+    )
+  }
+  if (location.unmapped.length > 0) {
+    lines.push(`Unmapped: ${location.unmapped.join(', ')}`)
+  }
+  if (lines.length === 0) return 'No place matched'
+  return lines.join('\n')
 }
