@@ -34,12 +34,13 @@ payloads expose the resolved company, and migration 0021 backfills
 existing single-employer sources. It is not archived yet; archiving is
 the remaining workflow step.
 The OpenSpec change `location-place-hierarchy` is implemented through
-task group 10: a shared, editable place vocabulary replaces the flat
+task group 11: a shared, editable place vocabulary replaces the flat
 location and description term lists, each location alternative uses the
 place's single employment-fit value, and the maximum wins. Policy is only
 an acceptance gate. The Settings Places editor, the grouped offer reasons,
-the `rederive-policy` command, migrations 0024/0025 and the place/alias
-editing endpoints are in place; the change is not archived yet.
+the `rederive-policy` command, migrations 0024–0027, the place/alias
+editing endpoints and the polished tree controls are in place; the change
+is not archived yet.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1501,21 +1502,23 @@ Done criteria (all met):
 | Sections with their own headings put the heading row in the summary | keeps every section collapsible without duplicating a panel header |
 | New registry sections append at the end | deterministic merge for later releases; placement can be refined then |
 
-## Location place hierarchy — group 10 done
+## Location place hierarchy — all task groups done
 
 OpenSpec change `location-place-hierarchy`, implemented through task
-group 9. It replaces the flat location/description term lists with a
+group 11. It replaces the flat location/description term lists with a
 shared single-parent place vocabulary, scores each location alternative
 independently with one employment-fit value per place, and makes every
 score explainable as one alternative, one place and one value. The first
 two-axis design was built and then superseded by the single `fit` value:
 the remote policy is an acceptance gate, not a score axis.
 
-Done criteria for groups 9–10 (all met):
+Done criteria for groups 9–11 (all met):
 - [x] Migration 0024 creates `places`, `place_aliases` and the first
       place-value table; migration 0025 rebuilds
       `search_profile_places` as `(profile_id, place_id, value)`, moves
       the timezones under Europe, and reseeds the 13-value fit ladder.
+      Data-only 0026 then orders Europe's timezones after its countries,
+      and 0027 moves Europe under EMEA and orders the globe's children.
 - [x] `internal/places` loads and validates the graph, resolves one place
       per segment, and returns the nearest ancestor's single fit value.
 - [x] `internal/classify` scores each top-level alternative with that
@@ -1537,6 +1540,11 @@ Done criteria for groups 9–10 (all met):
       with children is refused and lists them; a leaf delete removes its
       aliases and profile values in one transaction. Offers are untouched
       and become unmapped on the next read.
+- [x] The Places tree uses icon-only rename/alias/delete/clear actions with
+      accessible names, a caret that collapses a subtree with the
+      collapsed ids kept in `localStorage`, and an `Add under` menu limited
+      to parents whose kind accepts a child, shown with dash indentation in
+      the same order as the table.
 - [x] Corpus dry run on a copy of the 2026-12-09 database (4,989
       offers): no offer, company or provenance row was lost or changed.
       Stored policy mismatches: 0.

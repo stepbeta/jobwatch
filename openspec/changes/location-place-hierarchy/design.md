@@ -193,7 +193,9 @@ search_profile_places profile_id, place_id, value, PRIMARY KEY(profile_id, place
 ```
 
 0025 rebuilds `search_profile_places` without the `axis` column: one value
-per profile and place. `places` and `place_aliases` are unchanged. The
+per profile and place. That migration leaves `places` and `place_aliases`
+unchanged; the later data-only 0026/0027 reorder the tree (timezones after
+countries, then Europe under EMEA and the globe's children ordered). The
 rebuild is a copy-free recreate plus reseed; the backup restores the
 two-axis table.
 
@@ -290,10 +292,14 @@ validation cannot drift.
    it).
 2. Apply 0024 as already built (graph, aliases, first value table).
 3. Apply 0025: recreate `search_profile_places` with one value per place
-   and reseed the default profile from the ladder. The graph and aliases
-   are untouched.
-4. Run the policy re-derive dry-run; review counts; run it to apply.
-5. Rollback: restore the backup. The previous binary ignores the new
+   and reseed the default profile from the ladder. This step leaves the
+   graph and aliases untouched.
+4. Apply the data-only tree fixes: 0026 puts Europe's timezone rows after
+   its countries, and 0027 moves Europe under EMEA and orders the globe's
+   children (EMEA, APAC, LATAM, North America). Names, aliases, values and
+   offers are untouched.
+5. Run the policy re-derive dry-run; review counts; run it to apply.
+6. Rollback: restore the backup. The previous binary ignores the new
    tables, and legacy term rows are untouched.
 
 ### D10. The vocabulary is editable; the seed is a starting point

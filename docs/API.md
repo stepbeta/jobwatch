@@ -877,26 +877,39 @@ the place (lowercase, already normalized).
   "places": [ {
     "id": 1, "name": "Globe", "kind": "globe", "sort_order": 0,
     "aliases": ["anywhere", "global", "worldwide"],
-    "children": [ {
-      "id": 2, "name": "Europe", "kind": "region", "sort_order": 10,
-      "aliases": ["eu", "europe", "european union"],
-      "children": [ {
-        "id": 3,
-        "name": "France", "kind": "country", "sort_order": 10,
-        "aliases": ["france"],
+    "children": [
+      {
+        "id": 3, "name": "EMEA", "kind": "region", "sort_order": 10,
+        "aliases": ["emea"],
         "children": [ {
-          "id": 100, "name": "Paris", "kind": "city", "sort_order": 10,
-          "aliases": ["paris"], "children": []
+          "id": 2, "name": "Europe", "kind": "region", "sort_order": 10,
+          "aliases": ["eu", "europe", "european union"],
+          "children": [ {
+            "id": 10, "name": "France", "kind": "country", "sort_order": 10,
+            "aliases": ["france"],
+            "children": [ {
+              "id": 100, "name": "Paris", "kind": "city", "sort_order": 10,
+              "aliases": ["paris"], "children": []
+            } ]
+          } ]
         } ]
-      } ]
-    } ]
+      },
+      { "id": 4, "name": "APAC", "kind": "region", "sort_order": 20,
+        "aliases": ["apac"], "children": [] },
+      { "id": 5, "name": "LATAM", "kind": "region", "sort_order": 30,
+        "aliases": ["latam", "south america"], "children": [] },
+      { "id": 6, "name": "North America", "kind": "region", "sort_order": 40,
+        "aliases": ["north america"], "children": [] }
+    ]
   } ]
 }
 ```
 
-`kind` is `globe`, `region`, `country`, `city` or `timezone`. The hierarchy
-is shared by every profile; values are read and written through the
-profile's `places` field.
+The example is abridged; the seeded tree also contains countries, cities
+and timezones under these regions, with Europe's timezone rows ordered
+after its countries. `kind` is `globe`, `region`, `country`, `city` or
+`timezone`. The hierarchy is shared by every profile; values are read and
+written through the profile's `places` field.
 
 Allowed children by parent kind:
 
