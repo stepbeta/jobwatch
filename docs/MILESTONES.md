@@ -39,8 +39,9 @@ location and description term lists, each location alternative uses the
 place's single employment-fit value, and the maximum wins. Policy is only
 an acceptance gate. The Settings Places editor, the grouped offer reasons,
 the `rederive-policy` command, migrations 0024–0027, the place/alias
-editing endpoints and the polished tree controls are in place; the change
-is not archived yet.
+editing endpoints and the polished tree controls are in place. The change
+is archived; its `classification`, `place-preferences` and
+`search-profiles` capabilities live under `openspec/specs/`.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
