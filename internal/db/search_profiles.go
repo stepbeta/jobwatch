@@ -144,8 +144,8 @@ func loadProfileDetails(ctx context.Context, q Querier, p *model.SearchProfile) 
 	p.Terms = terms
 
 	placeRows, err := q.QueryContext(ctx,
-		`SELECT place_id, axis, value FROM search_profile_places WHERE profile_id = ?
-		 ORDER BY place_id, axis`, p.ID)
+		`SELECT place_id, value FROM search_profile_places WHERE profile_id = ?
+		 ORDER BY place_id`, p.ID)
 	if err != nil {
 		return fmt.Errorf("list place values of search profile %d: %w", p.ID, err)
 	}
@@ -153,11 +153,9 @@ func loadProfileDetails(ctx context.Context, q Querier, p *model.SearchProfile) 
 	placeValues := []model.PlaceValue{}
 	for placeRows.Next() {
 		var v model.PlaceValue
-		var axis string
-		if err := placeRows.Scan(&v.PlaceID, &axis, &v.Value); err != nil {
+		if err := placeRows.Scan(&v.PlaceID, &v.Value); err != nil {
 			return fmt.Errorf("list place values of search profile %d: %w", p.ID, err)
 		}
-		v.Axis = model.PlaceAxis(axis)
 		placeValues = append(placeValues, v)
 	}
 	if err := placeRows.Err(); err != nil {
@@ -222,10 +220,10 @@ func UpdateSearchProfile(ctx context.Context, sqlDB *sql.DB, p model.SearchProfi
 		}
 		for _, v := range p.Places {
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO search_profile_places(profile_id, place_id, axis, value) VALUES (?, ?, ?, ?)`,
-				p.ID, v.PlaceID, string(v.Axis), v.Value); err != nil {
-				return model.SearchProfile{}, fmt.Errorf("insert place %d %s value of search profile %d: %w",
-					v.PlaceID, v.Axis, p.ID, err)
+				`INSERT INTO search_profile_places(profile_id, place_id, value) VALUES (?, ?, ?)`,
+				p.ID, v.PlaceID, v.Value); err != nil {
+				return model.SearchProfile{}, fmt.Errorf("insert place %d value of search profile %d: %w",
+					v.PlaceID, p.ID, err)
 			}
 		}
 	}

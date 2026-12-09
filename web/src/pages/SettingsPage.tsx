@@ -19,7 +19,6 @@ import type {
   ApplicationAgeRule,
   ApplicationAgeRuleInput,
   BucketScale,
-  PlaceAxis,
   PlaceNode,
   RemotePolicy,
   SearchProfile,
@@ -76,7 +75,7 @@ function writeTab(tab: TabID): void {
 // the offending field, so the error is never hidden behind another tab.
 function tabForServerError(message: string): TabID | null {
   if (/title term/i.test(message)) return 'title'
-  if (/place|axis|kind/i.test(message)) return 'places'
+  if (/place|kind/i.test(message)) return 'places'
   if (/remote/i.test(message)) return 'remote'
   if (/age|threshold|clock|tracking/i.test(message)) return 'tracking'
   if (/profile name|\bname\b/i.test(message)) return 'profile'
@@ -157,26 +156,13 @@ function remoteMap(p: SearchProfile): Record<RemotePolicy, boolean> {
   return out
 }
 
-export function placeAxes(kind: PlaceNode['kind']): PlaceAxis[] {
-  switch (kind) {
-    case 'region':
-      return ['live', 'window']
-    case 'country':
-    case 'city':
-      return ['live']
-    case 'timezone':
-    case 'globe':
-      return ['window']
-  }
-}
-
-function placeKey(placeID: number, axis: PlaceAxis): string {
-  return `${placeID}:${axis}`
+function placeKey(placeID: number): string {
+  return String(placeID)
 }
 
 function placeValuesFromProfile(p: SearchProfile): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const value of p.places ?? []) out[placeKey(value.place_id, value.axis)] = value.value
+  for (const value of p.places ?? []) out[placeKey(value.place_id)] = value.value
   return out
 }
 
@@ -469,10 +455,10 @@ export function SettingsPage({
         term: t.term.trim(),
         weight: t.weight,
       })),
-      places: Object.entries(placeValues).map(([key, value]) => {
-        const [id, axis] = key.split(':')
-        return { place_id: Number(id), axis: axis as PlaceAxis, value }
-      }),
+      places: Object.entries(placeValues).map(([id, value]) => ({
+        place_id: Number(id),
+        value,
+      })),
       remote: REMOTE_POLICIES_UI.map((policy) => ({ policy, accepted: remote[policy] })),
     }
     setSaving(true)
@@ -511,20 +497,20 @@ export function SettingsPage({
   const placeParents = new Map<number, PlaceNode | null>()
   for (const row of flatPlaces) placeParents.set(row.node.id, row.parent)
 
-  function inheritedValue(node: PlaceNode, axis: PlaceAxis): { value: number; from: string } | null {
+  function inheritedValue(node: PlaceNode): { value: number; from: string } | null {
     let parent = placeParents.get(node.id) ?? null
     while (parent) {
-      const value = placeValues[placeKey(parent.id, axis)]
+      const value = placeValues[placeKey(parent.id)]
       if (value !== undefined) return { value, from: parent.name }
       parent = placeParents.get(parent.id) ?? null
     }
     return null
   }
 
-  function setPlaceValue(placeID: number, axis: PlaceAxis, raw: string) {
+  function setPlaceValue(placeID: number, raw: string) {
     setPlaceValues((current) => {
       const next = { ...current }
-      const key = placeKey(placeID, axis)
+      const key = placeKey(placeID)
       if (raw.trim() === '') {
         delete next[key]
       } else {
@@ -535,10 +521,10 @@ export function SettingsPage({
     })
   }
 
-  function clearPlaceValue(placeID: number, axis: PlaceAxis) {
+  function clearPlaceValue(placeID: number) {
     setPlaceValues((current) => {
       const next = { ...current }
-      delete next[placeKey(placeID, axis)]
+      delete next[placeKey(placeID)]
       return next
     })
   }
@@ -696,9 +682,9 @@ export function SettingsPage({
                 <legend>Places</legend>
                 <div className="hint">
                   <p>
-                    <strong>live</strong> answers "would I be based there";{' '}
-                    <strong>window</strong> answers "can I work from there". Remote alternatives use
-                    the window value; onsite and hybrid alternatives use live.
+                    A place value is an <strong>employment-fit</strong> score: how plausible it is
+                    that an employer based there can employ you, given where you live. A higher
+                    value means a more plausible employer base.
                   </p>
                   <p>
                     A deeper place should carry the stronger value: a more specific match is a
@@ -713,73 +699,62 @@ export function SettingsPage({
                     policy. Location text matching no place scores nothing and is reported as
                     unmapped.
                   </p>
+                  <p>
+                    The score is a hint, not a guarantee: it does not verify work authorization or
+                    whether the employer only hires in its own country.
+                  </p>
                 </div>
                 <table className="grid place-tree">
                   <thead>
                     <tr>
                       <th>Place</th>
-                      <th>live</th>
-                      <th>window</th>
+                      <th>Fit</th>
                     </tr>
                   </thead>
                   <tbody>
                     {flatPlaces.map(({ node, depth }) => {
-                      const axes = placeAxes(node.kind)
+                      const key = placeKey(node.id)
+                      const explicit = placeValues[key]
+                      const inherited = inheritedValue(node)
+                      const weaker =
+                        explicit !== undefined && inherited !== null && explicit < inherited.value
                       return (
                         <tr key={node.id}>
                           <td style={{ paddingLeft: `${depth * 16}px` }}>
                             {node.name} <span className="muted">{node.kind}</span>
                           </td>
-                          {(['live', 'window'] as PlaceAxis[]).map((axis) => {
-                            if (!axes.includes(axis)) {
-                              return (
-                                <td key={axis} className="muted">
-                                  —
-                                </td>
-                              )
-                            }
-                            const key = placeKey(node.id, axis)
-                            const explicit = placeValues[key]
-                            const inherited = inheritedValue(node, axis)
-                            const weaker =
-                              explicit !== undefined &&
-                              inherited !== null &&
-                              explicit < inherited.value
-                            return (
-                              <td key={axis}>
-                                <input
-                                  type="number"
-                                  min={-100}
-                                  max={100}
-                                  aria-label={`${node.name} ${axis} value`}
-                                  value={explicit ?? ''}
-                                  placeholder={inherited ? String(inherited.value) : ''}
-                                  onChange={(e) => setPlaceValue(node.id, axis, e.target.value)}
-                                />
-                                {explicit === undefined && inherited && (
-                                  <span className="muted">
-                                    {' '}
-                                    inherited from {inherited.from}: {inherited.value}
-                                  </span>
-                                )}
-                                {explicit !== undefined && (
-                                  <button
-                                    type="button"
-                                    aria-label={`Clear ${node.name} ${axis} value`}
-                                    onClick={() => clearPlaceValue(node.id, axis)}
-                                  >
-                                    Clear
-                                  </button>
-                                )}
-                                {weaker && inherited && (
-                                  <span className="hint">
-                                    {' '}
-                                    Weaker than {inherited.from} ({inherited.value})
-                                  </span>
-                                )}
-                              </td>
-                            )
-                          })}
+                          <td>
+                            <input
+                              type="number"
+                              min={-100}
+                              max={100}
+                              aria-label={`${node.name} value`}
+                              value={explicit ?? ''}
+                              placeholder={inherited ? String(inherited.value) : ''}
+                              onChange={(e) => setPlaceValue(node.id, e.target.value)}
+                            />
+                            {explicit === undefined && inherited && (
+                              <span className="muted">
+                                {' '}
+                                inherited from {inherited.from}: {inherited.value}
+                              </span>
+                            )}
+                            {explicit !== undefined && (
+                              <button
+                                type="button"
+                                aria-label={`Clear ${node.name} value`}
+                                onClick={() => clearPlaceValue(node.id)}
+                              >
+                                Clear
+                              </button>
+                            )}
+                            {weaker && inherited && (
+                              <span className="hint">
+                                {' '}
+                                Weaker than {inherited.from} ({inherited.value})
+                              </span>
+                            )}
+                          </td>
                         </tr>
                       )
                     })}

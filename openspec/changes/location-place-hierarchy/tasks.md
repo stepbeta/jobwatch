@@ -67,15 +67,15 @@ Supersedes the axis parts of groups 1, 2, 4, 6 and 7: the two-axis model they
 built is replaced by one value per place, and the seed is re-derived because
 the value's meaning changed.
 
-- [ ] 9.1 Add migration 0025 recreating `search_profile_places` as `(profile_id, place_id, value)` and reseeding the default profile from the fit ladder (France 50, Europe and EMEA 35, UK and Switzerland 25, globe 20, APAC/LATAM/North America/Asia/Oceania/US/Canada 0); verify a migration test asserts the new columns and values, and that cities and timezones store no rows
-- [ ] 9.2 Simplify `internal/places` to one value per place, dropping the axis parameter from the value lookup; verify the resolution and inheritance tests pass against the single-value API
-- [ ] 9.3 Remove policy→axis selection from `classify.ScoreLocation`, keeping the policy only as a gate and the score as the max place value; verify tests that a remote and an onsite offer in the same place score identically and that 4628 scores 35
-- [ ] 9.4 Update the API: profile place values carry one `value`, location reasons drop `axis`; verify handler tests assert the new payload shape
-- [ ] 9.5 Update the Places editor to a single value column and rewrite the explanation (what fit means, inheritance, location-only, unmapped, eligibility caveat); verify component tests assert each statement and that no axis control or label remains
-- [ ] 9.6 Update `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md` and the `docs/SPEC.md` §6 pointer to the single value and the ladder; verify no project doc still describes `live`/`window` or a kind gate
-- [ ] 9.7 Update the 4628 and `anywhere in the world` golden tests to the new seed (4628 scores 35, the globe is 20, ties keep the earlier alternative); verify the golden suite is green
-- [ ] 9.8 Re-run the corpus dry run on a copy, record the new affinity distribution, and verify no offer loses its company or provenance and that `go build`, `go vet`, `go test` and the web build all pass
-- [ ] 9.9 Add "the score cannot verify work authorization or in-country-only hiring" to the known gaps in `docs/MILESTONES.md`; verify the entry exists
+- [x] 9.1 Add migration 0025 recreating `search_profile_places` as `(profile_id, place_id, value)` and reseeding the default profile from the fit ladder (France 50, Europe and EMEA 35, UK and Switzerland 25, globe 20, APAC/LATAM/North America/Asia/Oceania/US/Canada 0); verify a migration test asserts the new columns and values, and that cities and timezones store no rows
+- [x] 9.2 Simplify `internal/places` to one value per place, dropping the axis parameter from the value lookup; verify the resolution and inheritance tests pass against the single-value API
+- [x] 9.3 Remove policy→axis selection from `classify.ScoreLocation`, keeping the policy only as a gate and the score as the max place value; verify tests that a remote and an onsite offer in the same place score identically and that 4628 scores 35
+- [x] 9.4 Update the API: profile place values carry one `value`, location reasons drop `axis`; verify handler tests assert the new payload shape
+- [x] 9.5 Update the Places editor to a single value column and rewrite the explanation (what fit means, inheritance, location-only, unmapped, eligibility caveat); verify component tests assert each statement and that no axis control or label remains
+- [x] 9.6 Update `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md` and the `docs/SPEC.md` §6 pointer to the single value and the ladder; verify no project doc still describes `live`/`window` or a kind gate
+- [x] 9.7 Update the 4628 and `anywhere in the world` golden tests to the new seed (4628 scores 35, the globe is 20, ties keep the earlier alternative); verify the golden suite is green
+- [x] 9.8 Re-run the corpus dry run on a copy, record the new affinity distribution, and verify no offer loses its company or provenance and that `go build`, `go vet`, `go test` and the web build all pass
+- [x] 9.9 Add "the score cannot verify work authorization or in-country-only hiring" to the known gaps in `docs/MILESTONES.md`; verify the entry exists
 
 ## 10. Editable vocabulary
 

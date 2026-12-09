@@ -26,26 +26,25 @@ func placeByAlias(t *testing.T, sqlDB *sql.DB, alias string) (id int64, name, ki
 	return id, name, kind, parent
 }
 
-func profilePlaceValue(t *testing.T, sqlDB *sql.DB, placeID int64, axis string) (int, bool) {
+func profilePlaceValue(t *testing.T, sqlDB *sql.DB, placeID int64) (int, bool) {
 	t.Helper()
 	var value int
 	err := sqlDB.QueryRowContext(context.Background(),
 		`SELECT v.value FROM search_profile_places v
 		 JOIN search_profiles p ON p.id = v.profile_id
-		 WHERE p.is_default = 1 AND v.place_id = ? AND v.axis = ?`, placeID, axis).Scan(&value)
+		 WHERE p.is_default = 1 AND v.place_id = ?`, placeID).Scan(&value)
 	if err == sql.ErrNoRows {
 		return 0, false
 	}
 	if err != nil {
-		t.Fatalf("read value of place %d on %s: %v", placeID, axis, err)
+		t.Fatalf("read value of place %d: %v", placeID, err)
 	}
 	return value, true
 }
 
-// TestMigrationPlacesSchema checks the additive 0024 migration on a fresh
-// database: the three tables and their columns, the single root, the kind
-// check, the unique normalized alias and the unique
-// (profile, place, axis) value.
+// TestMigrationPlacesSchema checks the place tables on a fresh database:
+// the single root, the kind check, the unique normalized alias and the
+// single (profile, place) value rebuilt by 0025.
 func TestMigrationPlacesSchema(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTest(t)
@@ -60,10 +59,19 @@ func TestMigrationPlacesSchema(t *testing.T) {
 			t.Errorf("table %s missing", table)
 		}
 	}
+	var recorded int
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM schema_migrations WHERE version = 25 AND name = 'single_fit_value'`).
+		Scan(&recorded); err != nil {
+		t.Fatal(err)
+	}
+	if recorded != 1 {
+		t.Errorf("migration 0025 recorded %d times, want 1", recorded)
+	}
 	for table, columns := range map[string][]string{
 		"places":                {"id", "parent_id", "name", "kind", "sort_order"},
 		"place_aliases":         {"id", "place_id", "alias", "alias_normalized"},
-		"search_profile_places": {"profile_id", "place_id", "axis", "value"},
+		"search_profile_places": {"profile_id", "place_id", "value"},
 	} {
 		for _, column := range columns {
 			if !hasColumn(t, sqlDB, table, column) {
@@ -90,28 +98,23 @@ func TestMigrationPlacesSchema(t *testing.T) {
 		t.Error("inserting a duplicate normalized alias succeeded, want unique error")
 	}
 
-	// One value per profile, place and axis.
+	// One fit value per profile and place.
 	if _, err := sqlDB.ExecContext(ctx,
-		`INSERT INTO search_profile_places(profile_id, place_id, axis, value)
-		 SELECT id, 10, 'live', 10 FROM search_profiles WHERE is_default = 1`); err == nil {
-		t.Error("inserting a duplicate profile/place/axis value succeeded, want primary-key error")
+		`INSERT INTO search_profile_places(profile_id, place_id, value)
+		 SELECT id, 10, 10 FROM search_profiles WHERE is_default = 1`); err == nil {
+		t.Error("inserting a duplicate profile/place value succeeded, want primary-key error")
 	}
 
-	// Values and axes are bounded.
+	// Values are bounded.
 	if _, err := sqlDB.ExecContext(ctx,
-		`INSERT INTO search_profile_places(profile_id, place_id, axis, value)
-		 SELECT id, 10, 'live', 101 FROM search_profiles WHERE is_default = 1`); err == nil {
+		`INSERT INTO search_profile_places(profile_id, place_id, value)
+		 SELECT id, 10, 101 FROM search_profiles WHERE is_default = 1`); err == nil {
 		t.Error("inserting a value above 100 succeeded, want CHECK error")
 	}
 	if _, err := sqlDB.ExecContext(ctx,
-		`INSERT INTO search_profile_places(profile_id, place_id, axis, value)
-		 SELECT id, 10, 'live', -101 FROM search_profiles WHERE is_default = 1`); err == nil {
+		`INSERT INTO search_profile_places(profile_id, place_id, value)
+		 SELECT id, 10, -101 FROM search_profiles WHERE is_default = 1`); err == nil {
 		t.Error("inserting a value below -100 succeeded, want CHECK error")
-	}
-	if _, err := sqlDB.ExecContext(ctx,
-		`INSERT INTO search_profile_places(profile_id, place_id, axis, value)
-		 SELECT id, 10, 'remote', 10 FROM search_profiles WHERE is_default = 1`); err == nil {
-		t.Error("inserting an unknown axis succeeded, want CHECK error")
 	}
 }
 
@@ -169,63 +172,54 @@ func TestMigrationPlacesSeed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Seeded values from the 0015 terms. Cities add their country's value;
-	// countries, regions, timezones and the globe use their term weight.
+	// The default profile stores only the fit ladder's explicit values.
 	for _, tc := range []struct {
 		alias string
-		axis  string
 		value int
 	}{
-		{"france", "live", 35},
-		{"paris", "live", 60},
-		{"berlin", "live", -40},
-		{"london", "live", -40},
-		{"new york", "live", -70},
-		{"tokyo", "live", -70},
-		{"cet", "window", 10},
-		{"worldwide", "window", 10},
-		{"europe", "live", 15},
-		{"europe", "window", 15},
-		{"emea", "window", 20},
-		{"south america", "window", -35},
+		{"france", 50},
+		{"europe", 35},
+		{"emea", 35},
+		{"united kingdom", 25},
+		{"switzerland", 25},
+		{"worldwide", 20},
+		{"apac", 0},
+		{"latam", 0},
+		{"north america", 0},
+		{"asia", 0},
+		{"oceania", 0},
+		{"united states", 0},
+		{"canada", 0},
 	} {
 		id, _, _, _ := placeByAlias(t, sqlDB, tc.alias)
-		got, ok := profilePlaceValue(t, sqlDB, id, tc.axis)
+		got, ok := profilePlaceValue(t, sqlDB, id)
 		if !ok {
-			t.Errorf("%s has no %s value, want %d", tc.alias, tc.axis, tc.value)
+			t.Errorf("%s has no explicit value, want %d", tc.alias, tc.value)
 			continue
 		}
 		if got != tc.value {
-			t.Errorf("%s %s value = %d, want %d", tc.alias, tc.axis, got, tc.value)
+			t.Errorf("%s value = %d, want %d", tc.alias, got, tc.value)
 		}
 	}
 
-	// Axes a kind does not use are not seeded.
-	for _, tc := range []struct {
-		alias string
-		axis  string
-	}{
-		{"france", "window"},
-		{"paris", "window"},
-		{"cet", "live"},
-		{"worldwide", "live"},
-	} {
-		id, _, _, _ := placeByAlias(t, sqlDB, tc.alias)
-		if value, ok := profilePlaceValue(t, sqlDB, id, tc.axis); ok {
-			t.Errorf("%s has an unexpected %s value %d", tc.alias, tc.axis, value)
-		}
+	// Cities and timezones store no rows; every other country also inherits.
+	var explicitPlaces int
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM search_profile_places v
+		 JOIN places p ON p.id = v.place_id
+		 WHERE p.kind IN ('city', 'timezone')`).Scan(&explicitPlaces); err != nil {
+		t.Fatal(err)
 	}
-
-	// Structural regions carry no explicit value; their normal inheritance
-	// gives North America the globe's window and Asia/Oceania APAC's values.
-	for _, alias := range []string{"north america", "asia", "oceania"} {
+	if explicitPlaces != 0 {
+		t.Errorf("%d city/timezone rows store an explicit value, want 0", explicitPlaces)
+	}
+	for _, alias := range []string{"paris", "berlin", "london", "cet", "germany", "netherlands"} {
 		id, _, _, _ := placeByAlias(t, sqlDB, alias)
-		for _, axis := range []string{"live", "window"} {
-			if value, ok := profilePlaceValue(t, sqlDB, id, axis); ok {
-				t.Errorf("structural region %s has an explicit %s value %d, want none", alias, axis, value)
-			}
+		if value, ok := profilePlaceValue(t, sqlDB, id); ok {
+			t.Errorf("%s stores an explicit value %d, want inheritance only", alias, value)
 		}
 	}
+
 	vocab, err := places.Load(ctx, sqlDB)
 	if err != nil {
 		t.Fatalf("places.Load: %v", err)
@@ -241,24 +235,20 @@ func TestMigrationPlacesSeed(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		alias string
-		axis  places.Axis
 		want  int
 	}{
-		{"north america", places.AxisWindow, 10},
-		{"asia", places.AxisLive, -35},
-		{"asia", places.AxisWindow, -35},
-		{"oceania", places.AxisWindow, -35},
+		{"paris", 50},
+		{"berlin", 35},
+		{"london", 25},
+		{"cet", 35},
+		{"amsterdam", 35},
+		{"tokyo", 0},
 	} {
 		id, _, _, _ := placeByAlias(t, sqlDB, tc.alias)
-		got, ok := vocab.Value(profileValues, id, tc.axis)
+		got, ok := vocab.Value(profileValues, id)
 		if !ok || got != tc.want {
-			t.Errorf("%s inherited %s value = %d (present %v), want %d",
-				tc.alias, tc.axis, got, ok, tc.want)
+			t.Errorf("%s inherited fit value = %d (present %v), want %d", tc.alias, got, ok, tc.want)
 		}
-	}
-	naID, _, _, _ := placeByAlias(t, sqlDB, "north america")
-	if got, ok := vocab.Value(profileValues, naID, places.AxisLive); ok {
-		t.Errorf("north america inherited an unexpected live value %d", got)
 	}
 
 	// A representative part of the hierarchy.
@@ -292,11 +282,11 @@ func TestMigrationPlacesSeed(t *testing.T) {
 		}
 	}
 
-	// Timezones hang directly from the globe so they never inherit a
-	// country's value.
+	// Timezones hang under Europe, so CET inherits the region's 35.
 	_, _, _, cetParent := placeByAlias(t, sqlDB, "cet")
-	if !cetParent.Valid || cetParent.Int64 != rootID {
-		t.Errorf("cet parent = %v, want the globe (%d)", cetParent, rootID)
+	europeID, _, _, _ := placeByAlias(t, sqlDB, "europe")
+	if !cetParent.Valid || cetParent.Int64 != europeID {
+		t.Errorf("cet parent = %v, want Europe (%d)", cetParent, europeID)
 	}
 
 	var places, aliases, values int
@@ -315,8 +305,8 @@ func TestMigrationPlacesSeed(t *testing.T) {
 	if aliases != 83 {
 		t.Errorf("seeded aliases = %d, want 83", aliases)
 	}
-	if values != 72 {
-		t.Errorf("seeded profile values = %d, want 72", values)
+	if values != 13 {
+		t.Errorf("seeded profile values = %d, want the 13-value ladder", values)
 	}
 }
 
@@ -398,48 +388,21 @@ func TestMigrationPlacesAliases(t *testing.T) {
 }
 
 // TestMigrationPlacesDefaultValues checks that the default profile owns
-// every seeded value: live for countries and cities, window for timezones
-// and the globe, and nothing outside −100..100.
+// exactly the fit ladder, stores no city/timezone rows, and keeps every
+// value inside −100..100.
 func TestMigrationPlacesDefaultValues(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTest(t)
 
-	countKindAxis := func(kind, axis string) (total, valued int) {
-		t.Helper()
-		if err := sqlDB.QueryRowContext(ctx,
-			`SELECT COUNT(*),
-			        COUNT(v.place_id)
-			 FROM places p
-			 LEFT JOIN search_profile_places v
-			   ON v.place_id = p.id AND v.axis = ?
-			 WHERE p.kind = ?`, axis, kind).Scan(&total, &valued); err != nil {
-			t.Fatal(err)
-		}
-		return total, valued
+	var values int
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM search_profile_places v
+		 JOIN search_profiles p ON p.id = v.profile_id AND p.is_default = 1`).
+		Scan(&values); err != nil {
+		t.Fatal(err)
 	}
-
-	for _, kind := range []string{"country", "city"} {
-		total, valued := countKindAxis(kind, "live")
-		if total == 0 || valued != total {
-			t.Errorf("%s rows with live values = %d/%d, want all", kind, valued, total)
-		}
-		if _, window := countKindAxis(kind, "window"); window != 0 {
-			t.Errorf("%d %s rows carry a window value, want none", window, kind)
-		}
-	}
-	totalTZ, windowTZ := countKindAxis("timezone", "window")
-	if totalTZ == 0 || windowTZ != totalTZ {
-		t.Errorf("timezone rows with window values = %d/%d, want all", windowTZ, totalTZ)
-	}
-	if _, liveTZ := countKindAxis("timezone", "live"); liveTZ != 0 {
-		t.Errorf("%d timezone rows carry a live value, want none", liveTZ)
-	}
-	globeID, _, _, _ := placeByAlias(t, sqlDB, "worldwide")
-	if value, ok := profilePlaceValue(t, sqlDB, globeID, "window"); !ok || value != 10 {
-		t.Errorf("globe window value = %d (present %v), want 10", value, ok)
-	}
-	if value, ok := profilePlaceValue(t, sqlDB, globeID, "live"); ok {
-		t.Errorf("globe carries an unexpected live value %d", value)
+	if values != 13 {
+		t.Errorf("default profile fit values = %d, want the 13-value ladder", values)
 	}
 
 	// Values belong to the default profile only, and stay in range.
@@ -459,24 +422,58 @@ func TestMigrationPlacesDefaultValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	if outside != 0 {
-		t.Errorf("%d seeded values are outside −100..100", outside)
+		t.Errorf("%d values are outside −100..100", outside)
 	}
 
-	var live, window int
-	for axis, dst := range map[string]*int{"live": &live, "window": &window} {
-		if err := sqlDB.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM search_profile_places WHERE axis = ?`, axis).Scan(dst); err != nil {
+	// No city or timezone stores a row.
+	var derived int
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM search_profile_places v
+		 JOIN places p ON p.id = v.place_id
+		 WHERE p.kind IN ('city', 'timezone')`).Scan(&derived); err != nil {
+		t.Fatal(err)
+	}
+	if derived != 0 {
+		t.Errorf("%d city/timezone rows store an explicit value", derived)
+	}
+
+	// The ladder is exactly the explicit set.
+	want := map[string]int{
+		"France": 50, "Europe": 35, "EMEA": 35, "United Kingdom": 25,
+		"Switzerland": 25, "Globe": 20, "APAC": 0, "LATAM": 0,
+		"North America": 0, "Asia": 0, "Oceania": 0, "United States": 0,
+		"Canada": 0,
+	}
+	rows, err := sqlDB.QueryContext(ctx,
+		`SELECT p.name, v.value FROM search_profile_places v
+		 JOIN places p ON p.id = v.place_id
+		 JOIN search_profiles s ON s.id = v.profile_id AND s.is_default = 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	for rows.Next() {
+		var name string
+		var value int
+		if err := rows.Scan(&name, &value); err != nil {
 			t.Fatal(err)
 		}
+		seen[name] = true
+		if want[name] != value {
+			t.Errorf("%s value = %d, want %d", name, value, want[name])
+		}
 	}
-	if live != 63 || window != 9 {
-		t.Errorf("seeded live/window values = %d/%d, want 63/9", live, window)
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	for name := range want {
+		if !seen[name] {
+			t.Errorf("ladder place %s has no explicit value", name)
+		}
 	}
 }
 
-// TestMigrationPlacesFromLegacyDatabase upgrades a database shaped like the
-// live one before 0024: offers and legacy term rows are untouched, the new
-// tables are created and only the default profile receives seeded values.
 func TestMigrationPlacesFromLegacyDatabase(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "legacy.db")
@@ -577,8 +574,8 @@ func TestMigrationPlacesFromLegacyDatabase(t *testing.T) {
 		Scan(&defaultValues); err != nil {
 		t.Fatal(err)
 	}
-	if defaultValues != 72 {
-		t.Errorf("default profile place values = %d, want 72", defaultValues)
+	if defaultValues != 13 {
+		t.Errorf("default profile place values = %d, want 13", defaultValues)
 	}
 	if err := sqlDB.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM search_profile_places WHERE profile_id = ?`, customID).

@@ -239,7 +239,7 @@ export function eventTimestamp(date: string, time: string): string {
 
 // reasonsText renders the profile evidence that produced one affinity as a
 // badge tooltip. Title terms show bucket and weight; location reasons group
-// the resolved alternatives, mark the winner with its axis and value, and
+// the resolved alternatives, mark the winner with its value and policy, and
 // list the unmapped text and fallback source.
 export function reasonsText(reasons: MatchReasons | null | undefined, kind: 'title' | 'location'): string {
   if (kind === 'title') {
@@ -258,11 +258,11 @@ export function reasonsText(reasons: MatchReasons | null | undefined, kind: 'tit
     const winner =
       location.winner?.alternative === alt.alternative &&
       location.winner.place === alt.place &&
-      location.winner.axis === alt.axis
+      location.winner.value === alt.value
     const marker = winner ? '* ' : '  '
-    const policy = winner ? ` [${remoteLabel(location.winner!.policy)}]` : ''
+    const policy = ` [${remoteLabel(alt.policy)}]`
     lines.push(
-      `${marker}${alt.alternative} — ${alt.place} (${alt.axis} ${alt.value >= 0 ? '+' : ''}${alt.value})${policy}`,
+      `${marker}${alt.alternative} — ${alt.place} (${alt.value >= 0 ? '+' : ''}${alt.value})${policy}`,
     )
   }
   if (location.unmapped.length > 0) {

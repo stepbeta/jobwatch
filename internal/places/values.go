@@ -6,54 +6,42 @@ import (
 	"github.com/stepbeta/jobwatch/internal/model"
 )
 
-// PlaceValue is one absolute value for a profile, place and axis.
+// PlaceValue is one absolute employment-fit value for a profile and place.
 type PlaceValue = model.PlaceValue
 
 // Values holds the place values of one profile. A missing key means the
-// place has no explicit value on that axis and falls back to its nearest
-// ancestor.
-type Values map[int64]map[Axis]int
+// place has no explicit value and falls back to its nearest ancestor.
+type Values map[int64]int
 
-// NewValues builds a value set, rejecting unknown axes, values outside
-// −100..100 and two values for the same place and axis.
+// NewValues builds a value set, rejecting values outside −100..100 and two
+// values for the same place.
 func NewValues(rows []PlaceValue) (Values, error) {
 	out := make(Values, len(rows))
 	for _, r := range rows {
-		if !r.Axis.Valid() {
-			return nil, fmt.Errorf("place %d has unknown axis %q", r.PlaceID, r.Axis)
-		}
 		if r.Value < -100 || r.Value > 100 {
-			return nil, fmt.Errorf("place %d %s value %d is outside −100..100", r.PlaceID, r.Axis, r.Value)
+			return nil, fmt.Errorf("place %d value %d is outside −100..100", r.PlaceID, r.Value)
 		}
-		if _, ok := out[r.PlaceID]; !ok {
-			out[r.PlaceID] = make(map[Axis]int, 2)
+		if _, dup := out[r.PlaceID]; dup {
+			return nil, fmt.Errorf("place %d has two values", r.PlaceID)
 		}
-		if _, dup := out[r.PlaceID][r.Axis]; dup {
-			return nil, fmt.Errorf("place %d has two %s values", r.PlaceID, r.Axis)
-		}
-		out[r.PlaceID][r.Axis] = r.Value
+		out[r.PlaceID] = r.Value
 	}
 	return out, nil
 }
 
-// Value returns the contribution of placeID on axis: the value of the
-// nearest place in its ancestor-or-self chain that has an explicit value
-// on that axis. Values are never added. It returns false when neither the
-// place nor any ancestor has a value on that axis.
-func (v *Vocabulary) Value(values Values, placeID int64, axis Axis) (int, bool) {
-	if !axis.Valid() {
-		return 0, false
-	}
+// Value returns the contribution of placeID: the value of the nearest
+// place in its ancestor-or-self chain that has an explicit value. Values
+// are never added. It returns false when neither the place nor any
+// ancestor has a value.
+func (v *Vocabulary) Value(values Values, placeID int64) (int, bool) {
 	cur := placeID
 	for {
 		p, ok := v.byID[cur]
 		if !ok {
 			return 0, false
 		}
-		if byAxis, ok := values[cur]; ok {
-			if value, ok := byAxis[axis]; ok {
-				return value, true
-			}
+		if value, ok := values[cur]; ok {
+			return value, true
 		}
 		if p.ParentID == nil {
 			return 0, false

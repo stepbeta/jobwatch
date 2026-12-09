@@ -9,8 +9,7 @@ import (
 )
 
 // fixtureVocabulary mirrors the seeded graph on the places these tests
-// use. Europe carries both axes; cities and countries live only; CET and
-// the globe window only.
+// use: cities and timezones inherit one fit value through their parents.
 func fixtureVocabulary(t *testing.T) *places.Vocabulary {
 	t.Helper()
 	parent := func(id int64) *int64 { return &id }
@@ -25,7 +24,7 @@ func fixtureVocabulary(t *testing.T) *places.Vocabulary {
 		{ID: 8, ParentID: parent(7), Name: "London", Kind: places.KindCity},
 		{ID: 9, ParentID: parent(20), Name: "United States", Kind: places.KindCountry},
 		{ID: 10, ParentID: parent(9), Name: "New York", Kind: places.KindCity},
-		{ID: 11, ParentID: parent(1), Name: "Central European Time", Kind: places.KindTimezone},
+		{ID: 11, ParentID: parent(2), Name: "Central European Time", Kind: places.KindTimezone},
 		{ID: 13, ParentID: parent(2), Name: "Netherlands", Kind: places.KindCountry},
 		{ID: 14, ParentID: parent(13), Name: "Amsterdam", Kind: places.KindCity},
 		{ID: 15, ParentID: parent(2), Name: "Ireland", Kind: places.KindCountry},
@@ -74,21 +73,13 @@ func fixtureVocabulary(t *testing.T) *places.Vocabulary {
 // seeded graph (Paris adds France's value, Berlin adds Germany's).
 func testProfile() model.SearchProfile {
 	v := []model.PlaceValue{
-		{PlaceID: 1, Axis: model.PlaceAxisWindow, Value: 10},
-		{PlaceID: 2, Axis: model.PlaceAxisLive, Value: 20},
-		{PlaceID: 2, Axis: model.PlaceAxisWindow, Value: 40},
-		{PlaceID: 3, Axis: model.PlaceAxisLive, Value: 35},
-		{PlaceID: 4, Axis: model.PlaceAxisLive, Value: 50},
-		{PlaceID: 5, Axis: model.PlaceAxisLive, Value: -20},
-		{PlaceID: 6, Axis: model.PlaceAxisLive, Value: -35},
-		{PlaceID: 7, Axis: model.PlaceAxisLive, Value: -20},
-		{PlaceID: 8, Axis: model.PlaceAxisLive, Value: -40},
-		{PlaceID: 9, Axis: model.PlaceAxisLive, Value: -35},
-		{PlaceID: 10, Axis: model.PlaceAxisLive, Value: -70},
-		{PlaceID: 11, Axis: model.PlaceAxisWindow, Value: 40},
-		{PlaceID: 13, Axis: model.PlaceAxisLive, Value: -15},
-		{PlaceID: 14, Axis: model.PlaceAxisLive, Value: -30},
-		{PlaceID: 21, Axis: model.PlaceAxisWindow, Value: 30},
+		{PlaceID: 1, Value: 20}, // globe
+		{PlaceID: 2, Value: 35}, // Europe
+		{PlaceID: 3, Value: 50}, // France
+		{PlaceID: 7, Value: 25}, // United Kingdom
+		{PlaceID: 9, Value: 0},  // United States
+		{PlaceID: 20, Value: 0}, // North America
+		{PlaceID: 21, Value: 0}, // APAC
 	}
 	return model.SearchProfile{
 		ID:          1,
@@ -177,20 +168,19 @@ func TestScoreLocationAlternatives(t *testing.T) {
 		location   string
 		wantScore  int
 		wantPlace  string
-		wantAxis   model.PlaceAxis
 		wantValue  int
 		wantPolicy model.RemotePolicy
 	}{
-		{"remote region", "Remote - Europe", 40, "Europe", model.PlaceAxisWindow, 40, model.RemoteFull},
-		{"remote country inherits region window", "Remote - France", 40, "France", model.PlaceAxisWindow, 40, model.RemoteFull},
-		{"onsite city", "Onsite - Paris", 50, "Paris", model.PlaceAxisLive, 50, model.RemoteOnsite},
-		{"hybrid city", "Hybrid - Paris", 50, "Paris", model.PlaceAxisLive, 50, model.RemoteHybrid},
-		{"unknown city uses live", "Paris", 50, "Paris", model.PlaceAxisLive, 50, model.RemoteUnknown},
-		{"unknown region takes the better axis", "Europe", 40, "Europe", model.PlaceAxisWindow, 40, model.RemoteUnknown},
-		{"unknown timezone uses window", "CET", 40, "Central European Time", model.PlaceAxisWindow, 40, model.RemoteUnknown},
-		{"unknown city does not borrow window", "Tokyo", 0, "Tokyo", "", 0, model.RemoteUnknown},
-		{"unknown incompatible city clamps", "Berlin", 0, "Berlin", model.PlaceAxisLive, -35, model.RemoteUnknown},
-		{"unmapped", "Atlantis", 0, "", "", 0, model.RemoteUnknown},
+		{"remote region", "Remote - Europe", 35, "Europe", 35, model.RemoteFull},
+		{"remote country inherits region", "Remote - France", 50, "France", 50, model.RemoteFull},
+		{"onsite city", "Onsite - Paris", 50, "Paris", 50, model.RemoteOnsite},
+		{"hybrid city", "Hybrid - Paris", 50, "Paris", 50, model.RemoteHybrid},
+		{"unknown city", "Paris", 50, "Paris", 50, model.RemoteUnknown},
+		{"unknown region", "Europe", 35, "Europe", 35, model.RemoteUnknown},
+		{"timezone inherits region", "CET", 35, "Central European Time", 35, model.RemoteUnknown},
+		{"distant country inherits zero", "Tokyo", 0, "Tokyo", 0, model.RemoteUnknown},
+		{"german city inherits Europe", "Berlin", 35, "Berlin", 35, model.RemoteUnknown},
+		{"unmapped", "Atlantis", 0, "", 0, model.RemoteUnknown},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ScoreLocation(tt.location, "", p, v)
@@ -209,10 +199,10 @@ func TestScoreLocationAlternatives(t *testing.T) {
 			if got.Winner == nil {
 				t.Fatalf("winner missing, got %+v", got)
 			}
-			if got.Winner.Place != tt.wantPlace || got.Winner.Axis != tt.wantAxis ||
+			if got.Winner.Place != tt.wantPlace ||
 				got.Winner.Value != tt.wantValue || got.Winner.Policy != tt.wantPolicy {
-				t.Errorf("winner = %+v, want place=%q axis=%q value=%d policy=%q",
-					got.Winner, tt.wantPlace, tt.wantAxis, tt.wantValue, tt.wantPolicy)
+				t.Errorf("winner = %+v, want place=%q value=%d policy=%q",
+					got.Winner, tt.wantPlace, tt.wantValue, tt.wantPolicy)
 			}
 		})
 	}
@@ -221,15 +211,15 @@ func TestScoreLocationAlternatives(t *testing.T) {
 func TestScoreLocationBestAlternative(t *testing.T) {
 	p := testProfile()
 	v := fixtureVocabulary(t)
-	got := ScoreLocation("Berlin, Germany; Remote - Europe", "", p, v)
-	if got.Score != 40 {
-		t.Errorf("score = %d, want 40 (%+v)", got.Score, got)
+	got := ScoreLocation("London, United Kingdom; Remote - Europe", "", p, v)
+	if got.Score != 35 {
+		t.Errorf("score = %d, want 35 (%+v)", got.Score, got)
 	}
 	if got.Winner == nil || got.Winner.Alternative != "Remote - Europe" || got.Winner.Place != "Europe" {
 		t.Fatalf("winner = %+v, want Remote - Europe", got.Winner)
 	}
 	if len(got.Alternatives) != 2 {
-		t.Errorf("alternatives = %+v, want Berlin and Remote - Europe", got.Alternatives)
+		t.Errorf("alternatives = %+v, want London and Remote - Europe", got.Alternatives)
 	}
 	if len(got.Unmapped) != 0 {
 		t.Errorf("unmapped = %v, want none", got.Unmapped)
@@ -268,14 +258,35 @@ func TestScoreLocationProperties(t *testing.T) {
 	stronger := p
 	stronger.Places = []model.PlaceValue{}
 	for _, value := range p.Places {
-		if value.PlaceID == 1 && value.Axis == model.PlaceAxisWindow {
+		if value.PlaceID == 1 {
 			continue
 		}
 		stronger.Places = append(stronger.Places, value)
 	}
-	stronger.Places = append(stronger.Places, model.PlaceValue{PlaceID: 1, Axis: model.PlaceAxisWindow, Value: 90})
+	stronger.Places = append(stronger.Places, model.PlaceValue{PlaceID: 1, Value: 90})
 	if got := ScoreLocation("Remote - Europe; Remote - worldwide", "", stronger, v).Score; got != 90 {
 		t.Errorf("score with a stronger alternative = %d, want 90", got)
+	}
+}
+
+func TestPolicyDoesNotChangePlaceScore(t *testing.T) {
+	p := testProfile()
+	v := fixtureVocabulary(t)
+	for _, pair := range [][2]string{
+		{"Remote - Europe", "Onsite - Europe"},
+		{"Remote - France", "Hybrid - France"},
+		{"Remote - Paris", "Onsite - Paris"},
+	} {
+		remote := ScoreLocation(pair[0], "", p, v)
+		onsite := ScoreLocation(pair[1], "", p, v)
+		if remote.Score != onsite.Score {
+			t.Errorf("%q scored %d but %q scored %d; policy must only be a filter",
+				pair[0], remote.Score, pair[1], onsite.Score)
+		}
+		if remote.Winner == nil || onsite.Winner == nil || remote.Winner.Value != onsite.Winner.Value {
+			t.Errorf("%q and %q produced different place values: %+v vs %+v",
+				pair[0], pair[1], remote.Winner, onsite.Winner)
+		}
 	}
 }
 
@@ -326,8 +337,8 @@ func TestScoreCombinesTheThreeSignals(t *testing.T) {
 	if got.TitleAffinity.Score != 85 {
 		t.Errorf("title affinity = %d, want 85", got.TitleAffinity.Score)
 	}
-	if got.LocationAffinity.Score != 40 {
-		t.Errorf("location affinity = %d, want 40 (matches %v)", got.LocationAffinity.Score, got.LocationAffinity.Matches)
+	if got.LocationAffinity.Score != 50 {
+		t.Errorf("location affinity = %d, want 50 (matches %v)", got.LocationAffinity.Score, got.LocationAffinity.Matches)
 	}
 	if got.RemotePolicy != model.RemoteFull {
 		t.Errorf("policy = %q, want remote", got.RemotePolicy)
@@ -369,7 +380,7 @@ func TestAffinityClamping(t *testing.T) {
 			{Affinity: model.AffinityTitle, Bucket: model.BucketStrongPositive, Term: "two", Weight: 80},
 		},
 		Places: []model.PlaceValue{
-			{PlaceID: 2, Axis: model.PlaceAxisWindow, Value: -100},
+			{PlaceID: 2, Value: -100},
 		},
 	}
 	if got := ScoreTitle("One Two", p); got.Score != 100 {
@@ -424,29 +435,18 @@ func TestRemoteAcceptedIsMembership(t *testing.T) {
 	}
 }
 
-// TestGoldenOffer4628 pins the reported offer with the seeded Europe
-// window value (15, not the illustrative 40): seven alternatives, the
-// remote Europe one wins on the window axis, and the unmapped segments are
-// reported rather than silently dropped.
+// TestGoldenOffer4628 pins the reported offer against the seeded ladder.
+// Amsterdam and Remote - Europe both score 35, and ties keep the earlier
+// alternative, so this test asserts the score rather than a winner name.
 func TestGoldenOffer4628(t *testing.T) {
 	location := "Amsterdam, Netherlands; Berlin, Germany; Germany; Israel; London, United Kingdom; Prague, Czech Republic; Remote - Europe; United Kingdom"
-	p := testProfile()
-	for i := range p.Places {
-		if p.Places[i].PlaceID == 2 && p.Places[i].Axis == model.PlaceAxisWindow {
-			p.Places[i].Value = 15
-		}
-	}
-	got := Score("Senior Site Reliability Engineer (SRE)", location, "", p, fixtureVocabulary(t))
+	got := Score("Senior Site Reliability Engineer (SRE)", location, "", testProfile(), fixtureVocabulary(t))
 	if got.RemotePolicy != model.RemoteFull {
 		t.Errorf("policy = %q, want remote", got.RemotePolicy)
 	}
 	la := got.LocationAffinity
-	if la.Score != 15 {
-		t.Errorf("location affinity = %d, want 15", la.Score)
-	}
-	if la.Winner == nil || la.Winner.Alternative != "Remote - Europe" ||
-		la.Winner.Place != "Europe" || la.Winner.Axis != model.PlaceAxisWindow || la.Winner.Value != 15 {
-		t.Errorf("winner = %+v, want Remote - Europe on window 15", la.Winner)
+	if la.Score != 35 {
+		t.Errorf("location affinity = %d, want 35", la.Score)
 	}
 	wantUnmapped := map[string]bool{"Israel": true, "Prague, Czech Republic": true}
 	if len(la.Unmapped) != len(wantUnmapped) {
@@ -460,8 +460,7 @@ func TestGoldenOffer4628(t *testing.T) {
 }
 
 // TestGoldenOffer4620 pins a single London alternative: it resolves
-// London, uses the live axis because the alternative states no remote
-// policy, and the negative value clamps to zero.
+// London and inherits the United Kingdom's 25.
 func TestGoldenOffer4620(t *testing.T) {
 	got := Score("Senior Product Manager, Search Infrastructure", "London, United Kingdom",
 		"This is a hybrid role, three days in the office.", testProfile(), fixtureVocabulary(t))
@@ -469,26 +468,25 @@ func TestGoldenOffer4620(t *testing.T) {
 		t.Errorf("policy = %q, want hybrid from the description", got.RemotePolicy)
 	}
 	la := got.LocationAffinity
-	if la.Score != 0 {
-		t.Errorf("location affinity = %d, want 0", la.Score)
+	if la.Score != 25 {
+		t.Errorf("location affinity = %d, want 25", la.Score)
 	}
 	if la.Winner == nil || la.Winner.Alternative != "London, United Kingdom" ||
-		la.Winner.Place != "London" || la.Winner.Axis != model.PlaceAxisLive || la.Winner.Value != -40 {
-		t.Errorf("winner = %+v, want London live -40", la.Winner)
+		la.Winner.Place != "London" || la.Winner.Value != 25 {
+		t.Errorf("winner = %+v, want London 25", la.Winner)
 	}
 }
 
 // TestGoldenAnywhereInTheWorld pins the common unrestricted location:
-// it resolves to the globe on the window axis at the seeded value.
+// it resolves to the globe at the seeded 20.
 func TestGoldenAnywhereInTheWorld(t *testing.T) {
 	got := Score("Site Reliability Engineer", "anywhere in the world", "", testProfile(), fixtureVocabulary(t))
 	la := got.LocationAffinity
-	if la.Score != 10 {
-		t.Errorf("location affinity = %d, want 10", la.Score)
+	if la.Score != 20 {
+		t.Errorf("location affinity = %d, want 20", la.Score)
 	}
-	if la.Winner == nil || la.Winner.Place != "Globe" ||
-		la.Winner.Axis != model.PlaceAxisWindow || la.Winner.Value != 10 {
-		t.Errorf("winner = %+v, want Globe on window 10", la.Winner)
+	if la.Winner == nil || la.Winner.Place != "Globe" || la.Winner.Value != 20 {
+		t.Errorf("winner = %+v, want Globe 20", la.Winner)
 	}
 }
 
@@ -517,8 +515,8 @@ func TestScoreLocationNilVocabulary(t *testing.T) {
 func TestLocationAffinityMatchesAreStable(t *testing.T) {
 	// The flat compatibility list names resolved places with their raw
 	// contribution and follows alternative order.
-	got := ScoreLocation("Berlin, Germany; Remote - Europe", "", testProfile(), fixtureVocabulary(t))
-	want := []Match{{Term: "Berlin", Weight: -35}, {Term: "Europe", Weight: 40}}
+	got := ScoreLocation("London, United Kingdom; Remote - Europe", "", testProfile(), fixtureVocabulary(t))
+	want := []Match{{Term: "London", Weight: 25}, {Term: "Europe", Weight: 35}}
 	if !reflect.DeepEqual(got.Matches, want) {
 		t.Errorf("Matches = %+v, want %+v", got.Matches, want)
 	}

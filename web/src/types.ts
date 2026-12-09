@@ -182,7 +182,6 @@ export interface MatchReason {
 }
 
 export type PlaceKind = 'globe' | 'region' | 'country' | 'city' | 'timezone'
-export type PlaceAxis = 'live' | 'window'
 
 export interface PlaceNode {
   id: number
@@ -195,14 +194,12 @@ export interface PlaceNode {
 
 export interface PlaceValue {
   place_id: number
-  axis: PlaceAxis
   value: number
 }
 
 export interface LocationWinner {
   alternative: string
   place: string
-  axis: PlaceAxis
   value: number
   policy: RemotePolicy
 }
@@ -210,8 +207,8 @@ export interface LocationWinner {
 export interface LocationAlternative {
   alternative: string
   place: string
-  axis: PlaceAxis
   value: number
+  policy: RemotePolicy
 }
 
 export interface LocationReasons {

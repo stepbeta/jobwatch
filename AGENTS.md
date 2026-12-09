@@ -65,7 +65,7 @@ internal/sources/    Fetcher interface + per-type adapters
 internal/scan/       scan pipeline + manual import + classifier backfill (uses db + sources + classify)
 internal/importmeta/ URL job-page metadata extraction for manual import
 internal/pdfmeta/    best-effort PDF metadata extraction for offer documents
-internal/places/     shared place vocabulary: hierarchy load/validation, alias resolution, per-axis value lookup
+internal/places/     shared place vocabulary: hierarchy load/validation, alias resolution, single fit value lookup
 internal/classify/   scoring engine + keyword tables
 internal/diff/       line diff for changed-offer snapshots
 internal/api/        REST handlers

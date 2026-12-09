@@ -25,9 +25,8 @@ type searchProfileRemoteJSON struct {
 }
 
 type searchProfilePlaceJSON struct {
-	PlaceID int64  `json:"place_id"`
-	Axis    string `json:"axis"`
-	Value   int    `json:"value"`
+	PlaceID int64 `json:"place_id"`
+	Value   int   `json:"value"`
 }
 
 type searchProfileJSON struct {
@@ -69,7 +68,7 @@ func searchProfileToJSON(p model.SearchProfile) searchProfileJSON {
 	}
 	for _, v := range p.Places {
 		out.Places = append(out.Places, searchProfilePlaceJSON{
-			PlaceID: v.PlaceID, Axis: string(v.Axis), Value: v.Value,
+			PlaceID: v.PlaceID, Value: v.Value,
 		})
 	}
 	return out
@@ -103,9 +102,8 @@ type searchProfileTermInput struct {
 }
 
 type searchProfilePlaceInput struct {
-	PlaceID int64  `json:"place_id"`
-	Axis    string `json:"axis"`
-	Value   int    `json:"value"`
+	PlaceID int64 `json:"place_id"`
+	Value   int   `json:"value"`
 }
 
 func (in searchProfileInput) profile(id int64) model.SearchProfile {
@@ -124,7 +122,6 @@ func (in searchProfileInput) profile(id int64) model.SearchProfile {
 		for _, v := range *in.Places {
 			p.Places = append(p.Places, model.PlaceValue{
 				PlaceID: v.PlaceID,
-				Axis:    model.PlaceAxis(v.Axis),
 				Value:   v.Value,
 			})
 		}

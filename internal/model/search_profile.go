@@ -165,28 +165,18 @@ func (p SearchProfile) Validate() error {
 		}
 		seen[key] = true
 	}
-	seenPlaces := map[struct {
-		id   int64
-		axis PlaceAxis
-	}]bool{}
+	seenPlaces := map[int64]bool{}
 	for _, v := range p.Places {
 		if v.PlaceID <= 0 {
 			return fmt.Errorf("place id %d is not positive", v.PlaceID)
 		}
-		if !v.Axis.Valid() {
-			return fmt.Errorf("invalid place axis %q for place %d", v.Axis, v.PlaceID)
-		}
 		if v.Value < -100 || v.Value > 100 {
-			return fmt.Errorf("place %d %s value %d is outside −100..100", v.PlaceID, v.Axis, v.Value)
+			return fmt.Errorf("place %d value %d is outside −100..100", v.PlaceID, v.Value)
 		}
-		key := struct {
-			id   int64
-			axis PlaceAxis
-		}{v.PlaceID, v.Axis}
-		if seenPlaces[key] {
-			return fmt.Errorf("place %d has two %s values", v.PlaceID, v.Axis)
+		if seenPlaces[v.PlaceID] {
+			return fmt.Errorf("place %d has two values", v.PlaceID)
 		}
-		seenPlaces[key] = true
+		seenPlaces[v.PlaceID] = true
 	}
 	for _, r := range p.Remote {
 		if !r.Policy.Valid() {

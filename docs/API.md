@@ -239,20 +239,20 @@ request without a reclassification pass.
     "title": "Site Reliability Engineer", "location": "Paris, France",
     "remote_policy": "remote", "remote_policy_accepted": true,
     "url": "https://boards.greenhouse.io/acme/jobs/7",
-    "title_affinity": 85, "location_affinity": 60,
+    "title_affinity": 85, "location_affinity": 50,
     "match_reasons": {
       "title": [
         { "term": "site reliability", "weight": 60, "bucket": "strong_positive" },
         { "term": "reliability", "weight": 25, "bucket": "mild_positive" }
       ],
       "location": {
-        "score": 60,
+        "score": 50,
         "winner": {
           "alternative": "Paris, France", "place": "Paris",
-          "axis": "live", "value": 60, "policy": "unknown"
+          "value": 50, "policy": "unknown"
         },
         "alternatives": [
-          { "alternative": "Paris, France", "place": "Paris", "axis": "live", "value": 60 }
+          { "alternative": "Paris, France", "place": "Paris", "value": 50, "policy": "unknown" }
         ],
         "unmapped": [],
         "source": "location"
@@ -278,8 +278,9 @@ profile on every read (0–100) and are never stored. `match_reasons.title`
 lists the profile terms that matched, with weight and bucket; neutral
 terms appear with weight 0. `match_reasons.location` is not a term list:
 it carries the score, the winning alternative (`alternative`, `place`,
-`axis`, `value`, `policy`), every resolved alternative, the unmapped
-alternatives and `source` (`location`, `description`, or `""`). The
+`value`, `policy`), every resolved alternative, the unmapped alternatives
+and `source` (`location`, `description`, or `""`). The value is the
+place's employment-fit contribution; the policy never changes it. The
 winner is `null` when nothing resolved. The legacy
 `title_confidence`, `location_confidence` and stored reason JSON are gone
 from the response.
@@ -774,8 +775,8 @@ unknown or malformed.
 
 ## Search profiles
 
-Profiles store weighted title terms, absolute place values on the `live`
-and `window` axes, the bucket scale and the accepted remote policies.
+Profiles store weighted title terms, absolute employment-fit place values,
+the bucket scale and the accepted remote policies.
 Title affinity and location affinity are computed from a profile at read
 time; changing a profile changes the next offer read with no
 reclassification. Offer queries use the default profile when `profile_id`
@@ -796,9 +797,9 @@ the database for rollback but are never returned, written or scored.
         "term": "platform engineer", "weight": 60, "sort_order": 0 }
     ],
     "places": [
-      { "place_id": 2, "axis": "live", "value": 15 },
-      { "place_id": 2, "axis": "window", "value": 15 },
-      { "place_id": 10, "axis": "live", "value": 35 }
+      { "place_id": 10, "value": 50 },
+      { "place_id": 2, "value": 35 },
+      { "place_id": 1, "value": 20 }
     ],
     "remote": [
       { "policy": "remote", "accepted": true },
@@ -814,8 +815,8 @@ the database for rollback but are never returned, written or scored.
 
 Ordered default first, then by name. `terms` contains title terms only
 (`affinity` is always `title` in a response). `places` is the profile's
-absolute value per place and axis; the seeded default profile has 72
-values. Use `GET /api/places` for names, kinds, aliases and the hierarchy.
+absolute employment-fit value per place; the seeded default profile has
+13 values. Use `GET /api/places` for names, kinds, aliases and the hierarchy.
 
 ### GET /api/search-profiles/:id
 
@@ -839,9 +840,9 @@ a read-modify-write round trip is valid.
     { "affinity": "title", "bucket": "positive", "term": "platform engineer", "weight": 60 }
   ],
   "places": [
-    { "place_id": 10, "axis": "live", "value": 40 },
-    { "place_id": 100, "axis": "live", "value": 60 },
-    { "place_id": 2, "axis": "window", "value": 15 }
+    { "place_id": 10, "value": 50 },
+    { "place_id": 100, "value": 60 },
+    { "place_id": 2, "value": 35 }
   ],
   "remote": [
     { "policy": "remote", "accepted": true },
@@ -861,10 +862,8 @@ a read-modify-write round trip is valid.
 - `400 validation_failed` for an empty name, an empty term, a duplicate
   term after normalization, a bucket outside the selected scale, a neutral
   term with a non-zero weight, a non-neutral term with weight 0, an
-  unknown policy, an unknown place id, an axis the place kind does not
-  carry (a city cannot use `window`, a timezone cannot use `live`), a
-  place value outside −100..100, or two values for the same place and
-  axis. The stored profile is unchanged.
+  unknown policy, an unknown place id, a place value outside −100..100,
+  or two values for the same place. The stored profile is unchanged.
 - `404 not_found` for an unknown id.
 
 ### GET /api/places

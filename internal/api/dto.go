@@ -100,7 +100,6 @@ type matchReasonsJSON struct {
 type locationWinnerJSON struct {
 	Alternative string `json:"alternative"`
 	Place       string `json:"place"`
-	Axis        string `json:"axis"`
 	Value       int    `json:"value"`
 	Policy      string `json:"policy"`
 }
@@ -108,8 +107,8 @@ type locationWinnerJSON struct {
 type locationAlternativeJSON struct {
 	Alternative string `json:"alternative"`
 	Place       string `json:"place"`
-	Axis        string `json:"axis"`
 	Value       int    `json:"value"`
+	Policy      string `json:"policy"`
 }
 
 type locationReasonsJSON struct {
@@ -211,7 +210,6 @@ func matchReasonsToJSON(res classify.Result) matchReasonsJSON {
 		out.Winner = &locationWinnerJSON{
 			Alternative: loc.Winner.Alternative,
 			Place:       loc.Winner.Place,
-			Axis:        string(loc.Winner.Axis),
 			Value:       loc.Winner.Value,
 			Policy:      string(loc.Winner.Policy),
 		}
@@ -220,8 +218,8 @@ func matchReasonsToJSON(res classify.Result) matchReasonsJSON {
 		out.Alternatives = append(out.Alternatives, locationAlternativeJSON{
 			Alternative: a.Alternative,
 			Place:       a.Place,
-			Axis:        string(a.Axis),
 			Value:       a.Value,
+			Policy:      string(a.Policy),
 		})
 	}
 	return matchReasonsJSON{Title: title, Location: out}

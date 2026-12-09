@@ -341,20 +341,21 @@ Built with React + TypeScript (Vite). The pages are:
   **Profile**, **Title terms**, **Places**, **Remote**, **Tracking** and
   **Layout** tabs. Profile holds the name, labels and 3/5 bucket scale;
   Title terms holds bucket plus numeric weight rows; Places renders the
-  shared place tree with `live` and `window` values, inherited values
-  shown muted with their ancestor, explicit values editable and
-  clearable, axis columns gated by place kind, and a non-blocking hint
-  when a child is weaker than its parent. Remote holds the accepted
-  policies; Tracking edits the application-age rules; Layout edits the
-  Offer page template. Switching tabs preserves unsaved edits, one
+  shared place tree with one employment-fit value per place, inherited
+  values shown muted with their ancestor, explicit values editable and
+  clearable, and a non-blocking hint when a child is weaker than its
+  parent. Remote holds the accepted policies; Tracking edits the
+  application-age rules; Layout edits the Offer page template. Switching tabs preserves unsaved edits, one
   **Save profile** applies every profile tab, and the active tab is kept
   in the URL as `?tab=<id>`; the old `tab=location` and
   `tab=description` URLs open Places. Validation switches to the first
-  offending tab and marks every invalid tab. Explanatory text states what
-  `live` and `window` answer, which policy selects which axis, why deeper
-  is stronger, that values inherit from the nearest ancestor, that they
-  affect location affinity only and never the remote policy, and that
-  unmapped text scores nothing. Saving applies to the next offer read.
+  offending tab and marks every invalid tab. Explanatory text states that
+  a value measures how plausible an employer based there is, that a higher
+  value is better, why deeper is stronger, that values inherit from the
+  nearest ancestor, that they affect location affinity only and never the
+  remote policy, that unmapped text scores nothing, and that the value
+  does not verify work authorization or in-country-only hiring. Saving
+  applies to the next offer read.
   **Tracking** edits one age rule per application state: a clock (**Time
   in state** or **Since last activity**), a warning threshold and a stale
   threshold in whole days, with its own **Save tracking rules** button.
@@ -502,12 +503,12 @@ when an offer is read, from the search profile:
 - **Location affinity** reads the location as top-level alternatives
   (`;`, `·`, `|`, `/`, parentheses; a comma or `" - "` binds a qualifier,
   so `Paris, France` and `Remote - Europe` stay whole). Each alternative
-  resolves to at most one place through the shared vocabulary, longest
-  related match first. A remote alternative reads the place's `window`
-  value, an onsite or hybrid alternative reads `live`, and an unknown
-  alternative reads only the axes its place kind allows. Values are
-  absolute and inherited from the nearest ancestor, never summed; the best
-  alternative wins and the score is clamped to 0–100. Description
+  resolves to at most one place through the shared vocabulary, most
+  specific related match first. Every alternative uses that place's single
+  employment-fit value; the detected remote policy is only an acceptance
+  filter and never changes the score. Values are absolute and inherited
+  from the nearest ancestor, never summed; the best alternative wins and
+  the score is clamped to 0–100. Description
   geography is scored only when the location resolves no place, and
   unmapped text scores nothing. Description phrases still drive the fixed
   remote detector; description places never do.

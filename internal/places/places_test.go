@@ -166,30 +166,27 @@ func TestValueLookup(t *testing.T) {
 	europe := mustResolve(t, v, "europe")
 
 	values := Values{
-		europe.ID: {AxisLive: 15, AxisWindow: 40},
-		france.ID: {AxisLive: 35},
-		paris.ID:  {AxisLive: 60},
+		europe.ID: 15,
+		france.ID: 35,
+		paris.ID:  60,
 	}
 
-	if got, ok := v.Value(values, paris.ID, AxisLive); !ok || got != 60 {
-		t.Errorf("explicit Paris live = %d (present %v), want 60", got, ok)
+	if got, ok := v.Value(values, paris.ID); !ok || got != 60 {
+		t.Errorf("explicit Paris value = %d (present %v), want 60", got, ok)
 	}
-	if got, ok := v.Value(values, berlin.ID, AxisLive); !ok || got != 15 {
-		t.Errorf("inherited Berlin live = %d (present %v), want Europe's 15", got, ok)
+	if got, ok := v.Value(values, berlin.ID); !ok || got != 15 {
+		t.Errorf("inherited Berlin value = %d (present %v), want Europe's 15", got, ok)
 	}
-	if got, ok := v.Value(values, paris.ID, AxisWindow); !ok || got != 40 {
-		t.Errorf("inherited Paris window = %d (present %v), want Europe's 40", got, ok)
+	if got, ok := v.Value(values, asia.ID); ok {
+		t.Errorf("Asia has value %d, want none", got)
 	}
-	if got, ok := v.Value(values, asia.ID, AxisLive); ok {
-		t.Errorf("Asia has live value %d, want none", got)
-	}
-	if got, ok := v.Value(values, cet.ID, AxisWindow); ok {
-		t.Errorf("CET has window value %d, want none", got)
+	if got, ok := v.Value(values, cet.ID); ok {
+		t.Errorf("CET has value %d, want none", got)
 	}
 
 	// A cleared explicit value falls back to the parent.
-	delete(values[paris.ID], AxisLive)
-	if got, ok := v.Value(values, paris.ID, AxisLive); !ok || got != 35 {
+	delete(values, paris.ID)
+	if got, ok := v.Value(values, paris.ID); !ok || got != 35 {
 		t.Errorf("Paris after clearing = %d (present %v), want France's 35", got, ok)
 	}
 }
@@ -200,10 +197,9 @@ func TestNewValuesValidation(t *testing.T) {
 		rows []PlaceValue
 		want string
 	}{
-		{"unknown axis", []PlaceValue{{PlaceID: 1, Axis: "remote", Value: 10}}, "unknown axis"},
-		{"too high", []PlaceValue{{PlaceID: 1, Axis: AxisLive, Value: 101}}, "outside"},
-		{"too low", []PlaceValue{{PlaceID: 1, Axis: AxisLive, Value: -101}}, "outside"},
-		{"duplicate", []PlaceValue{{PlaceID: 1, Axis: AxisLive, Value: 10}, {PlaceID: 1, Axis: AxisLive, Value: 20}}, "two live values"},
+		{"too high", []PlaceValue{{PlaceID: 1, Value: 101}}, "outside"},
+		{"too low", []PlaceValue{{PlaceID: 1, Value: -101}}, "outside"},
+		{"duplicate", []PlaceValue{{PlaceID: 1, Value: 10}, {PlaceID: 1, Value: 20}}, "two values"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := NewValues(tc.rows)
@@ -214,32 +210,14 @@ func TestNewValuesValidation(t *testing.T) {
 	}
 }
 
-func TestKindAxes(t *testing.T) {
-	for _, tc := range []struct {
-		kind Kind
-		axis Axis
-		want bool
-	}{
-		{KindCity, AxisLive, true},
-		{KindCity, AxisWindow, false},
-		{KindCountry, AxisLive, true},
-		{KindCountry, AxisWindow, false},
-		{KindTimezone, AxisWindow, true},
-		{KindTimezone, AxisLive, false},
-		{KindGlobe, AxisWindow, true},
-		{KindGlobe, AxisLive, false},
-		{KindRegion, AxisLive, true},
-		{KindRegion, AxisWindow, true},
-	} {
-		if got := tc.kind.Allows(tc.axis); got != tc.want {
-			t.Errorf("%s allows %s = %v, want %v", tc.kind, tc.axis, got, tc.want)
+func TestKindValid(t *testing.T) {
+	for _, kind := range []Kind{KindGlobe, KindRegion, KindCountry, KindCity, KindTimezone} {
+		if !kind.Valid() {
+			t.Errorf("%s reported invalid", kind)
 		}
 	}
 	if Kind("planet").Valid() {
 		t.Error("unknown kind reported valid")
-	}
-	if Axis("remote").Valid() {
-		t.Error("unknown axis reported valid")
 	}
 }
 

@@ -1,7 +1,7 @@
 // Package places owns JobWatch's place vocabulary: the single-parent
 // hierarchy of globe, regions, countries, cities and timezones, the
 // aliases that location text is matched against, and the lookup of the
-// per-profile absolute values on the live and window axes.
+// per-profile absolute employment-fit value.
 //
 // The package is pure once a vocabulary is loaded. It never touches the
 // database while resolving text or looking up a value; Load and
@@ -32,43 +32,6 @@ func (k Kind) Valid() bool {
 	switch k {
 	case KindGlobe, KindRegion, KindCountry, KindCity, KindTimezone:
 		return true
-	}
-	return false
-}
-
-// Axis is the value axis a place contribution is read from.
-type Axis = model.PlaceAxis
-
-const (
-	// AxisLive answers "would I be based there"; onsite and hybrid
-	// alternatives use it.
-	AxisLive = model.PlaceAxisLive
-	// AxisWindow answers "can I work from there"; remote alternatives
-	// use it.
-	AxisWindow = model.PlaceAxisWindow
-)
-
-// Axes returns the value axes a place of kind k may carry. Regions may
-// carry both; cities and countries carry live only; timezones and the
-// globe carry window only.
-func (k Kind) Axes() []Axis {
-	switch k {
-	case KindRegion:
-		return []Axis{AxisLive, AxisWindow}
-	case KindCountry, KindCity:
-		return []Axis{AxisLive}
-	case KindTimezone, KindGlobe:
-		return []Axis{AxisWindow}
-	}
-	return nil
-}
-
-// Allows reports whether a place of kind k may carry a value on axis.
-func (k Kind) Allows(axis Axis) bool {
-	for _, a := range k.Axes() {
-		if a == axis {
-			return true
-		}
 	}
 	return false
 }

@@ -41,9 +41,8 @@ function makeProfile(overrides: Partial<SearchProfile> = {}): SearchProfile {
       },
     ],
     places: [
-      { place_id: 2, axis: 'live', value: 20 },
-      { place_id: 2, axis: 'window', value: 40 },
-      { place_id: 3, axis: 'live', value: 35 },
+      { place_id: 2, value: 35 },
+      { place_id: 3, value: 50 },
     ],
     remote: [
       { policy: 'remote', accepted: true },
@@ -179,33 +178,28 @@ describe('SettingsPage', () => {
     expect(screen.getByText(/Positive title terms raise title affinity/)).toBeTruthy()
 
     await user.click(screen.getByRole('tab', { name: 'Places' }))
-    expect(screen.getByText(/Remote alternatives use the window value/)).toBeTruthy()
-    expect(screen.getByLabelText('France live value')).toHaveProperty('value', '35')
+    expect(screen.getByText(/employment-fit/)).toBeTruthy()
+    expect(screen.getByLabelText('France value')).toHaveProperty('value', '50')
 
     await user.click(screen.getByRole('tab', { name: 'Remote' }))
     expect(screen.getByText(/membership check, not a weighted score/)).toBeTruthy()
   })
 
-  it('browses the place tree with inherited values and axis gating', async () => {
+  it('browses the place tree with inherited values', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByDisplayValue('Default')
     await user.click(screen.getByRole('tab', { name: 'Places' }))
 
-    const france = screen.getByLabelText('France live value') as HTMLInputElement
-    expect(france.value).toBe('35')
-    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    const france = screen.getByLabelText('France value') as HTMLInputElement
+    expect(france.value).toBe('50')
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
     expect(paris.value).toBe('')
-    expect(paris.placeholder).toBe('35')
+    expect(paris.placeholder).toBe('50')
     const parisRow = paris.closest('tr') as HTMLElement
-    expect(within(parisRow).getByText(/inherited from France: 35/)).toBeTruthy()
-    expect(within(parisRow).getByText('—')).toBeTruthy()
-
-    expect(screen.getByLabelText('Central European Time window value')).toBeTruthy()
-    const cetRow = screen.getByLabelText('Central European Time window value').closest(
-      'tr',
-    ) as HTMLElement
-    expect(within(cetRow).getByText('—')).toBeTruthy()
+    expect(within(parisRow).getByText(/inherited from France: 50/)).toBeTruthy()
+    expect(screen.queryByText('live')).toBeNull()
+    expect(screen.queryByText('window')).toBeNull()
   })
 
   it('overrides and clears an inherited place value', async () => {
@@ -214,15 +208,15 @@ describe('SettingsPage', () => {
     await screen.findByDisplayValue('Default')
     await user.click(screen.getByRole('tab', { name: 'Places' }))
 
-    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
     fireEvent.change(paris, { target: { value: '50' } })
     expect(paris.value).toBe('50')
     const parisRow = paris.closest('tr') as HTMLElement
-    expect(within(parisRow).queryByText(/inherited from France: 35/)).toBeNull()
+    expect(within(parisRow).queryByText(/inherited from France: 50/)).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Clear Paris live value' }))
+    await user.click(screen.getByRole('button', { name: 'Clear Paris value' }))
     expect(paris.value).toBe('')
-    expect(within(parisRow).getByText(/inherited from France: 35/)).toBeTruthy()
+    expect(within(parisRow).getByText(/inherited from France: 50/)).toBeTruthy()
   })
 
   it('keeps a place edit when switching tabs', async () => {
@@ -231,12 +225,12 @@ describe('SettingsPage', () => {
     await screen.findByDisplayValue('Default')
     await user.click(screen.getByRole('tab', { name: 'Places' }))
 
-    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
     fireEvent.change(paris, { target: { value: '70' } })
     await user.click(screen.getByRole('tab', { name: 'Remote' }))
-    expect(screen.queryByLabelText('Paris live value')).toBeNull()
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
     await user.click(screen.getByRole('tab', { name: 'Places' }))
-    expect((screen.getByLabelText('Paris live value') as HTMLInputElement).value).toBe('70')
+    expect((screen.getByLabelText('Paris value') as HTMLInputElement).value).toBe('70')
   })
 
   it('explains both axes, inheritance and the effect on policy', async () => {
@@ -245,13 +239,13 @@ describe('SettingsPage', () => {
     await screen.findByDisplayValue('Default')
     await user.click(screen.getByRole('tab', { name: 'Places' }))
 
-    expect(screen.getByText(/would I be based there/)).toBeTruthy()
-    expect(screen.getByText(/can I work from there/)).toBeTruthy()
-    expect(screen.getByText(/Remote alternatives use the window value/)).toBeTruthy()
+    expect(screen.getByText(/employment-fit/)).toBeTruthy()
+    expect(screen.getByText(/A higher\s+value means a more plausible employer base/)).toBeTruthy()
     expect(screen.getByText(/deeper place should carry the stronger value/)).toBeTruthy()
     expect(screen.getByText(/inherits the nearest ancestor's value/)).toBeTruthy()
     expect(screen.getByText(/affect location affinity only and never change the detected remote policy/)).toBeTruthy()
     expect(screen.getByText(/matching no place scores nothing/)).toBeTruthy()
+    expect(screen.getByText(/does not verify work authorization or\s+whether the employer only hires in its own country/)).toBeTruthy()
   })
 
   it('warns when a child value is weaker than its parent but still saves', async () => {
@@ -260,16 +254,16 @@ describe('SettingsPage', () => {
     await screen.findByDisplayValue('Default')
     await user.click(screen.getByRole('tab', { name: 'Places' }))
 
-    const paris = screen.getByLabelText('Paris live value') as HTMLInputElement
+    const paris = screen.getByLabelText('Paris value') as HTMLInputElement
     fireEvent.change(paris, { target: { value: '10' } })
-    expect(screen.getByText(/Weaker than France \(35\)/)).toBeTruthy()
+    expect(screen.getByText(/Weaker than France \(50\)/)).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Save profile' }))
     await waitFor(() =>
       expect(api.replaceSearchProfile).toHaveBeenCalledWith(
         1,
         expect.objectContaining({
-          places: expect.arrayContaining([{ place_id: 4, axis: 'live', value: 10 }]),
+          places: expect.arrayContaining([{ place_id: 4, value: 10 }]),
         }),
       ),
     )
@@ -558,7 +552,7 @@ describe('SettingsPage', () => {
     vi.mocked(api.replaceSearchProfile).mockRejectedValue(
       new ApiError(
         'validation_failed',
-        'invalid search profile: city place "Paris" does not carry window values',
+        'invalid search profile: place "Paris" value 101 is outside −100..100',
         400,
       ),
     )
@@ -567,11 +561,11 @@ describe('SettingsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save profile' }))
 
-    expect(await screen.findByText(/does not carry window values/)).toBeTruthy()
+    expect(await screen.findByText(/outside −100\.\.100/)).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Places/ }).getAttribute('aria-selected')).toBe('true')
     expect(onNotice).toHaveBeenCalledWith(
       'error',
-      expect.stringContaining('does not carry window values'),
+      expect.stringContaining('outside −100..100'),
     )
   })
 })

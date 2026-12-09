@@ -268,8 +268,8 @@ func TestSearchProfilesCRUD(t *testing.T) {
 	if len(def.Terms) != 35 {
 		t.Errorf("default profile title terms = %d, want 35", len(def.Terms))
 	}
-	if len(def.Places) != 72 {
-		t.Errorf("default profile place values = %d, want 72", len(def.Places))
+	if len(def.Places) != 13 {
+		t.Errorf("default profile place values = %d, want 13", len(def.Places))
 	}
 	if !def.Accepts(model.RemoteFull) || !def.Accepts(model.RemoteUnknown) {
 		t.Error("default profile must accept remote and unknown")
@@ -417,8 +417,8 @@ func TestProfileLoadingIgnoresLegacyLocationTerms(t *testing.T) {
 		t.Fatalf("places.Load: %v", err)
 	}
 	withPlaces := classify.ScoreLocation("Paris, France", "", def, vocab)
-	if withPlaces.Score != 60 {
-		t.Errorf("place-based location score = %d, want 60 (%+v)", withPlaces.Score, withPlaces)
+	if withPlaces.Score != 50 {
+		t.Errorf("place-based location score = %d, want 50 (%+v)", withPlaces.Score, withPlaces)
 	}
 
 	// Without place values the legacy rows alone score nothing.
@@ -443,8 +443,8 @@ func TestPlaceValuesArePerProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := classify.ScoreLocation("Paris, France", "", def, vocab)
-	if before.Score != 60 {
-		t.Fatalf("default location score = %d, want 60", before.Score)
+	if before.Score != 50 {
+		t.Fatalf("default location score = %d, want 50", before.Score)
 	}
 
 	if _, err := sqlDB.ExecContext(ctx,
@@ -459,8 +459,8 @@ func TestPlaceValuesArePerProfile(t *testing.T) {
 	}
 	parisID, _, _, _ := placeByAlias(t, sqlDB, "paris")
 	if _, err := sqlDB.ExecContext(ctx,
-		`INSERT INTO search_profile_places(profile_id, place_id, axis, value)
-		 VALUES (?, ?, 'live', 5)`, otherID, parisID); err != nil {
+		`INSERT INTO search_profile_places(profile_id, place_id, value)
+		 VALUES (?, ?, 5)`, otherID, parisID); err != nil {
 		t.Fatal(err)
 	}
 	other, err := GetSearchProfile(ctx, sqlDB, otherID)
@@ -474,7 +474,7 @@ func TestPlaceValuesArePerProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := classify.ScoreLocation("Paris, France", "", again, vocab); got.Score != 60 {
-		t.Errorf("default location score after other change = %d, want 60", got.Score)
+	if got := classify.ScoreLocation("Paris, France", "", again, vocab); got.Score != 50 {
+		t.Errorf("default location score after other change = %d, want 50", got.Score)
 	}
 }

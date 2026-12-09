@@ -82,8 +82,8 @@ func TestSearchProfilePlaceValues(t *testing.T) {
 	rec := ts.do(t, "GET", "/api/search-profiles/1", nil)
 	wantCode(t, rec, 200)
 	before := decodeBody[profileResp](t, rec).Profile
-	if len(before.Places) != 72 {
-		t.Fatalf("seeded places = %d, want 72", len(before.Places))
+	if len(before.Places) != 13 {
+		t.Fatalf("seeded places = %d, want 13", len(before.Places))
 	}
 	if len(before.Terms) != 35 {
 		t.Errorf("seeded terms = %d, want 35 title terms", len(before.Terms))
@@ -94,13 +94,13 @@ func TestSearchProfilePlaceValues(t *testing.T) {
 		"name": "Places", "bucket_scale": "five",
 		"terms":  []map[string]any{},
 		"remote": []map[string]any{{"policy": "remote", "accepted": true}},
-		"places": []map[string]any{{"place_id": 10, "axis": "live", "value": 40}},
+		"places": []map[string]any{{"place_id": 10, "value": 40}},
 	})
 	wantCode(t, rec, 200)
 	updated := decodeBody[profileResp](t, rec).Profile
 	if len(updated.Places) != 1 || updated.Places[0].PlaceID != 10 ||
-		updated.Places[0].Axis != "live" || updated.Places[0].Value != 40 {
-		t.Errorf("updated places = %+v, want France live 40", updated.Places)
+		updated.Places[0].Value != 40 {
+		t.Errorf("updated places = %+v, want France 40", updated.Places)
 	}
 
 	// Omitting places on a later update keeps them.
@@ -112,26 +112,26 @@ func TestSearchProfilePlaceValues(t *testing.T) {
 	wantCode(t, rec, 200)
 	kept := decodeBody[profileResp](t, rec).Profile
 	if len(kept.Places) != 1 || kept.Places[0].Value != 40 {
-		t.Errorf("places after omitted field = %+v, want France live 40 kept", kept.Places)
+		t.Errorf("places after omitted field = %+v, want France 40 kept", kept.Places)
 	}
 
-	// A city cannot carry a window value.
+	// An unknown place is rejected.
 	rec = ts.do(t, "PUT", "/api/search-profiles/1", map[string]any{
-		"name": "Bad axis", "bucket_scale": "five",
-		"places": []map[string]any{{"place_id": 100, "axis": "window", "value": 10}},
+		"name": "Bad place", "bucket_scale": "five",
+		"places": []map[string]any{{"place_id": 9999, "value": 10}},
 	})
 	wantErrorCode(t, rec, 400, "validation_failed")
 	// Values stay inside −100..100.
 	rec = ts.do(t, "PUT", "/api/search-profiles/1", map[string]any{
 		"name": "Bad value", "bucket_scale": "five",
-		"places": []map[string]any{{"place_id": 10, "axis": "live", "value": 101}},
+		"places": []map[string]any{{"place_id": 10, "value": 101}},
 	})
 	wantErrorCode(t, rec, 400, "validation_failed")
 	// The rejected updates left the stored places unchanged.
 	rec = ts.do(t, "GET", "/api/search-profiles/1", nil)
 	wantCode(t, rec, 200)
 	if got := decodeBody[profileResp](t, rec).Profile.Places; len(got) != 1 || got[0].Value != 40 {
-		t.Errorf("places after rejected updates = %+v, want France live 40", got)
+		t.Errorf("places after rejected updates = %+v, want France 40", got)
 	}
 }
 
@@ -142,15 +142,15 @@ func TestChangingProfilePlaceValueChangesAffinity(t *testing.T) {
 
 	rec := ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
 	wantCode(t, rec, 200)
-	if got := decodeBody[offerDetailResp](t, rec).Offer.LocationAffinity; got != 60 {
-		t.Fatalf("location affinity before = %d, want 60", got)
+	if got := decodeBody[offerDetailResp](t, rec).Offer.LocationAffinity; got != 50 {
+		t.Fatalf("location affinity before = %d, want 50", got)
 	}
 
 	rec = ts.do(t, "PUT", "/api/search-profiles/1", map[string]any{
 		"name": "Places", "bucket_scale": "five",
 		"terms":  []map[string]any{},
 		"remote": []map[string]any{{"policy": "remote", "accepted": true}},
-		"places": []map[string]any{{"place_id": 100, "axis": "live", "value": 80}},
+		"places": []map[string]any{{"place_id": 100, "value": 80}},
 	})
 	wantCode(t, rec, 200)
 
@@ -173,8 +173,8 @@ func TestLegacyProfileTermsDoNotChangeScoring(t *testing.T) {
 	rec := ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
 	wantCode(t, rec, 200)
 	before := decodeBody[offerDetailResp](t, rec).Offer.LocationAffinity
-	if before != 60 {
-		t.Fatalf("location affinity before = %d, want 60", before)
+	if before != 50 {
+		t.Fatalf("location affinity before = %d, want 50", before)
 	}
 
 	// A client still sending a legacy location term must not change the
@@ -212,17 +212,15 @@ func TestOfferReasonPayload4628(t *testing.T) {
 	rec := ts.do(t, "GET", "/api/offers/"+itoa(offer.ID), nil)
 	wantCode(t, rec, 200)
 	got := decodeBody[offerDetailResp](t, rec).Offer
-	if got.LocationAffinity != 15 {
-		t.Errorf("location_affinity = %d, want 15", got.LocationAffinity)
+	if got.LocationAffinity != 35 {
+		t.Errorf("location_affinity = %d, want 35", got.LocationAffinity)
 	}
 	loc := got.MatchReasons.Location
-	if loc.Score != 15 || loc.Source != "location" {
-		t.Errorf("location reasons = %+v, want score 15 from location", loc)
+	if loc.Score != 35 || loc.Source != "location" {
+		t.Errorf("location reasons = %+v, want score 35 from location", loc)
 	}
-	if loc.Winner == nil ||
-		loc.Winner.Alternative != "Remote - Europe" || loc.Winner.Place != "Europe" ||
-		loc.Winner.Axis != "window" || loc.Winner.Value != 15 || loc.Winner.Policy != "remote" {
-		t.Errorf("winner = %+v, want Remote - Europe on window 15", loc.Winner)
+	if loc.Winner == nil || loc.Winner.Value != 35 {
+		t.Errorf("winner = %+v, want a 35 point alternative", loc.Winner)
 	}
 	if len(loc.Alternatives) < 5 {
 		t.Errorf("alternatives = %+v, want the resolved list", loc.Alternatives)
@@ -230,7 +228,7 @@ func TestOfferReasonPayload4628(t *testing.T) {
 	foundEurope := false
 	for _, alt := range loc.Alternatives {
 		if alt.Alternative == "Remote - Europe" && alt.Place == "Europe" &&
-			alt.Axis == "window" && alt.Value == 15 {
+			alt.Value == 35 {
 			foundEurope = true
 		}
 	}

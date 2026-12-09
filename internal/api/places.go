@@ -36,23 +36,17 @@ func placeToJSON(v *places.Vocabulary, p places.Place) placeJSON {
 	return out
 }
 
-// validatePlaceValues rejects an unknown place, an axis the place kind
-// does not allow, or a value outside −100..100. Duplicate place/axis rows
-// are rejected by model.SearchProfile.Validate.
+// validatePlaceValues rejects an unknown place or a value outside
+// −100..100. Duplicate place rows are rejected by
+// model.SearchProfile.Validate.
 func validatePlaceValues(v *places.Vocabulary, values []model.PlaceValue) error {
 	for _, value := range values {
 		place, ok := v.PlaceByID(value.PlaceID)
 		if !ok {
 			return fmt.Errorf("place %d does not exist", value.PlaceID)
 		}
-		if !value.Axis.Valid() {
-			return fmt.Errorf("invalid axis %q for place %s", value.Axis, place.Name)
-		}
-		if !place.Kind.Allows(value.Axis) {
-			return fmt.Errorf("%s place %q does not carry %s values", place.Kind, place.Name, value.Axis)
-		}
 		if value.Value < -100 || value.Value > 100 {
-			return fmt.Errorf("place %q %s value %d is outside −100..100", place.Name, value.Axis, value.Value)
+			return fmt.Errorf("place %q value %d is outside −100..100", place.Name, value.Value)
 		}
 	}
 	return nil

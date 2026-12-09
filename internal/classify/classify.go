@@ -5,13 +5,14 @@
 // and profile always produce the same output.
 //
 // Title terms are stored per profile in search_profile_terms. Location
-// affinity is computed from the profile's absolute place values on the
-// live and window axes: each location alternative is resolved to one
-// place, scored on the axis its own policy selects, and the best
-// alternative wins. Description geography is used only when the location
-// resolves no place. Legacy location and description term rows are
-// ignored. The remote phrase lists are fixed; the user selects which
-// derived policies are acceptable.
+// affinity is computed from the profile's absolute employment-fit place
+// values: each location alternative is resolved to one place and scored
+// with that place's value, and the best alternative wins. The detected
+// remote policy is only an acceptance gate and never changes the score.
+// Description geography is used only when the location resolves no place.
+// Legacy location and description term rows are ignored. The remote
+// phrase lists are fixed; the user selects which derived policies are
+// acceptable.
 package classify
 
 import (
@@ -36,12 +37,12 @@ type Affinity struct {
 }
 
 // LocationMatch is the evidence for one location alternative that
-// resolved a place. Alternative is the text as written, Value the raw
-// contribution before the final clamp.
+// resolved a place. Alternative is the text as written, Value the
+// employment-fit contribution before the final clamp, Policy the
+// detected policy (metadata only; it never changes Value).
 type LocationMatch struct {
 	Alternative string
 	Place       string
-	Axis        model.PlaceAxis
 	Value       int
 	Policy      model.RemotePolicy
 }
@@ -70,9 +71,8 @@ type Result struct {
 
 // Score computes the three signals for one offer. location and
 // description may be empty; the description contributes to location
-// affinity only when the location resolves no place, and never to the
-// place values or the axis selection. vocab is the shared place graph;
-// a nil vocabulary scores no location affinity.
+// affinity only when the location resolves no place. vocab is the shared
+// place graph; a nil vocabulary scores no location affinity.
 func Score(title, location, description string, p model.SearchProfile, vocab *places.Vocabulary) Result {
 	return Result{
 		TitleAffinity:    ScoreTitle(title, p),
@@ -99,11 +99,11 @@ func ScoreTitle(title string, p model.SearchProfile) Affinity {
 
 // ScoreLocation scores each location alternative independently and
 // returns the best one, clamped to 0..100. Each alternative resolves to
-// exactly one place. A remote alternative reads the window axis, an
-// onsite or hybrid one reads live, and an unknown one takes the better
-// axis its place kind allows. Description geography is scored with the
-// same place model only when no location alternative resolved a place;
-// it never changes the remote policy.
+// exactly one place and uses that place's single employment-fit value
+// (nearest ancestor if it has none). The policy is only metadata here; a
+// remote and an onsite offer in the same place score identically.
+// Description geography is scored only when no location alternative
+// resolved a place; it never changes the remote policy.
 func ScoreLocation(location, description string, p model.SearchProfile, vocab *places.Vocabulary) LocationAffinity {
 	if vocab == nil {
 		return LocationAffinity{Source: ""}
@@ -144,11 +144,10 @@ func scoreAlternatives(alternatives []string, values places.Values, vocab *place
 		if source == "location" {
 			policy = detectPolicy(alternative)
 		}
-		axis, value, _ := contribution(vocab, values, place, policy)
+		value, _ := vocab.Value(values, place.ID)
 		out.Alternatives = append(out.Alternatives, LocationMatch{
 			Alternative: alternative,
 			Place:       place.Name,
-			Axis:        axis,
 			Value:       value,
 			Policy:      policy,
 		})
@@ -167,36 +166,6 @@ func scoreAlternatives(alternatives []string, values places.Values, vocab *place
 	out.Winner = &best
 	out.Score = clamp(best.Value)
 	return out
-}
-
-// contribution reads the place value on the axis selected by policy. An
-// unknown policy considers only the axes the place kind allows and takes
-// the higher value, so a city never borrows a region's window value.
-func contribution(vocab *places.Vocabulary, values places.Values, place places.Place, policy model.RemotePolicy) (model.PlaceAxis, int, bool) {
-	switch policy {
-	case model.RemoteFull:
-		value, ok := vocab.Value(values, place.ID, places.AxisWindow)
-		return model.PlaceAxisWindow, value, ok
-	case model.RemoteHybrid, model.RemoteOnsite:
-		value, ok := vocab.Value(values, place.ID, places.AxisLive)
-		return model.PlaceAxisLive, value, ok
-	default:
-		// An unknown alternative reads only the axes its place kind
-		// allows. A city never borrows its region's window value, so no
-		// fallback to the other axis is applied.
-		var bestAxis model.PlaceAxis
-		best, found := 0, false
-		for _, axis := range place.Kind.Axes() {
-			value, ok := vocab.Value(values, place.ID, axis)
-			if !ok {
-				continue
-			}
-			if !found || value > best {
-				bestAxis, best, found = axis, value, true
-			}
-		}
-		return bestAxis, best, found
-	}
 }
 
 // DeriveRemotePolicy is the fixed detector: it produces the offer fact

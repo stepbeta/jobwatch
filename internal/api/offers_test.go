@@ -64,7 +64,7 @@ func TestListOffers(t *testing.T) {
 		{"offer state", "/api/offers?offer_state=active", 4, 4},
 		{"remote policy", "/api/offers?remote_policy=remote", 2, 2},
 		{"min title affinity", "/api/offers?min_title_affinity=85", 2, 2},
-		{"min location affinity", "/api/offers?min_location_affinity=35", 2, 2},
+		{"min location affinity", "/api/offers?min_location_affinity=35", 3, 3},
 		{"remote accepted", "/api/offers?remote_accepted=true", 2, 2},
 		{"remote not accepted", "/api/offers?remote_accepted=false", 2, 2},
 		{"company", "/api/offers?company_id=2", 2, 2},
@@ -1002,8 +1002,8 @@ func TestImportComputesAffinityAtReadTime(t *testing.T) {
 	if o.Title != "Platform Engineer" || o.TitleAffinity != 85 {
 		t.Errorf("offer = %+v", o)
 	}
-	if o.LocationAffinity != 15 {
-		t.Errorf("location_affinity = %d, want 15", o.LocationAffinity)
+	if o.LocationAffinity != 50 {
+		t.Errorf("location_affinity = %d, want 50", o.LocationAffinity)
 	}
 	if o.RemotePolicy != "remote" || !o.RemotePolicyAccepted {
 		t.Errorf("remote policy = %q accepted=%v, want remote/accepted", o.RemotePolicy, o.RemotePolicyAccepted)

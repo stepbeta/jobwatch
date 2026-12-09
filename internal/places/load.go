@@ -76,8 +76,8 @@ func Load(ctx context.Context, q Querier) (*Vocabulary, error) {
 // LoadValues reads one profile's absolute place values.
 func LoadValues(ctx context.Context, q Querier, profileID int64) (Values, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT place_id, axis, value FROM search_profile_places
-		 WHERE profile_id = ? ORDER BY place_id, axis`, profileID)
+		`SELECT place_id, value FROM search_profile_places
+		 WHERE profile_id = ? ORDER BY place_id`, profileID)
 	if err != nil {
 		return nil, fmt.Errorf("load place values of profile %d: %w", profileID, err)
 	}
@@ -85,11 +85,9 @@ func LoadValues(ctx context.Context, q Querier, profileID int64) (Values, error)
 	values := []PlaceValue{}
 	for rows.Next() {
 		var v PlaceValue
-		var axis string
-		if err := rows.Scan(&v.PlaceID, &axis, &v.Value); err != nil {
+		if err := rows.Scan(&v.PlaceID, &v.Value); err != nil {
 			return nil, fmt.Errorf("scan place value: %w", err)
 		}
-		v.Axis = Axis(axis)
 		values = append(values, v)
 	}
 	if err := rows.Err(); err != nil {

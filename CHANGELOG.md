@@ -113,6 +113,23 @@
 - `docs/ARCHITECTURE.md`, `docs/USAGE.md` and `docs/DATA-MODEL.md` now
   describe the Places editor and per-alternative classification instead
   of the removed location/description term tabs and sum.
+- Place values collapsed from the two `live`/`window` axes to one
+  employment-fit value. Migration 0025 rebuilds `search_profile_places` as
+  `(profile_id, place_id, value)`, moves the timezones under Europe, and
+  reseeds the default profile with the 13-value ladder (France 50,
+  Europe/EMEA 35, UK/Switzerland 25, globe 20, distant regions and
+  countries 0). Cities, timezones and most countries inherit.
+- Location affinity is the maximum place fit; the detected remote policy
+  is only an acceptance filter and never changes the score. Ties keep the
+  earlier alternative, so 4628 reports 35 with Amsterdam first, 4620 is
+  25, and `anywhere in the world` is the globe's 20.
+- Profile payloads, the Places editor and location reasons now carry one
+  `value` and no axis; the explanation covers employment fit, inheritance,
+  deeper-is-stronger, the affinity-only effect, unmapped text and the
+  eligibility caveat.
+- Corpus run on a copy of the 4,989-offer database: average affinity 23.8,
+  zero 1,581, 35–69 2,148; no offer, company or provenance row changed and
+  stored policy mismatches were 0.
 
 ### Repository security hardening
 

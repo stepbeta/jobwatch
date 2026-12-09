@@ -35,7 +35,8 @@ use CHECK constraints for their small fixed vocabularies.
 | 0021 | `0021_backfill_source_company.sql` | OpenSpec change `source-company-attribution`: data-only, idempotent backfill of `sources.config_json.company` for sources without a declaration whose usable offers all resolve to exactly one company. The company's display name is copied with `json_set`; malformed config and existing declarations are skipped, and sources with no offers or several companies are unchanged. Every other config key is preserved |
 | 0022 | `0022_offer_visibility.sql` | OpenSpec change `offers-focus`: additive `ALTER TABLE job_offers ADD COLUMN hidden_at TEXT`. NULL means visible; a value is the UTC RFC3339 time the user hid the offer. Existing rows read as visible. The column is independent of `offer_state` and `application_state` |
 | 0023 | `0023_drop_fts.sql` | OpenSpec change `offers-substring-search`: drops the `job_offers_fts` and `notes_fts` FTS5 tables and their six triggers. The base tables keep every row. Dropping a table only frees pages; `jobwatch vacuum` reclaims the file space. Rollback is the pre-migration backup |
-| 0024 | `0024_place_hierarchy.sql` | OpenSpec change `location-place-hierarchy`: creates the shared place vocabulary `places` (single-parent tree, `kind` checked, one root), `place_aliases` (unique normalized alias) and `search_profile_places` (one absolute value per profile, place and axis, bounded to −100..100); seeds 71 places, 83 aliases and the default profile's 72 values from the 0015 location and description terms. Additive: legacy term rows stay in place and are no longer read |
+| 0024 | `0024_place_hierarchy.sql` | OpenSpec change `location-place-hierarchy`: creates the shared place vocabulary `places` (single-parent tree, `kind` checked, one root), `place_aliases` (unique normalized alias) and the first `search_profile_places` value table; seeds 71 places and 83 aliases from the 0015 terms. Additive: legacy term rows stay in place and are no longer read |
+| 0025 | `0025_single_fit_value.sql` | OpenSpec change `location-place-hierarchy`, group 9: rebuilds `search_profile_places` as one `fit` value per profile and place (no axis column), moves the timezone nodes under Europe, and reseeds the default profile with the 13-value ladder (France 50, Europe/EMEA 35, UK/Switzerland 25, globe 20, distant regions/countries 0). Rollback requires the pre-migration backup |
 
 Migration 0012 runs on a pinned connection with `foreign_keys=OFF` so it
 can rebuild `job_offers` without `DROP TABLE` cascading into events,
@@ -385,10 +386,9 @@ children.
 The 0024 seed has 71 places: Globe (root), seven regions (Europe, EMEA,
 APAC, LATAM, North America, Asia, Oceania), 19 countries, 40 cities and
 four timezones. Asia and Oceania hang under APAC; Europe, EMEA, APAC and
-LATAM are direct children of Globe. North America, Asia and Oceania have
-no explicit value: inheritance makes North America use the globe's
-`window` 10 and Asia/Oceania use APAC's `live`/`window` −35, adding
-nothing of their own.
+LATAM are direct children of Globe; the four timezones hang under Europe.
+North America, Asia and Oceania carry an explicit fit of 0, so an unknown
+country in those regions does not inherit the globe's 20.
 
 ### place_aliases
 
@@ -412,42 +412,30 @@ one node: `europe` / `european union` / `eu`; `worldwide` / `global` /
 
 ### search_profile_places
 
-The per-profile values that location affinity is built from. The
-hierarchy is shared; these values are not.
+The per-profile employment-fit values that location affinity is built
+from. The hierarchy is shared; these values are not.
 
 | Column | Type | Notes |
 |---|---|---|
 | profile_id | INTEGER NOT NULL → search_profiles ON DELETE CASCADE | |
 | place_id | INTEGER NOT NULL → places ON DELETE CASCADE | |
-| axis | TEXT NOT NULL | `live` (willingness to be based there) or `window` (ability to work from there); CHECK |
-| value | INTEGER NOT NULL | absolute contribution, −100..100; CHECK |
+| value | INTEGER NOT NULL | employment fit, −100..100; CHECK |
 
-`PRIMARY KEY(profile_id, place_id, axis)` allows at most one value per
-place and axis. Values are absolute: the contribution of a place is the
-value of the nearest place in its ancestor-or-self chain that has an
-explicit value on the axis, never a sum along the path. Axis use is gated
-by kind: cities and countries carry `live`, timezones and the globe carry
-`window`, regions may carry both. The API rejects an axis a kind does not
-allow; the migration only seeds allowed pairs.
+`PRIMARY KEY(profile_id, place_id)` allows at most one value per place.
+`idx_search_profile_places_place` supports deleting a place's values.
+Values are absolute: the contribution of a place is the value of the
+nearest place in its ancestor-or-self chain that has an explicit value,
+never a sum along the path. A higher value means a more plausible
+employer base for the user; it is not a residence preference and does
+not change with the offer's remote policy.
 
-The 0024 seed gives the default profile 72 values (63 `live`, 9
-`window`): countries and cities on `live`; timezones, the globe and the
-four region nodes (Europe, EMEA, APAC, LATAM) on `window`, and those four
-regions on `live` as well, because a region name was valid evidence under
-any policy before the change. Values come from the 0015
-location terms; description-only places would take their description
-weight but every description term also exists in location, so the
-location weight wins. A country, region, timezone or the globe carries
-its location term weight (`France` 35, `Germany` −20, `CET` 10, `Globe`
-10). A city carries its parent country's value plus its own weight, so
-one segment resolves to the city alone while `City, Country` reproduces
-the old flat sum: `Paris` 60 (France 35 + 25), `Berlin` −40 (Germany −20
-+ −20), `New York` −70 (United States −35 + −35).
-
-The legacy `search_profile_terms` location and description rows stay in
-place and are no longer read, written or scored. The classifier uses the
-place graph and the default profile's values for location affinity; the
-legacy rows remain only for rollback.
+Migration 0025 gives the default profile 13 explicit values: France 50,
+Europe and EMEA 35, United Kingdom and Switzerland 25, the globe 20, and
+APAC, LATAM, North America, Asia, Oceania, United States and Canada at 0.
+Cities, timezones and every other country store no row and inherit:
+`Paris` is 50 through France, `Berlin` is 35 through Europe, and `CET` is
+35 through Europe. The explicit zeros for the distant regions stop an
+unknown country there from inheriting "worldwide is fine".
 
 ### Manual description edits
 

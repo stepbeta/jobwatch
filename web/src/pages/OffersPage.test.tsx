@@ -324,12 +324,11 @@ describe('OffersPage table controls', () => {
               winner: {
                 alternative: 'Paris, France',
                 place: 'Paris',
-                axis: 'live',
-                value: 25,
+                value: 35,
                 policy: 'unknown',
               },
               alternatives: [
-                { alternative: 'Paris, France', place: 'Paris', axis: 'live', value: 25 },
+                { alternative: 'Paris, France', place: 'Paris', value: 35, policy: 'unknown' },
               ],
               unmapped: [],
               source: 'location',

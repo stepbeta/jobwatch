@@ -81,8 +81,8 @@ func TestSearchProfileEndpoints(t *testing.T) {
 	wantCode(t, rec, 201)
 	rec = ts.do(t, "GET", "/api/offers", nil)
 	wantCode(t, rec, 200)
-	if o := decodeBody[offerListResp](t, rec).Offers[0]; o.TitleAffinity != 85 || o.LocationAffinity != 15 {
-		t.Fatalf("default affinity = %d/%d, want 85/15", o.TitleAffinity, o.LocationAffinity)
+	if o := decodeBody[offerListResp](t, rec).Offers[0]; o.TitleAffinity != 85 || o.LocationAffinity != 50 {
+		t.Fatalf("default affinity = %d/%d, want 85/50", o.TitleAffinity, o.LocationAffinity)
 	}
 
 	rec = ts.do(t, "PUT", "/api/search-profiles/1", map[string]any{
@@ -107,8 +107,8 @@ func TestSearchProfileEndpoints(t *testing.T) {
 	rec = ts.do(t, "GET", "/api/offers", nil)
 	wantCode(t, rec, 200)
 	o := decodeBody[offerListResp](t, rec).Offers[0]
-	if o.TitleAffinity != 40 || o.LocationAffinity != 15 {
-		t.Errorf("affinity after profile change = %d/%d, want 40/15", o.TitleAffinity, o.LocationAffinity)
+	if o.TitleAffinity != 40 || o.LocationAffinity != 50 {
+		t.Errorf("affinity after profile change = %d/%d, want 40/50", o.TitleAffinity, o.LocationAffinity)
 	}
 	if !o.RemotePolicyAccepted {
 		t.Error("remote offer should be accepted by the new profile")

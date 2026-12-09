@@ -78,14 +78,14 @@ func TestLoadSeededVocabulary(t *testing.T) {
 		t.Fatalf("LoadValues: %v", err)
 	}
 	paris := resolve(t, v, "paris")
-	if got, ok := v.Value(values, paris.ID, places.AxisLive); !ok || got != 60 {
-		t.Errorf("Paris live value = %d (present %v), want 60", got, ok)
+	if got, ok := v.Value(values, paris.ID); !ok || got != 50 {
+		t.Errorf("Paris fit value = %d (present %v), want 50", got, ok)
 	}
-	if got, ok := v.Value(values, france.ID, places.AxisLive); !ok || got != 35 {
-		t.Errorf("France live value = %d (present %v), want 35", got, ok)
+	if got, ok := v.Value(values, france.ID); !ok || got != 50 {
+		t.Errorf("France fit value = %d (present %v), want 50", got, ok)
 	}
 	cet := resolve(t, v, "cet")
-	if got, ok := v.Value(values, cet.ID, places.AxisWindow); !ok || got != 10 {
-		t.Errorf("CET window value = %d (present %v), want 10", got, ok)
+	if got, ok := v.Value(values, cet.ID); !ok || got != 35 {
+		t.Errorf("CET fit value = %d (present %v), want 35 through Europe", got, ok)
 	}
 }
