@@ -110,6 +110,9 @@
 - Added scenario tests for read-time profile changes, per-profile value
   isolation, place edits surviving a tab switch, and a place validation
   error opening the Places tab.
+- `docs/ARCHITECTURE.md`, `docs/USAGE.md` and `docs/DATA-MODEL.md` now
+  describe the Places editor and per-alternative classification instead
+  of the removed location/description term tabs and sum.
 
 ### Repository security hardening
 

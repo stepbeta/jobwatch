@@ -682,17 +682,25 @@ no-JS default and is copied into `dist/` by Vite, so the embedded SPA
 serves it at `/favicon.svg`.
 
 The Settings page (`#/settings`) edits the default profile through
-`GET`/`PUT /api/search-profiles`. The editor is split into Profile,
-Title terms, Location terms, Description and Remote tabs while keeping
-one form state and one Save; switching tabs preserves unsaved edits and
-the active tab is stored as `tab=<id>` in the hash query. Choosing a
-bucket sets a default numeric weight and the number stays editable;
-switching the bucket scale maps existing buckets (strong/mild positives
-collapse to `positive`, strong/mild negatives to `negative`). Description
-terms live on their own tab and the copy states that they affect
-location affinity only, never remote detection. Client validation
-switches to the first offending tab and marks every tab that has an
-error; a server validation message is mapped to its tab by term type.
+`GET`/`PUT /api/search-profiles` and `GET /api/places`. The editor is
+split into Profile, Title terms, Places, Remote, Tracking and Layout tabs
+while keeping one profile form state and one Save; switching tabs
+preserves unsaved edits and the active tab is stored as `tab=<id>` in the
+hash query. Choosing a bucket sets a default numeric weight and the
+number stays editable; switching the bucket scale maps existing buckets
+(strong/mild positives collapse to `positive`, strong/mild negatives to
+`negative`). The Places tab renders the shared hierarchy as a tree with
+`live` and `window` columns; a column is offered only when the place kind
+allows it, an inherited value is shown muted with its ancestor, explicit
+values are editable and clearable, and a child weaker than its parent
+gets a non-blocking hint. Its explanation states what each axis answers,
+which policy selects which axis, why deeper is stronger, how inheritance
+works, that values affect location affinity only and never the detected
+remote policy, and that unmapped text scores nothing. The old Location
+terms and Description tabs are gone; `tab=location` and
+`tab=description` open Places. Client validation switches to the first
+offending tab and marks every tab that has an error; a server validation
+message is mapped to its tab, including place/axis errors to Places.
 Saving a profile does not rewrite offers: the SPA reloads affinities from
 the API, which computes them from the current profile.
 

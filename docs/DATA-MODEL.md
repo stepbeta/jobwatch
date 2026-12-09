@@ -314,7 +314,7 @@ selection. The schema supports several profiles; the UI edits one.
 | id | INTEGER PK | autoincrement |
 | name | TEXT NOT NULL | display name; validated non-empty in Go |
 | title_label | TEXT NOT NULL DEFAULT '' | optional heading for the title term list |
-| location_label | TEXT NOT NULL DEFAULT '' | optional heading for the location term list |
+| location_label | TEXT NOT NULL DEFAULT '' | optional heading for the Places editor |
 | bucket_scale | TEXT NOT NULL DEFAULT 'five' | `three` (`positive` `neutral` `negative`) or `five` (`strong_positive` `mild_positive` `neutral` `mild_negative` `strong_negative`). A display choice: the scorer always adds `search_profile_terms.weight` |
 | is_default | INTEGER NOT NULL DEFAULT 0 | 0/1; a partial unique index `idx_search_profiles_default` allows at most one default |
 | created_at, updated_at | TEXT NOT NULL | |

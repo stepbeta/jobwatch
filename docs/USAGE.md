@@ -338,17 +338,23 @@ Built with React + TypeScript (Vite). The pages are:
   Merging always asks which company row to keep; nothing is merged
   automatically.
 - **Settings** (`#/settings`) — the target role and geography, split into
-  **Profile**, **Title terms**, **Location terms**, **Description**,
-  **Remote** and **Tracking** tabs. Profile holds the name, labels and 3/5
-  bucket scale; the term tabs hold bucket plus numeric weight rows;
-  Description holds the weaker location-only terms; Remote holds the
-  accepted policies. Switching tabs preserves unsaved edits, one **Save
-  profile** applies every profile tab, and the active tab is kept in the
-  URL as `?tab=<id>`. Validation switches to the first offending tab and
-  marks every invalid tab. Explanatory text states that positive terms
-  raise an affinity, negative terms lower it, neutral terms only appear in
-  reasons, description terms affect location affinity only, and remote is
-  a membership check. Saving applies to the next offer read.
+  **Profile**, **Title terms**, **Places**, **Remote**, **Tracking** and
+  **Layout** tabs. Profile holds the name, labels and 3/5 bucket scale;
+  Title terms holds bucket plus numeric weight rows; Places renders the
+  shared place tree with `live` and `window` values, inherited values
+  shown muted with their ancestor, explicit values editable and
+  clearable, axis columns gated by place kind, and a non-blocking hint
+  when a child is weaker than its parent. Remote holds the accepted
+  policies; Tracking edits the application-age rules; Layout edits the
+  Offer page template. Switching tabs preserves unsaved edits, one
+  **Save profile** applies every profile tab, and the active tab is kept
+  in the URL as `?tab=<id>`; the old `tab=location` and
+  `tab=description` URLs open Places. Validation switches to the first
+  offending tab and marks every invalid tab. Explanatory text states what
+  `live` and `window` answer, which policy selects which axis, why deeper
+  is stronger, that values inherit from the nearest ancestor, that they
+  affect location affinity only and never the remote policy, and that
+  unmapped text scores nothing. Saving applies to the next offer read.
   **Tracking** edits one age rule per application state: a clock (**Time
   in state** or **Since last activity**), a warning threshold and a stale
   threshold in whole days, with its own **Save tracking rules** button.
@@ -493,17 +499,29 @@ when an offer is read, from the search profile:
 
 - **Title affinity** adds the weights of the profile's title terms that
   match the title.
-- **Location affinity** adds the weights of its location terms (location)
-  and description terms (description); description terms never change
-  the remote policy.
+- **Location affinity** reads the location as top-level alternatives
+  (`;`, `·`, `|`, `/`, parentheses; a comma or `" - "` binds a qualifier,
+  so `Paris, France` and `Remote - Europe` stay whole). Each alternative
+  resolves to at most one place through the shared vocabulary, longest
+  related match first. A remote alternative reads the place's `window`
+  value, an onsite or hybrid alternative reads `live`, and an unknown
+  alternative reads only the axes its place kind allows. Values are
+  absolute and inherited from the nearest ancestor, never summed; the best
+  alternative wins and the score is clamped to 0–100. Description
+  geography is scored only when the location resolves no place, and
+  unmapped text scores nothing. Description phrases still drive the fixed
+  remote detector; description places never do.
 - **Remote policy** is the detected fact; the profile accepts or rejects
   each policy with a checkbox.
 
 Edit the profile on the Settings page (`#/settings`) or through
-`PUT /api/search-profiles/:id`. A profile change applies to the
-next read; there is no reclassification command and no stored score.
-Offer lists can be filtered by minimum title/location affinity and by
-remote acceptance. The three signals and the reasons are described in
+`PUT /api/search-profiles/:id`; `GET /api/places` returns the shared
+hierarchy. A profile change applies to the next read; there is no
+reclassification command and no stored score. Offers scanned before the
+remote-policy change can be refreshed with `./jobwatch rederive-policy`
+(dry run) and `--apply`. Offer lists can be filtered by minimum
+title/location affinity and by remote acceptance. The three signals and
+the reasons are described in
 [ARCHITECTURE.md](ARCHITECTURE.md#classification-internalclassify).
 
 ## Re-attribution
