@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent, type FormEvent } from 'react'
+import { Fragment, useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
 import { APP_STATES, appLabel, BUCKET_LABELS, remoteLabel } from '../format'
 import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
@@ -19,6 +19,7 @@ import type {
   ApplicationAgeRule,
   ApplicationAgeRuleInput,
   BucketScale,
+  PlaceKind,
   PlaceNode,
   RemotePolicy,
   SearchProfile,
@@ -160,6 +161,19 @@ function placeKey(placeID: number): string {
   return String(placeID)
 }
 
+export function childKinds(parent: PlaceNode['kind']): PlaceKind[] {
+  switch (parent) {
+    case 'globe':
+      return ['region', 'timezone']
+    case 'region':
+      return ['region', 'country', 'timezone']
+    case 'country':
+      return ['city']
+    default:
+      return []
+  }
+}
+
 function placeValuesFromProfile(p: SearchProfile): Record<string, number> {
   const out: Record<string, number> = {}
   for (const value of p.places ?? []) out[placeKey(value.place_id)] = value.value
@@ -197,6 +211,13 @@ export function SettingsPage({
   const [terms, setTerms] = useState<EditableTerm[]>([])
   const [places, setPlaces] = useState<PlaceNode[]>([])
   const [placeValues, setPlaceValues] = useState<Record<string, number>>({})
+  const [newPlaceParentID, setNewPlaceParentID] = useState(0)
+  const [newPlaceKind, setNewPlaceKind] = useState<PlaceKind>('city')
+  const [newPlaceName, setNewPlaceName] = useState('')
+  const [renamingID, setRenamingID] = useState<number | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [aliasPlaceID, setAliasPlaceID] = useState<number | null>(null)
+  const [aliasDraft, setAliasDraft] = useState('')
   const [remote, setRemote] = useState<Record<RemotePolicy, boolean>>({
     remote: true,
     hybrid: false,
@@ -496,6 +517,11 @@ export function SettingsPage({
   const flatPlaces = flattenPlaces(places)
   const placeParents = new Map<number, PlaceNode | null>()
   for (const row of flatPlaces) placeParents.set(row.node.id, row.parent)
+  const addParent = flatPlaces.find((row) => row.node.id === newPlaceParentID) ?? flatPlaces[0]
+  const addKinds = addParent ? childKinds(addParent.node.kind) : []
+  const addKind: PlaceKind = addKinds.includes(newPlaceKind)
+    ? newPlaceKind
+    : (addKinds[0] ?? 'city')
 
   function inheritedValue(node: PlaceNode): { value: number; from: string } | null {
     let parent = placeParents.get(node.id) ?? null
@@ -526,6 +552,117 @@ export function SettingsPage({
       const next = { ...current }
       delete next[placeKey(placeID)]
       return next
+    })
+  }
+
+  async function refreshPlaces(): Promise<PlaceNode[]> {
+    const r = await api.listPlaces()
+    setPlaces(r.places)
+    return r.places
+  }
+
+  async function addPlace() {
+    const parent = flatPlaces.find((row) => row.node.id === newPlaceParentID) ?? flatPlaces[0]
+    if (!parent) {
+      onNotice('error', 'Choose a parent place first.')
+      return
+    }
+    const allowed = childKinds(parent.node.kind)
+    if (allowed.length === 0) {
+      onNotice('error', `${parent.node.name} cannot contain another place.`)
+      return
+    }
+    const kind = allowed.includes(newPlaceKind) ? newPlaceKind : allowed[0]
+    const name = newPlaceName.trim()
+    if (name === '') {
+      onNotice('error', 'Enter a name for the new place.')
+      return
+    }
+    try {
+      await api.createPlace({ parent_id: parent.node.id, name, kind })
+      setNewPlaceName('')
+      await refreshPlaces()
+      onNotice('success', `${name} added under ${parent.node.name}.`)
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  function startRename(node: PlaceNode) {
+    setRenamingID(node.id)
+    setRenameDraft(node.name)
+  }
+
+  async function saveRename(node: PlaceNode) {
+    const name = renameDraft.trim()
+    if (name === '') {
+      onNotice('error', 'Place name is required.')
+      return
+    }
+    try {
+      await api.updatePlace(node.id, { name })
+      setRenamingID(null)
+      await refreshPlaces()
+      onNotice('success', 'Place renamed.')
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  function startAliases(node: PlaceNode) {
+    setAliasPlaceID(node.id)
+    setAliasDraft('')
+  }
+
+  async function addAlias(node: PlaceNode) {
+    const alias = aliasDraft.trim()
+    if (alias === '') return
+    try {
+      await api.addPlaceAlias(node.id, alias)
+      setAliasDraft('')
+      await refreshPlaces()
+      onNotice('success', `Alias added to ${node.name}.`)
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  async function removeAlias(node: PlaceNode, alias: string) {
+    try {
+      await api.deletePlaceAlias(node.id, alias)
+      await refreshPlaces()
+      onNotice('success', `Alias removed from ${node.name}.`)
+    } catch (err) {
+      onNotice('error', errorMessage(err))
+    }
+  }
+
+  function requestDeletePlace(node: PlaceNode) {
+    if (node.children.length > 0) {
+      onNotice(
+        'error',
+        `Cannot delete ${node.name}: remove its children first (${node.children
+          .map((child) => child.name)
+          .join(', ')}).`,
+      )
+      return
+    }
+    setConfirm({
+      title: `Delete ${node.name}`,
+      message:
+        'The place, its aliases and its profile values will be removed. Offers are untouched: they store location text and become unmapped on the next read.',
+      confirmLabel: 'Delete place',
+      danger: true,
+      onConfirm: async () => {
+        await api.deletePlace(node.id)
+        setPlaceValues((current) => {
+          const next = { ...current }
+          delete next[placeKey(node.id)]
+          return next
+        })
+        await refreshPlaces()
+        onNotice('success', `${node.name} deleted.`)
+      },
     })
   }
 
@@ -704,11 +841,60 @@ export function SettingsPage({
                     whether the employer only hires in its own country.
                   </p>
                 </div>
+                <div className="filters place-admin">
+                  <label>
+                    Add under
+                    <select
+                      aria-label="New place parent"
+                      value={addParent?.node.id ?? ''}
+                      onChange={(e) => {
+                        const parentID = Number(e.target.value)
+                        setNewPlaceParentID(parentID)
+                        const parent = flatPlaces.find((row) => row.node.id === parentID)
+                        const kinds = parent ? childKinds(parent.node.kind) : []
+                        if (kinds.length > 0 && !kinds.includes(newPlaceKind)) setNewPlaceKind(kinds[0])
+                      }}
+                    >
+                      {flatPlaces.map(({ node, depth }) => (
+                        <option key={node.id} value={node.id}>
+                          {'—'.repeat(depth)} {node.name} ({node.kind})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Kind
+                    <select
+                      aria-label="New place kind"
+                      value={addKind}
+                      onChange={(e) => setNewPlaceKind(e.target.value as PlaceKind)}
+                      disabled={addKinds.length === 0}
+                    >
+                      {addKinds.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {kind}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Name
+                    <input
+                      aria-label="New place name"
+                      value={newPlaceName}
+                      onChange={(e) => setNewPlaceName(e.target.value)}
+                    />
+                  </label>
+                  <button type="button" onClick={() => void addPlace()} disabled={addKinds.length === 0}>
+                    Add place
+                  </button>
+                </div>
                 <table className="grid place-tree">
                   <thead>
                     <tr>
                       <th>Place</th>
                       <th>Fit</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -719,43 +905,131 @@ export function SettingsPage({
                       const weaker =
                         explicit !== undefined && inherited !== null && explicit < inherited.value
                       return (
-                        <tr key={node.id}>
-                          <td style={{ paddingLeft: `${depth * 16}px` }}>
-                            {node.name} <span className="muted">{node.kind}</span>
-                          </td>
-                          <td>
-                            <input
-                              type="number"
-                              min={-100}
-                              max={100}
-                              aria-label={`${node.name} value`}
-                              value={explicit ?? ''}
-                              placeholder={inherited ? String(inherited.value) : ''}
-                              onChange={(e) => setPlaceValue(node.id, e.target.value)}
-                            />
-                            {explicit === undefined && inherited && (
-                              <span className="muted">
-                                {' '}
-                                inherited from {inherited.from}: {inherited.value}
-                              </span>
-                            )}
-                            {explicit !== undefined && (
+                        <Fragment key={node.id}>
+                          <tr>
+                            <td style={{ paddingLeft: `${depth * 16}px` }}>
+                              {renamingID === node.id ? (
+                                <>
+                                  <input
+                                    aria-label={`Rename ${node.name}`}
+                                    value={renameDraft}
+                                    onChange={(e) => setRenameDraft(e.target.value)}
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label={`Save rename ${node.name}`}
+                                    onClick={() => void saveRename(node)}
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Cancel rename ${node.name}`}
+                                    onClick={() => setRenamingID(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  {node.name} <span className="muted">{node.kind}</span>
+                                </>
+                              )}
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                min={-100}
+                                max={100}
+                                aria-label={`${node.name} value`}
+                                value={explicit ?? ''}
+                                placeholder={inherited ? String(inherited.value) : ''}
+                                onChange={(e) => setPlaceValue(node.id, e.target.value)}
+                              />
+                              {explicit === undefined && inherited && (
+                                <span className="muted">
+                                  {' '}
+                                  inherited from {inherited.from}: {inherited.value}
+                                </span>
+                              )}
+                              {explicit !== undefined && (
+                                <button
+                                  type="button"
+                                  aria-label={`Clear ${node.name} value`}
+                                  onClick={() => clearPlaceValue(node.id)}
+                                >
+                                  Clear
+                                </button>
+                              )}
+                              {weaker && inherited && (
+                                <span className="hint">
+                                  {' '}
+                                  Weaker than {inherited.from} ({inherited.value})
+                                </span>
+                              )}
+                            </td>
+                            <td className="place-actions">
                               <button
                                 type="button"
-                                aria-label={`Clear ${node.name} value`}
-                                onClick={() => clearPlaceValue(node.id)}
+                                aria-label={`Rename ${node.name} place`}
+                                onClick={() => startRename(node)}
                               >
-                                Clear
+                                Rename
                               </button>
-                            )}
-                            {weaker && inherited && (
-                              <span className="hint">
-                                {' '}
-                                Weaker than {inherited.from} ({inherited.value})
-                              </span>
-                            )}
-                          </td>
-                        </tr>
+                              <button
+                                type="button"
+                                aria-label={`Edit aliases for ${node.name}`}
+                                onClick={() => startAliases(node)}
+                              >
+                                Aliases
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${node.name} place`}
+                                onClick={() => requestDeletePlace(node)}
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                          {aliasPlaceID === node.id && (
+                            <tr className="alias-row">
+                              <td colSpan={3}>
+                                <div className="hint">
+                                  Aliases match location text and save immediately in the shared
+                                  vocabulary.
+                                </div>
+                                <ul className="alias-list">
+                                  {node.aliases.map((alias) => (
+                                    <li key={alias}>
+                                      {alias}{' '}
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove alias ${alias} of ${node.name}`}
+                                        onClick={() => void removeAlias(node, alias)}
+                                      >
+                                        Remove
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                                <input
+                                  aria-label={`New alias for ${node.name}`}
+                                  value={aliasDraft}
+                                  onChange={(e) => setAliasDraft(e.target.value)}
+                                  placeholder="add an alias"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Add alias to ${node.name}`}
+                                  onClick={() => void addAlias(node)}
+                                >
+                                  Add alias
+                                </button>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
                       )
                     })}
                   </tbody>

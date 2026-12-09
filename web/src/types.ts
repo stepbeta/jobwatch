@@ -197,6 +197,18 @@ export interface PlaceValue {
   value: number
 }
 
+export interface PlaceInput {
+  parent_id: number
+  name: string
+  kind: PlaceKind
+}
+
+export interface PlaceUpdate {
+  name?: string
+  parent_id?: number
+  kind?: PlaceKind
+}
+
 export interface LocationWinner {
   alternative: string
   place: string

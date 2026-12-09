@@ -130,6 +130,17 @@
 - Corpus run on a copy of the 4,989-offer database: average affinity 23.8,
   zero 1,581, 35–69 2,148; no offer, company or provenance row changed and
   stored policy mismatches were 0.
+- The place vocabulary is editable. `POST /api/places` creates a child
+  under an allowed parent, `PATCH` renames/moves/changes kind with
+  parent, child-kind and cycle checks, `POST`/`DELETE
+  /api/places/:id/aliases` edit aliases immediately, and `DELETE
+  /api/places/:id` removes a leaf, its aliases and profile values in one
+  transaction while refusing a place with children. Offers are untouched
+  and become unmapped on the next read.
+- The Places tab gains add, rename, delete and alias controls, a
+  confirmation for leaf deletes and a children refusal. Tests cover every
+  rejection, transactional deletes, offer immutability and the UI
+  scenarios.
 
 ### Repository security hardening
 

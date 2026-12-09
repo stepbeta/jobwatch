@@ -898,6 +898,80 @@ the place (lowercase, already normalized).
 is shared by every profile; values are read and written through the
 profile's `places` field.
 
+Allowed children by parent kind:
+
+| Parent kind | Child kinds |
+|---|---|
+| `globe` | `region`, `timezone` |
+| `region` | `region`, `country`, `timezone` |
+| `country` | `city` |
+| `city`, `timezone` | none (leaves) |
+
+### POST /api/places
+
+Creates a child place and its first alias (the name) immediately in the
+shared vocabulary.
+
+```json
+{ "parent_id": 3, "name": "Lyon", "kind": "city" }
+```
+
+- `201 { "place": { … } }` with the new subtree node.
+- `400 validation_failed` for an empty name, an unknown kind, a missing
+  parent, a kind the parent does not allow, or a name whose normalized
+  alias already belongs to a place. Nothing is created.
+- `404 not_found` is not used for a missing parent; it is a validation
+  error.
+
+### PATCH /api/places/:id
+
+Renames a place and optionally moves it or changes its kind. Omitted
+fields are unchanged. Every referenced parent must exist.
+
+```json
+{ "name": "Paris Centre", "parent_id": 10, "kind": "city" }
+```
+
+- `200 { "place": { … } }`.
+- `400 validation_failed` for an empty name, an unknown kind, a parent
+  kind that does not allow the kind, moving a place under its own
+  descendant (cycle), a kind that cannot hold the current children, or a
+  parent/kind change on the globe root. Nothing changes.
+- `404 not_found` for an unknown place id.
+
+### DELETE /api/places/:id
+
+`204`. Deletes a leaf place and removes its aliases and every profile
+value that references it, in one transaction. Offers are untouched: they
+store location text, so offers that used the place become unmapped on the
+next read.
+
+- `400 validation_failed` while the place still has children; the message
+  lists them and nothing changes. The globe root cannot be deleted.
+- `404 not_found` for an unknown place id.
+
+### POST /api/places/:id/aliases
+
+Adds one alias to a place and saves it immediately, because aliases
+belong to the shared vocabulary rather than to a profile.
+
+```json
+{ "alias": "Ville Lumière" }
+```
+
+- `200 { "place": { … } }` with the updated alias list.
+- `400 validation_failed` for an empty alias or one whose normalized form
+  already belongs to any place.
+- `404 not_found` for an unknown place id.
+
+### DELETE /api/places/:id/aliases/:alias
+
+Removes one alias (the path value is URL-decoded, then normalized).
+
+- `200 { "place": { … } }` with the updated alias list.
+- `400 validation_failed` when it is the place's only alias.
+- `404 not_found` for an unknown place or alias.
+
 ## Settings
 
 ### GET /api/settings/application-age

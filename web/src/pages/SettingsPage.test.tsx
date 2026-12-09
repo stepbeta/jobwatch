@@ -12,6 +12,11 @@ vi.mock('../api', async (importOriginal) => {
       listSearchProfiles: vi.fn(),
       replaceSearchProfile: vi.fn(),
       listPlaces: vi.fn(),
+      createPlace: vi.fn(),
+      updatePlace: vi.fn(),
+      deletePlace: vi.fn(),
+      addPlaceAlias: vi.fn(),
+      deletePlaceAlias: vi.fn(),
       getApplicationAgeRules: vi.fn(),
       updateApplicationAgeRules: vi.fn(),
     },
@@ -140,6 +145,11 @@ beforeEach(() => {
   window.location.hash = '#/settings'
   vi.mocked(api.listSearchProfiles).mockResolvedValue({ profiles: [makeProfile()] })
   vi.mocked(api.listPlaces).mockResolvedValue({ places: makePlaceTree() })
+  vi.mocked(api.createPlace).mockResolvedValue({ place: makePlaceTree()[0].children[0] })
+  vi.mocked(api.updatePlace).mockResolvedValue({ place: makePlaceTree()[0].children[0].children[0] })
+  vi.mocked(api.deletePlace).mockResolvedValue(undefined)
+  vi.mocked(api.addPlaceAlias).mockResolvedValue({ place: makePlaceTree()[0].children[0].children[0] })
+  vi.mocked(api.deletePlaceAlias).mockResolvedValue({ place: makePlaceTree()[0].children[0].children[0] })
   vi.mocked(api.replaceSearchProfile).mockImplementation(async (_id, input) => ({
     profile: makeProfile({
       name: input.name,
@@ -269,6 +279,82 @@ describe('SettingsPage', () => {
     )
   })
 
+
+  it('adds a place under a parent with a kind the parent allows', async () => {
+    const user = userEvent.setup()
+    const { onNotice } = renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.selectOptions(screen.getByLabelText('New place parent'), '3')
+    expect(screen.getByLabelText('New place kind')).toHaveProperty('value', 'city')
+    await user.type(screen.getByLabelText('New place name'), 'Lyon')
+    await user.click(screen.getByRole('button', { name: 'Add place' }))
+
+    await waitFor(() =>
+      expect(api.createPlace).toHaveBeenCalledWith({ parent_id: 3, name: 'Lyon', kind: 'city' }),
+    )
+    expect(onNotice).toHaveBeenCalledWith('success', expect.stringContaining('Lyon added'))
+  })
+
+  it('renames a place without touching its values', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Rename Paris place' }))
+    const input = screen.getByLabelText('Rename Paris')
+    await user.clear(input)
+    await user.type(input, 'Paris Centre')
+    await user.click(screen.getByRole('button', { name: 'Save rename Paris' }))
+
+    await waitFor(() => expect(api.updatePlace).toHaveBeenCalledWith(4, { name: 'Paris Centre' }))
+  })
+
+  it('adds and removes aliases immediately', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Edit aliases for Paris' }))
+    expect(screen.getByText('paris')).toBeTruthy()
+    await user.type(screen.getByLabelText('New alias for Paris'), 'Ville')
+    await user.click(screen.getByRole('button', { name: 'Add alias to Paris' }))
+    await waitFor(() => expect(api.addPlaceAlias).toHaveBeenCalledWith(4, 'Ville'))
+
+    await user.click(screen.getByRole('button', { name: 'Remove alias paris of Paris' }))
+    await waitFor(() => expect(api.deletePlaceAlias).toHaveBeenCalledWith(4, 'paris'))
+    expect(api.replaceSearchProfile).not.toHaveBeenCalled()
+  })
+
+  it('confirms a leaf delete', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Delete Paris place' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete place' }))
+    await waitFor(() => expect(api.deletePlace).toHaveBeenCalledWith(4))
+  })
+
+  it('refuses a delete with children and lists them', async () => {
+    const user = userEvent.setup()
+    const { onNotice } = renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    await user.click(screen.getByRole('button', { name: 'Delete France place' }))
+    expect(onNotice).toHaveBeenCalledWith(
+      'error',
+      expect.stringMatching(/remove its children first.*Paris/),
+    )
+    expect(api.deletePlace).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 
   it('switches the bucket scale, maps buckets and saves the new scale', async () => {
     const user = userEvent.setup()

@@ -36,6 +36,23 @@ func (k Kind) Valid() bool {
 	return false
 }
 
+// AllowsChild reports whether a place of kind k may contain a child of
+// the given kind. The hierarchy is globe -> region/timezone,
+// region -> region/country/timezone, country -> city; cities and
+// timezones are leaves.
+func (k Kind) AllowsChild(child Kind) bool {
+	switch k {
+	case KindGlobe:
+		return child == KindRegion || child == KindTimezone
+	case KindRegion:
+		return child == KindRegion || child == KindCountry || child == KindTimezone
+	case KindCountry:
+		return child == KindCity
+	default:
+		return false
+	}
+}
+
 // Place is one node of the hierarchy. ParentID is nil only for the root.
 type Place struct {
 	ID        int64

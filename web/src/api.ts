@@ -16,7 +16,9 @@ import type {
   ScanResponse,
   SearchProfile,
   SearchProfileInput,
+  PlaceInput,
   PlaceNode,
+  PlaceUpdate,
   SnapshotDiff,
   Source,
   SourceType,
@@ -162,6 +164,16 @@ export const api = {
   replaceSearchProfile: (id: number, input: SearchProfileInput) =>
     request<{ profile: SearchProfile }>(`/search-profiles/${id}`, body('PUT', input)),
   listPlaces: () => request<{ places: PlaceNode[] }>('/places'),
+  createPlace: (input: PlaceInput) => request<{ place: PlaceNode }>('/places', body('POST', input)),
+  updatePlace: (id: number, input: PlaceUpdate) =>
+    request<{ place: PlaceNode }>(`/places/${id}`, body('PATCH', input)),
+  deletePlace: (id: number) => request<void>(`/places/${id}`, { method: 'DELETE' }),
+  addPlaceAlias: (id: number, alias: string) =>
+    request<{ place: PlaceNode }>(`/places/${id}/aliases`, body('POST', { alias })),
+  deletePlaceAlias: (id: number, alias: string) =>
+    request<{ place: PlaceNode }>(`/places/${id}/aliases/${encodeURIComponent(alias)}`, {
+      method: 'DELETE',
+    }),
 
   // offers
   listOffers: (query: OfferQuery = {}) => request<OfferList>(`/offers${queryString({ ...query })}`),

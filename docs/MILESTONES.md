@@ -34,13 +34,12 @@ payloads expose the resolved company, and migration 0021 backfills
 existing single-employer sources. It is not archived yet; archiving is
 the remaining workflow step.
 The OpenSpec change `location-place-hierarchy` is implemented through
-task group 9: a shared place vocabulary replaces the flat location and
-description term lists, each location alternative uses the place's single
-employment-fit value, and the maximum wins. Policy is only an acceptance
-gate. The Settings Places editor, the grouped offer reasons, the
-`rederive-policy` command and migrations 0024/0025 are in place; group 10
-(add/rename/delete places and alias editing) is next, and the change is
-not archived yet.
+task group 10: a shared, editable place vocabulary replaces the flat
+location and description term lists, each location alternative uses the
+place's single employment-fit value, and the maximum wins. Policy is only
+an acceptance gate. The Settings Places editor, the grouped offer reasons,
+the `rederive-policy` command, migrations 0024/0025 and the place/alias
+editing endpoints are in place; the change is not archived yet.
 End to end, a user can add sources, scan, filter and save offers (the
 `saved` application state), set application states, keep a timeline and notes, browse description
 versions, merge or split records after explicit confirmation, and build a
@@ -1502,7 +1501,7 @@ Done criteria (all met):
 | Sections with their own headings put the heading row in the summary | keeps every section collapsible without duplicating a panel header |
 | New registry sections append at the end | deterministic merge for later releases; placement can be refined then |
 
-## Location place hierarchy — group 9 done
+## Location place hierarchy — group 10 done
 
 OpenSpec change `location-place-hierarchy`, implemented through task
 group 9. It replaces the flat location/description term lists with a
@@ -1512,7 +1511,7 @@ score explainable as one alternative, one place and one value. The first
 two-axis design was built and then superseded by the single `fit` value:
 the remote policy is an acceptance gate, not a score axis.
 
-Done criteria for group 9 (all met):
+Done criteria for groups 9–10 (all met):
 - [x] Migration 0024 creates `places`, `place_aliases` and the first
       place-value table; migration 0025 rebuilds
       `search_profile_places` as `(profile_id, place_id, value)`, moves
@@ -1532,6 +1531,12 @@ Done criteria for group 9 (all met):
       column, inherited values, the weaker-child hint and the required
       explanations, including the eligibility caveat; the old term and
       axis controls are gone.
+- [x] The vocabulary is editable: create under an allowed parent, rename,
+      move/change kind with parent/child-kind/cycle checks, add/remove
+      aliases immediately, and delete a leaf after confirmation. A delete
+      with children is refused and lists them; a leaf delete removes its
+      aliases and profile values in one transaction. Offers are untouched
+      and become unmapped on the next read.
 - [x] Corpus dry run on a copy of the 2026-12-09 database (4,989
       offers): no offer, company or provenance row was lost or changed.
       Stored policy mismatches: 0.
@@ -1568,7 +1573,7 @@ offers: `hybrid -> remote` 386, `unknown -> hybrid` 13,
 | Description phrases still drive remote policy; description places do not | the fixed detector always read the description; only description geography is excluded from values and scoring |
 | The score measures employability, not residence | it is identical for remote and onsite offers in the same place, and a hybrid/onsite offer is filtered by policy acceptance instead |
 | Timezones hang under Europe | `CET` inherits Europe's 35 rather than the globe's 20, matching the region it describes |
-| The vocabulary is seeded only for now | group 10 adds editing; the schema already supports it |
+| The vocabulary is seeded but editable | the seed is a starting point; add/rename/alias/delete are part of this change, and deleting a leaf never touches offers |
 | The fit value is an upper bound | the posting text cannot prove work authorization or whether the employer hires only in its own country |
 
 ## Known gaps (current)
@@ -1579,7 +1584,7 @@ offers: `hybrid -> remote` 386, `unknown -> hybrid` 13,
 | ~~Location affinity falls as alternatives grow~~ — closed by OpenSpec change `location-place-hierarchy`: each alternative is scored independently and the maximum wins, so adding an alternative never lowers the score | §6 | monotone/commutative/idempotent properties are tested; the old sum of mutually exclusive alternatives is gone |
 | ~~`anywhere in the world` scores 0~~ — closed by OpenSpec change `location-place-hierarchy`: the globe aliases resolve to the globe and its seeded fit is 20 | §6 | the common unrestricted location now contributes positively and appears in the reasons |
 | ~~Flat location and description term configuration~~ — closed by OpenSpec change `location-place-hierarchy`: the profile edits place values on the shared hierarchy and the legacy term rows stay unread | §6, §9 | the old tabs are replaced by Places; the legacy rows remain only for rollback |
-| Place vocabulary editing is limited to the seeded values | §6 | Open by design for this change: the schema supports adding places and aliases, but the UI only edits values of the seeded tree. Adding them later needs no migration |
+| ~~Place vocabulary editing is limited to the seeded values~~ — closed by OpenSpec change `location-place-hierarchy` group 10: the Places tab creates, renames, re-aliases and deletes places, with parent/kind/cycle checks and a guarded transactional delete | §6 | offers store location text, so deleting a place only changes future scoring and makes those offers unmapped |
 | The fit score cannot verify work authorization or in-country-only hiring | §6 | By design after OpenSpec change `location-place-hierarchy`: a place value is an upper bound on employability inferred from the offer text. It does not prove the employer can hire from the user's country or actually does; the Places explanation states this caveat |
 | ATS workplace hints discarded | §6 | Open. Lever/Ashby `workplaceType` is not carried in `RawOffer`; Workable's `telecommuting` and BambooHR's `isRemote` are used, and `remote_policy` is otherwise derived from location and description text |
 | BambooHR offers have no description | §7 | Open. The public listing has no description and per-offer pages are not fetched; `raw_text` stays empty unless the offer is imported from its detail URL |

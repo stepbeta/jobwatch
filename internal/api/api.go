@@ -74,6 +74,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/search-profiles/{id}", s.getSearchProfile)
 	mux.HandleFunc("PUT /api/search-profiles/{id}", s.replaceSearchProfile)
 	mux.HandleFunc("GET /api/places", s.listPlaces)
+	mux.HandleFunc("POST /api/places", s.createPlace)
+	mux.HandleFunc("PATCH /api/places/{id}", s.patchPlace)
+	mux.HandleFunc("DELETE /api/places/{id}", s.deletePlace)
+	mux.HandleFunc("POST /api/places/{id}/aliases", s.addPlaceAlias)
+	mux.HandleFunc("DELETE /api/places/{id}/aliases/{alias}", s.deletePlaceAlias)
 
 	mux.HandleFunc("GET /api/offers", s.listOffers)
 	mux.HandleFunc("POST /api/offers/import", s.importOffer)

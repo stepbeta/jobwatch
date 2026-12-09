@@ -390,6 +390,16 @@ LATAM are direct children of Globe; the four timezones hang under Europe.
 North America, Asia and Oceania carry an explicit fit of 0, so an unknown
 country in those regions does not inherit the globe's 20.
 
+The vocabulary is editable. A new place needs an existing parent and a
+kind the parent allows: globe → region/timezone; region →
+region/country/timezone; country → city; cities and timezones are leaves.
+Moving a place under its own descendant is rejected, and a kind that
+cannot hold the current children is rejected. The globe root cannot change
+parent or kind and cannot be deleted. A leaf delete removes the place, its
+aliases and all `search_profile_places` rows in one transaction; a delete
+with children is refused. Offers store location text, never place IDs, so
+no offer row changes.
+
 ### place_aliases
 
 What location text is matched against. Aliases are matched after
