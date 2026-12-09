@@ -428,8 +428,10 @@ by kind: cities and countries carry `live`, timezones and the globe carry
 allow; the migration only seeds allowed pairs.
 
 The 0024 seed gives the default profile 72 values (63 `live`, 9
-`window`): countries and cities on `live`, timezones, the globe and the
-work regions on `window`, and Europe on both. Values come from the 0015
+`window`): countries and cities on `live`; timezones, the globe and the
+four region nodes (Europe, EMEA, APAC, LATAM) on `window`, and those four
+regions on `live` as well, because a region name was valid evidence under
+any policy before the change. Values come from the 0015
 location terms; description-only places would take their description
 weight but every description term also exists in location, so the
 location weight wins. A country, region, timezone or the globe carries

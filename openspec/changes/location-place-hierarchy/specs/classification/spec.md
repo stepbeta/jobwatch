@@ -61,9 +61,10 @@ place.
 The system SHALL compute location affinity when an offer is read, from the
 offer's location, its description and the current profile's place values.
 Each alternative SHALL be scored on the axis its derived policy selects:
-`window` for a remote alternative, `live` for an onsite or hybrid
-alternative, and both for an unknown alternative. The returned score SHALL
-be the highest alternative score.
+`window` for a remote alternative, and `live` for an onsite, hybrid or
+unknown alternative. An unknown alternative SHALL use `window` only when it
+has no `live` value. The returned score SHALL be the highest alternative
+score.
 
 #### Scenario: Remote alternative uses window values
 
@@ -93,11 +94,11 @@ be the highest alternative score.
 - **THEN** the location affinity may include that place
 - **AND** the offer's remote policy remains the value derived by the fixed detector
 
-#### Scenario: Unknown alternative considers both axes
+#### Scenario: Unknown alternative prefers live values
 
 - **WHEN** an alternative names a place but states no policy
-- **THEN** both `live` and `window` values are considered for it
-- **AND** the higher applicable contribution is used
+- **THEN** its `live` value is used
+- **AND** its `window` value is used only when no `live` value is available
 
 #### Scenario: Changing the profile changes location affinity
 

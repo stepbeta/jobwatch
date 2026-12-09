@@ -76,8 +76,16 @@ inversion (an unwanted country with one acceptable city) is legitimate.
 
 `live` = willingness to be based there; `window` = ability to work from
 the current location. The axis is chosen per alternative by that
-alternative's derived policy: remote uses `window`, onsite and hybrid use
-`live`, unknown considers both and takes the better applicable value.
+alternative's derived policy: remote uses `window`; onsite, hybrid and
+unknown use `live`. An unknown alternative falls back to `window` only
+when it has no `live` value anywhere in its chain.
+
+Unknown prefers `live` deliberately. An alternative that names a city but
+states no policy describes where the job is, not a remote allowance.
+Taking the higher of the two axes would let a city inherit its region's
+`window` value — `Berlin` would inherit `Europe window 15` and turn −40
+into +15 — which contradicts the pre-change behaviour and hides the
+penalty the model exists to express.
 
 Node kinds gate the axes: cities and countries carry `live`, timezones
 carry `window`, regions may carry both, the globe carries `window`.
@@ -87,6 +95,9 @@ eligibility. Rejected: Europe must be able to mean "as a place to live,
 20" and "as a work window, 40" at the same time, and CET spans countries
 with opposite `live` values, so a timezone cannot inherit a country's
 value.
+
+The ladder below is illustrative of the intended shape, not the seeded
+numbers; the migration seeds today's term weights (see Data model).
 
 ```
                  lives where?          can I work from there?
@@ -194,9 +205,20 @@ seeds the graph from the current terms:
 - Only location terms define canonical `live` values. Description-only
   places get their description weight; where both exist the location
   value wins.
-- Timezone and region terms (`cet`, `cest`, `utc 1`, `european time
-  zones`, `emea`, `european union`, `worldwide`, `global`) map to
-  timezone/region/globe nodes on the `window` axis.
+- Timezone terms (`cet`, `cest`, `central european time`, `utc 1`,
+  `utc 2`, `european time zones`, `eu time zones`, `paris time`) become
+  timezone nodes under their region and carry their weight on `window`
+  only.
+- Region terms (`europe`, `european union`, `eu`, `emea`, `apac`,
+  `latam`) become region nodes and carry their weight on **both** axes.
+  A region name was valid evidence under any policy before the change, so
+  dropping the `live` value would make an onsite or hybrid offer located
+  `Europe` score nothing.
+- Globe aliases (`worldwide`, `global`, `anywhere`) resolve to the globe,
+  seeded at `window` 10. `anywhere in the world` therefore moves from 0
+  (matched no term at all) to 10: the seed preserves the old weight
+  rather than expressing a preference, and the higher ladder is editor
+  tuning.
 - Terms that mean the same place become aliases of one node (`europe`,
   `european union`, `eu`; `worldwide`, `global`, `anywhere`).
 - Structural regions with no term of their own (North America, Asia,

@@ -3,9 +3,9 @@
 ## 1. Place vocabulary schema and seed
 
 - [x] 1.1 Add the numbered migration creating `places`, `place_aliases` and `search_profile_places` (single root, `kind` check, unique normalized alias, unique profile/place/axis); verify with `go test ./internal/db -run Migration` that a fresh database applies it and reports the new tables
-- [x] 1.2 Seed the hierarchy from the 0015 location and description terms, deriving child values as parent value plus term weight and creating valueless structural regions; verify with a table-driven test asserting the seeded values of `france`, `paris`, `berlin`, `cet` and `globe`
+- [x] 1.2 Seed the hierarchy from the 0015 location and description terms (countries, regions, timezones and the globe keep their own term weight; only a city adds its country's seeded value, never the region's) and create the valueless structural regions; verify with a table-driven test asserting the seeded `france`, `paris`, `berlin`, `cet` and `globe` values and that `europe` carries both `live` and `window`
 - [x] 1.3 Map equivalent terms to aliases of one node (`europe` / `european union` / `eu`, `worldwide` / `global` / `anywhere`) and verify the alias uniqueness constraint holds on the seeded graph
-- [x] 1.4 Seed the default profile's place values from the same terms, location winning over description, and verify a test asserts the default profile has values on the `live` axis for countries and cities and on `window` for timezones
+- [x] 1.4 Seed the default profile's place values from the same terms, location winning over description, and verify a test asserts `live` values for countries and cities, `window` for timezones and the globe, and both axes for the four region nodes
 - [x] 1.5 Document the three tables, the `kind` and axis rules and the seeded values in `docs/DATA-MODEL.md`; verify every column in the migration appears in the doc
 
 ## 2. Place resolution package
@@ -24,11 +24,11 @@
 
 ## 4. Classifier: alternatives, axes, policy precedence
 
-- [ ] 4.1 Score each alternative independently, select the axis from that alternative's derived policy and return the maximum contribution clamped to 0..100; verify a table-driven test for a remote alternative, an onsite alternative and an unknown alternative
+- [ ] 4.1 Score each alternative independently, select the axis from that alternative's derived policy and return the maximum contribution clamped to 0..100; verify a table-driven test for a remote alternative (`window`), an onsite alternative (`live`) and an unknown alternative, including the case where an unknown alternative has no `live` value and falls back to `window`
 - [ ] 4.2 Add property tests: adding an alternative never lowers the score, reordering alternatives preserves it, and a duplicated alternative changes nothing
 - [ ] 4.3 Derive remote policy per alternative with ordering `remote > hybrid > onsite > unknown` and keep one alternative's remote and onsite phrases from making a different alternative hybrid; verify scenarios from the `classification` delta as tests
 - [ ] 4.4 Use description places only when the location resolves no place, and never for policy; verify tests for location-with-place, location-with-nothing and description-only policy isolation
-- [ ] 4.5 Add golden tests for offers 4628 (expected winner `Remote - Europe` on the `window` axis) and 4620 (single London alternative) using fixtures rather than the live database
+- [ ] 4.5 Add golden tests for offers 4628 (expected winner `Remote - Europe` on the `window` axis), 4620 (single London alternative) and `anywhere in the world` (resolves to the globe at `window` 10) using fixtures rather than the live database
 - [ ] 4.6 Stop reading location and description rows from `search_profile_terms` in the scoring and profile-loading paths; verify a test loads a profile whose legacy location rows are ignored
 - [ ] 4.7 Update the classification section of `docs/ARCHITECTURE.md` with the alternative/axis/aggregation model; verify it no longer describes summing location terms
 
