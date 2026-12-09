@@ -62,6 +62,17 @@
 - Corpus run on a copy of the 4,989-offer database: average affinity 23.8,
   zero bucket 1,581, 35–69 bucket 2,148; no offer, company or provenance
   row changed and stored policy mismatches were 0.
+- The place vocabulary is editable through the API and the Places tab:
+  create under an allowed parent, rename/move/change kind with parent,
+  child-kind and cycle checks, add/remove aliases immediately, and delete
+  a leaf after confirmation. A delete with children is refused and lists
+  them; a leaf delete removes the place, aliases and profile values in one
+  transaction and never touches offers.
+- Place actions are icon-only buttons (rename, aliases, delete, clear)
+  with accessible names naming the action and place. Globe, region and
+  country rows get a caret that collapses the subtree, the collapsed ids
+  persist in `localStorage`, and the `Add under` menu lists only parents
+  whose kind accepts a child.
 
 #### Changed
 - `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/API.md`,

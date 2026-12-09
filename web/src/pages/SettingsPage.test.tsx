@@ -143,6 +143,7 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   window.location.hash = '#/settings'
+  window.localStorage.removeItem('jobwatch.places.collapsed')
   vi.mocked(api.listSearchProfiles).mockResolvedValue({ profiles: [makeProfile()] })
   vi.mocked(api.listPlaces).mockResolvedValue({ places: makePlaceTree() })
   vi.mocked(api.createPlace).mockResolvedValue({ place: makePlaceTree()[0].children[0] })
@@ -354,6 +355,71 @@ describe('SettingsPage', () => {
     )
     expect(api.deletePlace).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('renders place actions as icon-only buttons with accessible names', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    for (const name of ['Rename Paris place', 'Edit aliases for Paris', 'Delete Paris place', 'Clear France value']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.querySelector('svg')).toBeTruthy()
+      expect(button.textContent?.trim()).toBe('')
+    }
+  })
+
+  it('collapses and expands a subtree and restores the state from storage', async () => {
+    const user = userEvent.setup()
+    const first = renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    expect(screen.getByLabelText('Paris value')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse France' }))
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Expand France' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Expand France' }))
+    expect(screen.getByLabelText('Paris value')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse Europe' }))
+    expect(screen.queryByLabelText('France value')).toBeNull()
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Expand Europe' }))
+    expect(screen.getByLabelText('France value')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse France' }))
+    first.view.unmount()
+    renderPage()
+    await screen.findByRole('tab', { name: 'Places' })
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+    await screen.findByLabelText('France value')
+    expect(screen.queryByLabelText('Paris value')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Expand France' })).toBeTruthy()
+  })
+
+  it('lists only parents that accept children in the Add under menu', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByDisplayValue('Default')
+    await user.click(screen.getByRole('tab', { name: 'Places' }))
+
+    const parent = screen.getByLabelText('New place parent') as HTMLSelectElement
+    const labels = within(parent)
+      .getAllByRole('option')
+      .map((option) => option.textContent ?? '')
+    expect(labels.some((label) => label.includes('Globe'))).toBe(true)
+    expect(labels.some((label) => label.includes('Europe'))).toBe(true)
+    expect(labels.some((label) => label.includes('France'))).toBe(true)
+    expect(labels.some((label) => label.includes('Paris'))).toBe(false)
+    expect(labels.some((label) => label.includes('Central European Time'))).toBe(false)
+
+    await user.selectOptions(parent, '3')
+    expect(screen.getByLabelText('New place kind')).toHaveProperty('value', 'city')
+    await user.selectOptions(parent, '2')
+    expect(screen.getByLabelText('New place kind')).toHaveProperty('value', 'region')
   })
 
   it('switches the bucket scale, maps buckets and saves the new scale', async () => {

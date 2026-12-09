@@ -344,12 +344,14 @@ Built with React + TypeScript (Vite). The pages are:
   shared place tree with one employment-fit value per place, inherited
   values shown muted with their ancestor, explicit values editable and
   clearable, and a non-blocking hint when a child is weaker than its
-  parent. Remote holds the accepted policies; Tracking edits the
+  parent; the `Add under` menu lists only places whose kind accepts a
+  child. Remote holds the accepted policies; Tracking edits the
   application-age rules; Layout edits the Offer page template. Places also
   adds a place under a parent, renames it, edits aliases (saved
   immediately in the shared vocabulary), and deletes a leaf after
   confirmation; a place with children cannot be deleted until they are
-  removed. Switching tabs preserves unsaved edits, one
+  removed. A caret on globe, region and country rows collapses the
+  subtree, and the collapsed state survives reopening Settings. Switching tabs preserves unsaved edits, one
   **Save profile** applies every profile tab, and the active tab is kept
   in the URL as `?tab=<id>`; the old `tab=location` and
   `tab=description` URLs open Places. Validation switches to the first

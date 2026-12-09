@@ -2497,6 +2497,37 @@ details.panel > summary > .section-head {
   width: 100%;
 }
 
+.place-tree td {
+  vertical-align: top;
+  padding-top: 6px;
+}
+
+.place-caret {
+  margin-right: 4px;
+}
+
+.place-caret svg {
+  transition: transform 0.15s;
+}
+
+.place-caret[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+
+.place-actions {
+  white-space: nowrap;
+}
+
+.place-actions .icon-button,
+.place-tree td .icon-button {
+  margin-left: 2px;
+}
+
+.alias-list {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
 .tracking-rules td input {
   width: 90px;
 }

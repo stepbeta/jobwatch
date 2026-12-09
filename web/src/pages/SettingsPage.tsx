@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type DragEvent, type FormEvent } from 'r
 import { api, errorMessage } from '../api'
 import { APP_STATES, appLabel, BUCKET_LABELS, remoteLabel } from '../format'
 import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
+import { ActionIcon } from '../components/icons'
 import { currentRouteQuery, replaceRouteQuery } from '../router'
 import {
   OFFER_SECTION_REGISTRY,
@@ -186,12 +187,44 @@ interface FlatPlace {
   parent: PlaceNode | null
 }
 
+const COLLAPSED_PLACES_KEY = 'jobwatch.places.collapsed'
+
+function readCollapsedPlaces(): Set<number> {
+  try {
+    const raw = window.localStorage.getItem(COLLAPSED_PLACES_KEY)
+    const ids = raw ? (JSON.parse(raw) as unknown) : []
+    return new Set(Array.isArray(ids) ? ids.filter((id): id is number => typeof id === 'number') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function writeCollapsedPlaces(ids: Set<number>): void {
+  try {
+    window.localStorage.setItem(COLLAPSED_PLACES_KEY, JSON.stringify([...ids]))
+  } catch {
+    // Storage can be unavailable; collapsing still works for this visit.
+  }
+}
+
 function flattenPlaces(roots: PlaceNode[]): FlatPlace[] {
   const out: FlatPlace[] = []
   const walk = (nodes: PlaceNode[], depth: number, parent: PlaceNode | null) => {
     for (const node of nodes) {
       out.push({ node, depth, parent })
       walk(node.children, depth + 1, node)
+    }
+  }
+  walk(roots, 0, null)
+  return out
+}
+
+function visiblePlaces(roots: PlaceNode[], collapsed: Set<number>): FlatPlace[] {
+  const out: FlatPlace[] = []
+  const walk = (nodes: PlaceNode[], depth: number, parent: PlaceNode | null) => {
+    for (const node of nodes) {
+      out.push({ node, depth, parent })
+      if (!collapsed.has(node.id)) walk(node.children, depth + 1, node)
     }
   }
   walk(roots, 0, null)
@@ -218,6 +251,7 @@ export function SettingsPage({
   const [renameDraft, setRenameDraft] = useState('')
   const [aliasPlaceID, setAliasPlaceID] = useState<number | null>(null)
   const [aliasDraft, setAliasDraft] = useState('')
+  const [collapsedPlaces, setCollapsedPlaces] = useState<Set<number>>(readCollapsedPlaces)
   const [remote, setRemote] = useState<Record<RemotePolicy, boolean>>({
     remote: true,
     hybrid: false,
@@ -515,13 +549,25 @@ export function SettingsPage({
 
   const buckets = profileBuckets(scale)
   const flatPlaces = flattenPlaces(places)
+  const renderedPlaces = visiblePlaces(places, collapsedPlaces)
   const placeParents = new Map<number, PlaceNode | null>()
   for (const row of flatPlaces) placeParents.set(row.node.id, row.parent)
-  const addParent = flatPlaces.find((row) => row.node.id === newPlaceParentID) ?? flatPlaces[0]
+  const parentOptions = flatPlaces.filter((row) => childKinds(row.node.kind).length > 0)
+  const addParent = parentOptions.find((row) => row.node.id === newPlaceParentID) ?? parentOptions[0]
   const addKinds = addParent ? childKinds(addParent.node.kind) : []
   const addKind: PlaceKind = addKinds.includes(newPlaceKind)
     ? newPlaceKind
     : (addKinds[0] ?? 'city')
+
+  function toggleCollapsed(placeID: number) {
+    setCollapsedPlaces((current) => {
+      const next = new Set(current)
+      if (next.has(placeID)) next.delete(placeID)
+      else next.add(placeID)
+      writeCollapsedPlaces(next)
+      return next
+    })
+  }
 
   function inheritedValue(node: PlaceNode): { value: number; from: string } | null {
     let parent = placeParents.get(node.id) ?? null
@@ -855,9 +901,9 @@ export function SettingsPage({
                         if (kinds.length > 0 && !kinds.includes(newPlaceKind)) setNewPlaceKind(kinds[0])
                       }}
                     >
-                      {flatPlaces.map(({ node, depth }) => (
+                      {parentOptions.map(({ node }) => (
                         <option key={node.id} value={node.id}>
-                          {'—'.repeat(depth)} {node.name} ({node.kind})
+                          {node.name} ({node.kind})
                         </option>
                       ))}
                     </select>
@@ -898,7 +944,7 @@ export function SettingsPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {flatPlaces.map(({ node, depth }) => {
+                    {renderedPlaces.map(({ node, depth }) => {
                       const key = placeKey(node.id)
                       const explicit = placeValues[key]
                       const inherited = inheritedValue(node)
@@ -908,6 +954,18 @@ export function SettingsPage({
                         <Fragment key={node.id}>
                           <tr>
                             <td style={{ paddingLeft: `${depth * 16}px` }}>
+                              {node.children.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="icon-button place-caret"
+                                  aria-label={`${collapsedPlaces.has(node.id) ? 'Expand' : 'Collapse'} ${node.name}`}
+                                  aria-expanded={!collapsedPlaces.has(node.id)}
+                                  title={`${collapsedPlaces.has(node.id) ? 'Expand' : 'Collapse'} ${node.name}`}
+                                  onClick={() => toggleCollapsed(node.id)}
+                                >
+                                  <ActionIcon name="chevron" />
+                                </button>
+                              )}
                               {renamingID === node.id ? (
                                 <>
                                   <input
@@ -955,10 +1013,12 @@ export function SettingsPage({
                               {explicit !== undefined && (
                                 <button
                                   type="button"
+                                  className="icon-button"
                                   aria-label={`Clear ${node.name} value`}
+                                  title={`Clear ${node.name} value`}
                                   onClick={() => clearPlaceValue(node.id)}
                                 >
-                                  Clear
+                                  <ActionIcon name="dismiss" />
                                 </button>
                               )}
                               {weaker && inherited && (
@@ -971,24 +1031,30 @@ export function SettingsPage({
                             <td className="place-actions">
                               <button
                                 type="button"
+                                className="icon-button"
                                 aria-label={`Rename ${node.name} place`}
+                                title={`Rename ${node.name}`}
                                 onClick={() => startRename(node)}
                               >
-                                Rename
+                                <ActionIcon name="edit" />
                               </button>
                               <button
                                 type="button"
+                                className="icon-button"
                                 aria-label={`Edit aliases for ${node.name}`}
+                                title={`Edit aliases for ${node.name}`}
                                 onClick={() => startAliases(node)}
                               >
-                                Aliases
+                                <ActionIcon name="alias" />
                               </button>
                               <button
                                 type="button"
+                                className="icon-button danger"
                                 aria-label={`Delete ${node.name} place`}
+                                title={`Delete ${node.name}`}
                                 onClick={() => requestDeletePlace(node)}
                               >
-                                Delete
+                                <ActionIcon name="trash" />
                               </button>
                             </td>
                           </tr>

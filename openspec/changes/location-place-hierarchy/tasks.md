@@ -87,9 +87,9 @@ the value's meaning changed.
 
 ## 11. Places tree polish
 
-- [ ] 11.1 Replace the Rename, Aliases, Delete and Clear text buttons with icon buttons from `components/icons.tsx`, each keeping an accessible name that includes the place; verify component tests still find them by accessible name and cover an icon-only render
-- [ ] 11.2 Add a caret to globe, region and country rows that collapses and expands their subtree, persisting the collapsed set in `localStorage`; verify tests for collapse, expand, nested collapse and state restored from storage
-- [ ] 11.3 Filter the `Add under` menu to places whose kind accepts a child, so cities and timezones are absent; verify a component test that the menu contains no city or timezone and that the kind select still follows the chosen parent
+- [x] 11.1 Replace the Rename, Aliases, Delete and Clear text buttons with icon buttons from `components/icons.tsx`, each keeping an accessible name that includes the place; verify component tests still find them by accessible name and cover an icon-only render
+- [x] 11.2 Add a caret to globe, region and country rows that collapses and expands their subtree, persisting the collapsed set in `localStorage`; verify tests for collapse, expand, nested collapse and state restored from storage
+- [x] 11.3 Filter the `Add under` menu to places whose kind accepts a child, so cities and timezones are absent; verify a component test that the menu contains no city or timezone and that the kind select still follows the chosen parent
 
 ## Workflow follow-up
 
