@@ -166,3 +166,93 @@ func TestDeletePlaceIsGuardedAndContained(t *testing.T) {
 		t.Errorf("DeletePlace(root) = %v, want ErrInvalidPlace", err)
 	}
 }
+
+func TestMovePlaceReplacesParentAndInherits(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+	parisID, _, _, _ := placeByAlias(t, sqlDB, "paris")
+	switzerlandID, _, _, _ := placeByAlias(t, sqlDB, "switzerland")
+
+	var profileID int64
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT id FROM search_profiles WHERE is_default = 1`).Scan(&profileID); err != nil {
+		t.Fatal(err)
+	}
+	vocab, err := places.Load(ctx, sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := places.LoadValues(ctx, sqlDB, profileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := vocab.Value(before, parisID); !ok || got != 50 {
+		t.Fatalf("Paris fit before move = %d (present %v), want France's 50", got, ok)
+	}
+
+	if _, err := UpdatePlace(ctx, sqlDB, parisID, nil, &switzerlandID, nil); err != nil {
+		t.Fatalf("UpdatePlace(move Paris under Switzerland): %v", err)
+	}
+
+	var rows int
+	var parent int64
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT COUNT(*), MAX(parent_id) FROM places WHERE id = ?`, parisID).Scan(&rows, &parent); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 || parent != switzerlandID {
+		t.Errorf("Paris after move = %d row(s), parent %d; want 1 row under %d", rows, parent, switzerlandID)
+	}
+	vocab, err = places.Load(ctx, sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := places.LoadValues(ctx, sqlDB, profileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := vocab.Value(after, parisID); !ok || got != 25 {
+		t.Errorf("Paris fit after move = %d (present %v), want Switzerland's 25", got, ok)
+	}
+}
+
+func TestRenameKeepsExplicitPlaceValue(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+	parisID, _, _, _ := placeByAlias(t, sqlDB, "paris")
+	var profileID int64
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT id FROM search_profiles WHERE is_default = 1`).Scan(&profileID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sqlDB.ExecContext(ctx,
+		`INSERT INTO search_profile_places(profile_id, place_id, value) VALUES (?, ?, 70)`,
+		profileID, parisID); err != nil {
+		t.Fatal(err)
+	}
+
+	name := "Paris Centre"
+	if _, err := UpdatePlace(ctx, sqlDB, parisID, &name, nil, nil); err != nil {
+		t.Fatalf("UpdatePlace(rename): %v", err)
+	}
+	var value int
+	if err := sqlDB.QueryRowContext(ctx,
+		`SELECT value FROM search_profile_places WHERE profile_id = ? AND place_id = ?`,
+		profileID, parisID).Scan(&value); err != nil {
+		t.Fatalf("explicit value after rename: %v", err)
+	}
+	if value != 70 {
+		t.Errorf("explicit place value after rename = %d, want 70 unchanged", value)
+	}
+	vocab, err := places.Load(ctx, sqlDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := places.LoadValues(ctx, sqlDB, profileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := vocab.Value(values, parisID); !ok || got != 70 {
+		t.Errorf("Paris fit after rename = %d (present %v), want explicit 70", got, ok)
+	}
+}

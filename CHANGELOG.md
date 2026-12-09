@@ -83,8 +83,9 @@
   agree.
 - Added scenario tests for read-time profile changes, per-profile value
   isolation, place edits surviving a tab switch, a place validation error
-  opening the Places tab, alias-on-next-read and adding a timezone under a
-  region.
+  opening the Places tab, alias-on-next-read, adding a timezone under a
+  region, moving a leaf city to a new parent (inheritance follows it) and an
+  explicit place value surviving a rename.
 
 ### Repository security hardening
 
