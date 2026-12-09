@@ -424,22 +424,29 @@ func TestRemoteAcceptedIsMembership(t *testing.T) {
 	}
 }
 
-// TestGoldenOffer4628 pins the reported offer: seven alternatives, the
+// TestGoldenOffer4628 pins the reported offer with the seeded Europe
+// window value (15, not the illustrative 40): seven alternatives, the
 // remote Europe one wins on the window axis, and the unmapped segments are
 // reported rather than silently dropped.
 func TestGoldenOffer4628(t *testing.T) {
 	location := "Amsterdam, Netherlands; Berlin, Germany; Germany; Israel; London, United Kingdom; Prague, Czech Republic; Remote - Europe; United Kingdom"
-	got := Score("Senior Site Reliability Engineer (SRE)", location, "", testProfile(), fixtureVocabulary(t))
+	p := testProfile()
+	for i := range p.Places {
+		if p.Places[i].PlaceID == 2 && p.Places[i].Axis == model.PlaceAxisWindow {
+			p.Places[i].Value = 15
+		}
+	}
+	got := Score("Senior Site Reliability Engineer (SRE)", location, "", p, fixtureVocabulary(t))
 	if got.RemotePolicy != model.RemoteFull {
 		t.Errorf("policy = %q, want remote", got.RemotePolicy)
 	}
 	la := got.LocationAffinity
-	if la.Score != 40 {
-		t.Errorf("location affinity = %d, want 40", la.Score)
+	if la.Score != 15 {
+		t.Errorf("location affinity = %d, want 15", la.Score)
 	}
 	if la.Winner == nil || la.Winner.Alternative != "Remote - Europe" ||
-		la.Winner.Place != "Europe" || la.Winner.Axis != model.PlaceAxisWindow || la.Winner.Value != 40 {
-		t.Errorf("winner = %+v, want Remote - Europe on window 40", la.Winner)
+		la.Winner.Place != "Europe" || la.Winner.Axis != model.PlaceAxisWindow || la.Winner.Value != 15 {
+		t.Errorf("winner = %+v, want Remote - Europe on window 15", la.Winner)
 	}
 	wantUnmapped := map[string]bool{"Israel": true, "Prague, Czech Republic": true}
 	if len(la.Unmapped) != len(wantUnmapped) {
