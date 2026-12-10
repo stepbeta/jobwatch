@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiError, type OfferQuery } from '../api'
+import { fmtDateTime } from '../format'
 import { OffersPage } from './OffersPage'
 import type { Company, Offer } from '../types'
 
@@ -417,7 +418,12 @@ describe('OffersPage interview count', () => {
     })
     renderPage()
 
-    expect((await screen.findByLabelText('2 interviews recorded')).textContent).toBe('II')
+    const badge = await screen.findByLabelText('2 interviews recorded')
+    expect(badge.textContent).toBe('II')
+    const title = badge.getAttribute('title') ?? ''
+    expect(title).toContain('Interview dates:')
+    expect(title).toContain(fmtDateTime('2026-12-09T10:00:00Z'))
+    expect(title).toContain(fmtDateTime('2026-12-12T14:00:00Z'))
     const appliedRow = screen.getByText('Applied role').closest('tr') as HTMLElement
     expect(within(appliedRow).queryByLabelText('1 interview recorded')).toBeNull()
   })

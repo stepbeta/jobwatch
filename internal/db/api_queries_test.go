@@ -568,8 +568,10 @@ func TestQueryOffersInterviewCount(t *testing.T) {
 	}
 	insert(oneEvent.ID, model.EventInterview, testNow.Add(-24*time.Hour))
 	insert(oneEvent.ID, model.EventCVSent, testNow.Add(-48*time.Hour))
+	// Insert the future date first: the Go-side sort, not GROUP_CONCAT
+	// order, must produce the oldest-first slice.
+	insert(twoEvents.ID, model.EventInterview, testNow.Add(72*time.Hour))
 	insert(twoEvents.ID, model.EventInterview, testNow.Add(-24*time.Hour))
-	insert(twoEvents.ID, model.EventInterview, testNow.Add(72*time.Hour)) // future-dated is counted
 	insert(twoEvents.ID, model.EventMessageReceived, testNow)
 
 	got, err := QueryOffers(ctx, sqlDB, OfferQuery{Sort: SortTitle})
@@ -600,6 +602,39 @@ func TestQueryOffersInterviewCount(t *testing.T) {
 				t.Errorf("offer %q interview_dates[%d] = %s, want %s", item.Title, i, at, wantDates[item.ID][i])
 			}
 		}
+	}
+}
+
+func TestInterviewReopensNegativeAndReportsDates(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+	c := mustCompany(t, sqlDB, "Acme")
+	o := mustOffer(t, sqlDB, c, "Reopened", "Paris")
+	if _, err := sqlDB.ExecContext(ctx,
+		`UPDATE job_offers SET application_state = 'negative' WHERE id = ?`, o.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	at := testNow.Add(-48 * time.Hour)
+	_, state, changed, err := InsertEventWithTransition(ctx, sqlDB, model.Event{
+		OfferID: o.ID, Type: model.EventInterview, OccurredAt: at,
+	}, testNow)
+	if err != nil || !changed || state != model.AppInterview {
+		t.Fatalf("interview on negative = %q changed=%v err=%v", state, changed, err)
+	}
+
+	got, err := QueryOffers(ctx, sqlDB, OfferQuery{Sort: SortTitle})
+	if err != nil {
+		t.Fatalf("QueryOffers: %v", err)
+	}
+	if len(got.Offers) != 1 {
+		t.Fatalf("offers = %d, want 1", len(got.Offers))
+	}
+	row := got.Offers[0]
+	if row.ApplicationState != model.AppInterview || row.InterviewCount != 1 ||
+		len(row.InterviewDates) != 1 || !row.InterviewDates[0].Equal(at) {
+		t.Errorf("reopened row = state %q count %d dates %v, want interview/1/%v",
+			row.ApplicationState, row.InterviewCount, row.InterviewDates, at)
 	}
 }
 

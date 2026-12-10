@@ -276,7 +276,10 @@ Built with React + TypeScript (Vite). The pages are:
   ✓/✗ for whether the profile accepts it. The Application column adds a
   **Warn** (amber) or **Stale** (red) badge when the current stage exceeds
   its configured age; hover it to see whether the age is time in state or
-  time without activity. Healthy applications show no badge.
+  time without activity. Healthy applications show no badge. An offer in
+  the **Interview** state shows one monospace tally bar per interview event
+  (`I`, `II`, `III`, …) beside the pill; hover the bars to see the
+  interview dates, oldest first.
 - **Incomplete** (`#/incomplete`) — items a source could not normalize,
   with the item count, the source-reported company/title/location, the
   reason and source link. **Repair** opens a form that assigns a company

@@ -8,8 +8,8 @@
 
 ## 2. Interview count in the offer list
 
-- [x] 2.1 Add `InterviewCount int` to `db.OfferListItem`, the correlated `COUNT(*) … type = 'interview'` subquery in `db.QueryOffers`, and the matching leading column in `listScanner`. Add a test (in `internal/db/api_queries_test.go` or `queries_scan_test.go`) covering 0, 1 and 2 interview events, a future-dated event being counted, and non-interview events being excluded; verify `go test ./internal/db` passes.
-- [x] 2.2 Expose `interview_count` in `offerJSON` from `internal/api/dto.go`, and assert it in `internal/api/offers_test.go` for an offer with and without interview events. Document the field in the offer payload section of `docs/API.md`; verify the documented JSON matches the test response.
+- [x] 2.1 Add `InterviewCount int` to `db.OfferListItem`, the correlated `COUNT(*) … type = 'interview'` subquery in `db.QueryOffers`, and the matching leading column in `listScanner`. Add a test (in `internal/db/api_queries_test.go` or `queries_scan_test.go`) covering 0, 1 and 2 interview events, a future-dated event being counted, and non-interview events being excluded; verify `go test ./internal/db` passes. (Superseded by 5.1: `InterviewCount` is now derived from the grouped interview dates.)
+- [x] 2.2 Expose `interview_count` in `offerJSON` from `internal/api/dto.go`, and assert it in `internal/api/offers_test.go` for an offer with and without interview events. Document the field in the offer payload section of `docs/API.md`; verify the documented JSON matches the test response. (Superseded by 5.2: list payloads also carry `interview_dates`.)
 
 ## 3. Badge in the application listings
 

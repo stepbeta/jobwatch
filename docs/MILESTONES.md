@@ -1589,10 +1589,11 @@ offers: `hybrid -> remote` 386, `unknown -> hybrid` 13,
 ## Interview stage tracking — DONE
 
 OpenSpec change `interview-stage-tracking`, implemented through task
-groups 1-4. It makes an `interview` event advance the application stage,
-guards event transitions against future effective times, and surfaces the
-interview count beside the state pill. No migration and no new dependency:
-the count is derived from existing `events` rows.
+groups 1-5. It makes an `interview` event advance the application stage,
+guards event transitions against future effective times, and surfaces
+interview progress as tally bars beside the state pill. No migration and
+no new dependency: the bars, count and dates are derived from existing
+`events` rows.
 
 Delivered behavior:
 - `model.NextApplicationState` maps `none`, `saved`, `applied` and
@@ -1634,6 +1635,9 @@ Done criteria (all met):
   `saved_at`, editing an event into an interview leaving the state
   unchanged, the state-history backfill skipping interview events, and the
   company-page badge.
+- [x] Tally-bar rendering, `interview_dates` sorted oldest first and the
+  date tooltip are covered by component, page, DB and API tests, and no
+  doc still describes an icon plus a bare digit.
 - [x] `npm test -- --run` and `npm run build` pass.
 - [x] `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
   `docs/API.md`, `CHANGELOG.md` and this section are current.
