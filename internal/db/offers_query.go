@@ -105,6 +105,7 @@ func QueryOffers(ctx context.Context, q Querier, f OfferQuery) (OfferList, error
 	}
 
 	query := `SELECT COALESCE(c.name, ''), (SELECT MAX(e.occurred_at) FROM events e WHERE e.offer_id = o.id), ` +
+		`(SELECT COUNT(*) FROM events e WHERE e.offer_id = o.id AND e.type = 'interview'), ` +
 		offerColumns("o.") + ` FROM job_offers o LEFT JOIN companies c ON c.id = o.company_id` + where +
 		` ORDER BY ` + offerOrder(f.Sort, f.Order)
 	qargs := append([]any{}, args...)
@@ -122,7 +123,12 @@ func QueryOffers(ctx context.Context, q Querier, f OfferQuery) (OfferList, error
 	for rows.Next() {
 		var item OfferListItem
 		var lastEvent sql.NullString
-		o, err := scanOffer(listScanner{rows: rows, company: &item.CompanyName, lastEvent: &lastEvent})
+		o, err := scanOffer(listScanner{
+			rows:           rows,
+			company:        &item.CompanyName,
+			lastEvent:      &lastEvent,
+			interviewCount: &item.InterviewCount,
+		})
 		if err != nil {
 			return OfferList{}, fmt.Errorf("list offers: %w", err)
 		}
@@ -136,16 +142,17 @@ func QueryOffers(ctx context.Context, q Querier, f OfferQuery) (OfferList, error
 	return out, rows.Err()
 }
 
-// listScanner scans the two leading list columns before the offer
-// columns.
+// listScanner scans the three leading list columns (company name, last
+// event time, interview count) before the offer columns.
 type listScanner struct {
-	rows      *sql.Rows
-	company   *string
-	lastEvent *sql.NullString
+	rows           *sql.Rows
+	company        *string
+	lastEvent      *sql.NullString
+	interviewCount *int
 }
 
 func (l listScanner) Scan(dest ...any) error {
-	return l.rows.Scan(append([]any{l.company, l.lastEvent}, dest...)...)
+	return l.rows.Scan(append([]any{l.company, l.lastEvent, l.interviewCount}, dest...)...)
 }
 
 func offerWhere(f OfferQuery) (string, []any) {

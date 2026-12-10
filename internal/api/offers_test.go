@@ -130,6 +130,34 @@ func TestListOffers(t *testing.T) {
 	wantCode(t, ts.do(t, "GET", `/api/offers?q="unterminated`, nil), 200)
 }
 
+func TestListOffersInterviewCount(t *testing.T) {
+	ts := newTestServer(t)
+	acme := ts.seedCompany(t, "Acme")
+	none := ts.seedOffer(t, acme, "No Interviews", "Paris", model.AppApplied, model.RemoteFull)
+	two := ts.seedOffer(t, acme, "Two Interviews", "Paris", model.AppInterview, model.RemoteFull)
+	now := ts.clock.now()
+	ts.seedEvent(t, two.ID, model.EventInterview, now.Add(-24*time.Hour), "")
+	ts.seedEvent(t, two.ID, model.EventInterview, now.Add(48*time.Hour), "")
+
+	list := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers", nil))
+	got := map[int64]*int{}
+	for _, o := range list.Offers {
+		got[o.ID] = o.InterviewCount
+	}
+	if c := got[none.ID]; c == nil || *c != 0 {
+		t.Errorf("offer without interviews count = %v, want 0", c)
+	}
+	if c := got[two.ID]; c == nil || *c != 2 {
+		t.Errorf("offer with interviews count = %v, want 2", c)
+	}
+
+	// The count is a listing fact; the detail payload does not carry it.
+	detail := decodeBody[offerDetailResp](t, ts.do(t, "GET", fmt.Sprintf("/api/offers/%d", two.ID), nil))
+	if detail.Offer.InterviewCount != nil {
+		t.Errorf("detail interview_count = %v, want omitted", *detail.Offer.InterviewCount)
+	}
+}
+
 func TestOfferDetail(t *testing.T) {
 	ts := newTestServer(t)
 	sre, acme := seedOfferSet(t, ts)

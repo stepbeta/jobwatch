@@ -549,6 +549,44 @@ func TestQueryOffersFilters(t *testing.T) {
 
 func intPtrOf(v int) *int { return &v }
 
+func TestQueryOffersInterviewCount(t *testing.T) {
+	ctx := context.Background()
+	sqlDB := openTest(t)
+	c := mustCompany(t, sqlDB, "Acme")
+
+	noEvents := mustOffer(t, sqlDB, c, "No Events", "Paris")
+	oneEvent := mustOffer(t, sqlDB, c, "One Event", "Paris")
+	twoEvents := mustOffer(t, sqlDB, c, "Two Events", "Paris")
+
+	insert := func(offerID int64, typ model.EventType, at time.Time) {
+		t.Helper()
+		if _, err := InsertEvent(ctx, sqlDB, model.Event{
+			OfferID: offerID, Type: typ, OccurredAt: at,
+		}, testNow); err != nil {
+			t.Fatalf("insert %s event: %v", typ, err)
+		}
+	}
+	insert(oneEvent.ID, model.EventInterview, testNow.Add(-24*time.Hour))
+	insert(oneEvent.ID, model.EventCVSent, testNow.Add(-48*time.Hour))
+	insert(twoEvents.ID, model.EventInterview, testNow.Add(-24*time.Hour))
+	insert(twoEvents.ID, model.EventInterview, testNow.Add(72*time.Hour)) // future-dated is counted
+	insert(twoEvents.ID, model.EventMessageReceived, testNow)
+
+	got, err := QueryOffers(ctx, sqlDB, OfferQuery{Sort: SortTitle})
+	if err != nil {
+		t.Fatalf("QueryOffers: %v", err)
+	}
+	want := map[int64]int{noEvents.ID: 0, oneEvent.ID: 1, twoEvents.ID: 2}
+	if len(got.Offers) != len(want) {
+		t.Fatalf("offers = %d, want %d", len(got.Offers), len(want))
+	}
+	for _, item := range got.Offers {
+		if item.InterviewCount != want[item.ID] {
+			t.Errorf("offer %q interview_count = %d, want %d", item.Title, item.InterviewCount, want[item.ID])
+		}
+	}
+}
+
 func TestEventsAndNotes(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTest(t)

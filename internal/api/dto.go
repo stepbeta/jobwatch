@@ -148,6 +148,7 @@ type offerJSON struct {
 	LastSeenAt           string           `json:"last_seen_at"`
 	UpdatedAt            string           `json:"updated_at"`
 	LastEventAt          *string          `json:"last_event_at"`
+	InterviewCount       *int             `json:"interview_count,omitempty"`
 	SavedAt              *string          `json:"saved_at"`
 	HiddenAt             *string          `json:"hidden_at"`
 	Staleness            stalenessJSON    `json:"staleness"`
@@ -161,6 +162,10 @@ func offerToJSON(o db.OfferListItem, p model.SearchProfile, vocab *places.Vocabu
 	if o.LastEventAt != nil {
 		out.LastEventAt = timeString(*o.LastEventAt)
 	}
+	// A listing always carries the count, including zero, so the client
+	// has no separate unknown state. Detail payloads leave it nil.
+	count := o.InterviewCount
+	out.InterviewCount = &count
 	return out
 }
 

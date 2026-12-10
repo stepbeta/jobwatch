@@ -621,6 +621,10 @@ type OfferListItem struct {
 	model.JobOffer
 	CompanyName string
 	LastEventAt *time.Time
+	// InterviewCount is the number of interview events on the offer,
+	// including future-dated ones. It is zero for ListOffers, which does
+	// not compute it.
+	InterviewCount int
 }
 
 // OfferFilter narrows ListOffers. Zero values mean "no filter".
