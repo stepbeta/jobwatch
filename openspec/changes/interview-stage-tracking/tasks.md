@@ -19,8 +19,8 @@
 
 ## 4. Integration verification
 
-- [ ] 4.1 Run `go build ./...`, `go vet ./...`, `go test ./...`, `npm test -- --run` and `npm run build`; verify every command exits clean.
-- [ ] 4.2 Smoke the flow in the running app: create a future-dated `interview` event on an `applied` offer, then verify the state becomes `interview`, the badge shows on the dashboard and offers table, the State history entry is dated today, and the timeline keeps the future date. Also create a backdated second interview and verify its history entry is dated in the past.
+- [x] 4.1 Run `go build ./...`, `go vet ./...`, `go test ./...`, `npm test -- --run` and `npm run build`; verify every command exits clean.
+- [x] 4.2 Smoke the flow in the running app: create a future-dated `interview` event on an `applied` offer, then verify the state becomes `interview`, the badge shows on the dashboard and offers table, the State history entry is dated today, and the timeline keeps the future date. Also create a backdated second interview and verify its history entry is dated in the past.
 
 ## Workflow follow-up
 

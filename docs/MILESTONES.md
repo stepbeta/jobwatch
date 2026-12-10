@@ -1586,10 +1586,10 @@ offers: `hybrid -> remote` 386, `unknown -> hybrid` 13,
 | The fit value is an upper bound | the posting text cannot prove work authorization or whether the employer hires only in its own country |
 | Migration 0025 drops and recreates `search_profile_places` | the value's meaning changed from two residence/work axes to one employment-fit value; copying the old rows would preserve a residence penalty, so the table is rebuilt and rollback is the pre-migration backup |
 
-## Interview stage tracking — task groups 1-3 done
+## Interview stage tracking — DONE
 
 OpenSpec change `interview-stage-tracking`, implemented through task
-groups 1-3. It makes an `interview` event advance the application stage,
+groups 1-4. It makes an `interview` event advance the application stage,
 guards event transitions against future effective times, and surfaces the
 interview count beside the state pill. No migration and no new dependency:
 the count is derived from existing `events` rows.
@@ -1614,7 +1614,7 @@ Delivered behavior:
 - Existing offers are not backfilled; event edits and deletions keep their
   behavior (no state recomputation).
 
-Done criteria (all met for groups 1-3):
+Done criteria (all met):
 - [x] Transition matrix covers every source state, and `go test ./internal/model`
   passes.
 - [x] Tests assert the effective time for a backdated, same-day and future
@@ -1629,8 +1629,15 @@ Done criteria (all met for groups 1-3):
 - [x] `npm test -- --run` and `npm run build` pass.
 - [x] `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
   `docs/API.md`, `CHANGELOG.md` and this section are current.
-- [ ] Integration verification (task group 4): full Go and web suites plus
-  the running-app smoke flow. The known-gaps table gains no stale gap.
+- [x] Integration verification (task group 4): `go build ./...`,
+  `go vet ./...`, `go test ./...`, `npm test -- --run` and `npm run build`
+  pass. A smoke run on a temporary database created a future-dated
+  interview on an `applied` offer: the state became `interview`, the
+  transition was recorded today, the timeline kept the future date, and the
+  offers, dashboard and company payloads reported `interview_count: 2`
+  after a backdated second interview whose history entry is dated in the
+  past. Badge rendering is covered by the component and page tests. The
+  known-gaps table gains no stale gap.
 
 ### Deviations and implementation choices
 
