@@ -1586,6 +1586,87 @@ offers: `hybrid -> remote` 386, `unknown -> hybrid` 13,
 | The fit value is an upper bound | the posting text cannot prove work authorization or whether the employer hires only in its own country |
 | Migration 0025 drops and recreates `search_profile_places` | the value's meaning changed from two residence/work axes to one employment-fit value; copying the old rows would preserve a residence penalty, so the table is rebuilt and rollback is the pre-migration backup |
 
+## Interview stage tracking — DONE
+
+OpenSpec change `interview-stage-tracking`, implemented through task
+groups 1-5. It makes an `interview` event advance the application stage,
+guards event transitions against future effective times, and surfaces
+interview progress as tally bars beside the state pill. No migration and
+no new dependency: the bars, count and dates are derived from existing
+`events` rows. The change is archived as
+`openspec/changes/archive/2026-12-10-interview-stage-tracking/`, and its
+`application-lifecycle` delta is synced into
+`openspec/specs/application-lifecycle/spec.md`.
+
+Delivered behavior:
+- `model.NextApplicationState` maps `none`, `saved`, `applied` and
+  `negative` to `interview` on an `interview` event and leaves
+  `interview`, `offer`, `accepted` and `turned_down` unchanged. The
+  existing `saved_at` and state-history machinery applies unchanged.
+- `db.InsertEventWithTransition` takes effect at
+  `min(occurred_at, recorded_at)` while the event keeps its own
+  `occurred_at`, so a scheduled interview advances the stage immediately
+  and no `state_changes` row is future-dated. The clamp applies to every
+  event transition, not only interviews.
+- `db.QueryOffers` aggregates `interview` event timestamps per offer
+  (future-dated included), derives `interview_count` from them, and
+  exposes `interview_dates` sorted oldest first on list payloads; the
+  detail payload omits both.
+- `InterviewCountBadge` renders one tally bar per interview (`I`, `II`,
+  `III`, …) in the monospace stack and lists the dates in its tooltip,
+  only when the application state is `interview` and the count is positive.
+  It is used in `OfferTable` (offers list, company page, dashboard Saved)
+  and the dashboard Applications table.
+- Existing offers are not backfilled; event edits and deletions keep their
+  behavior (no state recomputation).
+
+Done criteria (all met):
+- [x] Transition matrix covers every source state, and `go test ./internal/model`
+  passes.
+- [x] Tests assert the effective time for a backdated, same-day and future
+  interview (`state_changed_at`, `state_changes.occurred_at`, stored event
+  time), and `go test ./internal/db` passes.
+- [x] The count query covers 0, 1 and 2 interviews, a future-dated event and
+  a non-interview event, and asserts the chronological dates; the API test
+  asserts `interview_count` and `interview_dates` on a list payload and
+  their absence on the detail payload.
+- [x] Badge tests cover the tally bars, the date tooltip, the fallback
+  count label and both hidden cases; offers-table, company and dashboard
+  tests assert the bars appear for an interviewing offer and not in
+  another state.
+- [x] Follow-up scenario tests cover interview-from-saved clearing
+  `saved_at`, editing an event into an interview leaving the state
+  unchanged, the state-history backfill skipping interview events, and the
+  company-page badge.
+- [x] Tally-bar rendering, `interview_dates` sorted oldest first and the
+  date tooltip are covered by component, page, DB and API tests, and no
+  doc still describes an icon plus a bare digit.
+- [x] `npm test -- --run` and `npm run build` pass.
+- [x] `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
+  `docs/API.md`, `CHANGELOG.md` and this section are current.
+- [x] Integration verification (task group 4): `go build ./...`,
+  `go vet ./...`, `go test ./...`, `npm test -- --run` and `npm run build`
+  pass. A smoke run on a temporary database created a future-dated
+  interview on an `applied` offer: the state became `interview`, the
+  transition was recorded today, the timeline kept the future date, and the
+  offers, dashboard and company payloads reported `interview_count: 2` and
+  an oldest-first `interview_dates` pair after a backdated second interview
+  whose history entry is dated in the past. Badge rendering (two tally
+  bars and the date tooltip) is covered by the component and page tests.
+  The known-gaps table gains no stale gap.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| `interview_count` is a pointer with `omitempty` in `offerJSON` | every list payload carries the count, zero included, while detail payloads omit the listing-only field instead of reporting a misleading 0 |
+| The clamp applies to every event transition | a simple invariant that cannot change past or normal same-day events; only future-dated rows were inconsistent |
+| The badge guard lives in the component | offers table, company page and dashboard share one rule and cannot drift |
+| The badge shows tally bars instead of a digit | the user prefers the visual length of the process; one bar per interview makes a single interview stand out among twos and shows progress at a glance, at the cost of a wider badge at high counts |
+| `interview_dates` is sorted in Go | SQLite does not define `GROUP_CONCAT` input order, so the parsed timestamps are sorted oldest first for a stable tooltip |
+| The count counts events, not interview rounds | a loop logged as three events shows three bars; the event description carries the label and no round entity is introduced |
+| Existing offers are not backfilled | a stored state is user data; the transition applies on the next event the user records |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |

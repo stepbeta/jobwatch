@@ -51,7 +51,9 @@ func InsertEvent(ctx context.Context, q Querier, e model.Event, now time.Time) (
 // application state transition it implies in the same transaction. It
 // returns the stored event, the resulting application state and whether the
 // state changed. Only event creation transitions state; event edits and
-// deletions never recompute it.
+// deletions never recompute it. The transition takes effect at the event's
+// occurrence time, or at now when that time is in the future; the event
+// keeps its own occurred_at either way.
 func InsertEventWithTransition(ctx context.Context, sqlDB *sql.DB, e model.Event, now time.Time) (model.Event, model.ApplicationState, bool, error) {
 	if e.OccurredAt.IsZero() {
 		return model.Event{}, "", false, fmt.Errorf("insert event: occurred_at is required")
@@ -90,7 +92,13 @@ func InsertEventWithTransition(ctx context.Context, sqlDB *sql.DB, e model.Event
 			return model.Event{}, "", false, fmt.Errorf("apply event transition to offer %d: %w", e.OfferID, err)
 		}
 		eventID := inserted.ID
-		if err := recordStateChange(ctx, tx, e.OfferID, from, next, e.OccurredAt, now,
+		// A future-dated event must not write a future transition: it takes
+		// effect when recorded, while the event keeps its own occurred_at.
+		effective := e.OccurredAt
+		if effective.After(now) {
+			effective = now
+		}
+		if err := recordStateChange(ctx, tx, e.OfferID, from, next, effective, now,
 			model.StateSourceEvent, &eventID); err != nil {
 			return model.Event{}, "", false, err
 		}

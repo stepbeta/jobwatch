@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CompanyPage } from './CompanyPage'
+import { fmtDateTime } from '../format'
 import styles from '../styles.css?raw'
 import type { CompanyDetail, Offer } from '../types'
 
@@ -135,7 +136,8 @@ describe('CompanyPage browser identity', () => {
   })
 })
 
-describe('CompanyPage offers table', () => {  it('loads offers server-side with the company filter and restores URL controls', async () => {
+describe('CompanyPage offers table', () => {
+  it('loads offers server-side with the company filter and restores URL controls', async () => {
     window.location.hash = '#/companies/5?q=sre&sort=title&order=asc&page=2&per_page=20'
     render(<CompanyPage id={5} onNotice={vi.fn()} />)
 
@@ -185,5 +187,39 @@ describe('CompanyPage offers table', () => {  it('loads offers server-side with 
       expect(vi.mocked(api.listOffers).mock.lastCall?.[0]).toMatchObject({ limit: 50, offset: 0 }),
     )
     expect(window.location.hash).toContain('per_page=50')
+  })
+
+  it('shows the interview count only on interviewing offers', async () => {
+    vi.mocked(api.listOffers).mockResolvedValue({
+      offers: [
+        makeOffer({
+          id: 1,
+          title: 'Interviewing role',
+          application_state: 'interview',
+          interview_count: 2,
+          interview_dates: ['2026-12-09T10:00:00Z', '2026-12-12T14:00:00Z'],
+        }),
+        makeOffer({
+          id: 2,
+          title: 'Applied role',
+          application_state: 'applied',
+          interview_count: 1,
+        }),
+      ],
+      total: 2,
+      limit: 20,
+      offset: 0,
+    })
+    render(<CompanyPage id={5} onNotice={vi.fn()} />)
+    await screen.findByRole('heading', { name: 'Acme' })
+
+    const badge = await screen.findByLabelText('2 interviews recorded')
+    expect(badge.textContent).toBe('II')
+    const title = badge.getAttribute('title') ?? ''
+    expect(title).toContain('Interview dates:')
+    expect(title).toContain(fmtDateTime('2026-12-09T10:00:00Z'))
+    expect(title).toContain(fmtDateTime('2026-12-12T14:00:00Z'))
+    const appliedRow = screen.getByText('Applied role').closest('tr') as HTMLElement
+    expect(within(appliedRow).queryByLabelText('1 interview recorded')).toBeNull()
   })
 })

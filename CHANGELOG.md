@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Interview stage tracking (OpenSpec change `interview-stage-tracking`)
+
+#### Added
+- Creating an `interview` event now moves an offer from `none`, `saved`,
+  `applied` or `negative` to `interview`; `interview`, `offer`, `accepted`
+  and `turned_down` are left unchanged. Leaving `saved` clears `saved_at`,
+  and a backdated interview reopens a rejection like `cv_sent` already did.
+- `GET /api/offers` and the company offer list carry `interview_count` and
+  `interview_dates` for the offer's `interview` events, including
+  future-dated ones. The dates are sorted oldest first, and the detail
+  payload omits both listing-only fields.
+- The offers table, the company offers table and the dashboard Applications
+  table show the count as one tally bar per interview (`I`, `II`, `III`, …)
+  next to the Interview pill only while the state is `interview`. The badge
+  tooltip lists the event dates; the badge is hidden in every other state
+  and at zero.
+
+#### Changed
+- Event-driven state transitions never take effect in the future. The
+  effective time is the event's `occurred_at`, or the recording time when
+  the event is dated ahead, so a scheduled interview advances the stage
+  immediately while the timeline keeps its future date. `state_changed_at`
+  and `state_changes.occurred_at` can no longer be future-dated.
+- Existing offers are not backfilled: an offer with interview events but a
+  different stored state keeps that state until the user changes it.
+
+#### Docs
+- `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md` and
+  `docs/API.md` describe the new transition, the effective-time clamp,
+  `interview_count`, `interview_dates` and the tally-bar badge.
+
 ### Location place hierarchy (OpenSpec change `location-place-hierarchy`)
 
 #### Added

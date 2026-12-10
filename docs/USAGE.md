@@ -276,7 +276,10 @@ Built with React + TypeScript (Vite). The pages are:
   ✓/✗ for whether the profile accepts it. The Application column adds a
   **Warn** (amber) or **Stale** (red) badge when the current stage exceeds
   its configured age; hover it to see whether the age is time in state or
-  time without activity. Healthy applications show no badge.
+  time without activity. Healthy applications show no badge. An offer in
+  the **Interview** state shows one monospace tally bar per interview event
+  (`I`, `II`, `III`, …) beside the pill; hover the bars to see the
+  interview dates, oldest first.
 - **Incomplete** (`#/incomplete`) — items a source could not normalize,
   with the item count, the source-reported company/title/location, the
   reason and source link. **Repair** opens a form that assigns a company
@@ -484,10 +487,15 @@ transitions are free-form from the UI or `PATCH /api/offers/:id` and
 create no timeline event. Creating a timeline event also applies its
 transition: `cv_sent` sets `applied` from `none`, `saved` or `negative`;
 `rejected` sets `negative` from any state; `ghosted` sets `negative` from
-`applied` or `interview`. A successful scan also ghosts an `applied` or
-`interview` offer whose listing disappears: it records one `ghosted`
-event and closes the application. Offers that disappeared before this
-behavior existed are not backfilled, and a repeat scan does not recreate
+`applied` or `interview`; `interview` sets `interview` from `none`,
+`saved`, `applied` or `negative`, and never downgrades `interview`,
+`offer`, `accepted` or `turned_down`. A scheduled interview dated in the
+future advances the stage immediately and takes effect at the recording
+time; the timeline keeps the future date. A successful scan also ghosts
+an `applied` or `interview` offer whose listing disappears: it records
+one `ghosted` event and closes the application. Offers that disappeared
+before this behavior existed are not backfilled, and existing offers are
+not backfilled into `interview` either. A repeat scan does not recreate
 the event. Editing or deleting an event never recomputes the state.
 `state_changes` keeps an append-only history of every real transition
 (manual, event, scan ghost, adopted merge state) with its effective and

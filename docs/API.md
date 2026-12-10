@@ -263,6 +263,8 @@ request without a reclassification pass.
     "last_seen_at": "2026-11-16T09:00:00Z",
     "updated_at": "2026-11-16T09:00:00Z",
     "last_event_at": "2026-11-15T17:30:00Z",
+    "interview_count": 2,
+    "interview_dates": ["2026-11-05T10:00:00Z", "2026-11-15T17:30:00Z"],
     "saved_at": "2026-11-16T08:15:00Z",
     "hidden_at": null,
     "staleness": { "level": "warn", "days": 21, "clock": "state" }
@@ -284,6 +286,13 @@ place's employment-fit contribution; the policy never changes it. The
 winner is `null` when nothing resolved. The legacy
 `title_confidence`, `location_confidence` and stored reason JSON are gone
 from the response.
+
+`interview_count` is the number of `interview` events on the offer,
+including future-dated ones. Every list payload carries it, zero
+included; the detail and single-offer payloads omit it. A list payload
+for an offer with interview events also carries `interview_dates`, the
+event occurrence timestamps sorted oldest first (RFC3339 UTC, like every
+other timestamp); the field is omitted when the offer has none.
 
 `staleness` is computed at read time from `application_age_rules`:
 `level` is `ok`, `warn` or `stale`, `days` is the whole 24-hour age that
@@ -1049,12 +1058,18 @@ the insert:
 - `rejected`: any state → `negative` (already `negative` is a no-op).
 - `ghosted`: `applied` or `interview` → `negative`; every other state is
   unchanged.
+- `interview`: `none`, `saved`, `applied` or `negative` → `interview`;
+  `interview`, `offer`, `accepted` and `turned_down` are unchanged.
 - Every other event type leaves the state unchanged.
 
 The transition depends on the state at creation time, not on
 `occurred_at`; a backdated `cv_sent` still reopens a `negative` offer.
-When the state changes, `saved_at` is cleared (the new state is never
-`saved`) and `updated_at` is bumped.
+An event transition never takes effect in the future: its effective time
+is `occurred_at` when that is not later than the recording time, and the
+recording time otherwise. A scheduled interview dated ahead therefore
+moves the offer to `interview` immediately, while the event keeps its
+future `occurred_at`. When the state changes, `saved_at` is cleared (the
+new state is never `saved`) and `updated_at` is bumped.
 
 `201`:
 

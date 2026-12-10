@@ -55,6 +55,20 @@ func TestNextApplicationState(t *testing.T) {
 				AppNegative:   AppNegative,
 			},
 		},
+		{
+			name:  "interview opens none, saved, applied and negative",
+			event: EventInterview,
+			want: map[ApplicationState]ApplicationState{
+				AppNone:       AppInterview,
+				AppSaved:      AppInterview,
+				AppApplied:    AppInterview,
+				AppInterview:  AppInterview,
+				AppOffer:      AppOffer,
+				AppAccepted:   AppAccepted,
+				AppTurnedDown: AppTurnedDown,
+				AppNegative:   AppInterview,
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -70,7 +84,7 @@ func TestNextApplicationState(t *testing.T) {
 
 	// Every non-transition event is a no-op from every state.
 	for _, event := range []EventType{
-		EventMessageReceived, EventMessageSent, EventInterview, EventOffer, EventOther,
+		EventMessageReceived, EventMessageSent, EventOffer, EventOther,
 	} {
 		for _, from := range allStates {
 			if got := NextApplicationState(from, event); got != from {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api'
 import type { BatchScanOutcome } from '../App'
 import { Link } from '../components/Link'
+import { InterviewCountBadge } from '../components/InterviewCountBadge'
 import { OfferTable } from '../components/OfferTable'
 import { StalenessBadge } from '../components/StalenessBadge'
 import { StatePill } from '../components/StatePill'
@@ -266,6 +267,11 @@ export function Dashboard({
                     </td>
                     <td>
                       <StatePill kind={`app-${o.application_state}`}>{appLabel(o.application_state)}</StatePill>
+                      <InterviewCountBadge
+                        count={o.interview_count}
+                        dates={o.interview_dates}
+                        state={o.application_state}
+                      />
                       <StalenessBadge staleness={o.staleness} state={o.application_state} />
                     </td>
                     <td title={fmtDateTime(o.last_event_at ?? o.updated_at)}>

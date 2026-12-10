@@ -90,6 +90,11 @@ export interface Offer {
   last_seen_at: string
   updated_at: string
   last_event_at: string | null
+  // interview_count is present on list payloads (zero included); detail
+  // payloads omit it. interview_dates is present only when the offer has
+  // interview events, oldest first.
+  interview_count?: number
+  interview_dates?: string[]
   saved_at: string | null
   hidden_at: string | null
   staleness: Staleness

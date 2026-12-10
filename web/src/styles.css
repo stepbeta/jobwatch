@@ -556,6 +556,24 @@ td.scores {
   border: 1px dashed currentColor;
 }
 
+/* Interview progress sits beside the state pill: one tally bar per event,
+   in the monospace stack so the bars stay evenly spaced and easy to count. */
+.interview-count {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  background: var(--amber);
+  color: var(--bg);
+}
+
 .staleness-warn {
   background: var(--amber-bg);
   color: var(--amber);

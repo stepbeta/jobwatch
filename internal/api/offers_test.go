@@ -130,6 +130,55 @@ func TestListOffers(t *testing.T) {
 	wantCode(t, ts.do(t, "GET", `/api/offers?q="unterminated`, nil), 200)
 }
 
+func TestListOffersInterviewCount(t *testing.T) {
+	ts := newTestServer(t)
+	acme := ts.seedCompany(t, "Acme")
+	none := ts.seedOffer(t, acme, "No Interviews", "Paris", model.AppApplied, model.RemoteFull)
+	two := ts.seedOffer(t, acme, "Two Interviews", "Paris", model.AppInterview, model.RemoteFull)
+	now := ts.clock.now()
+	ts.seedEvent(t, two.ID, model.EventInterview, now.Add(-24*time.Hour), "")
+	ts.seedEvent(t, two.ID, model.EventInterview, now.Add(48*time.Hour), "")
+
+	list := decodeBody[offerListResp](t, ts.do(t, "GET", "/api/offers", nil))
+	got := map[int64]*int{}
+	gotDates := map[int64][]string{}
+	for _, o := range list.Offers {
+		got[o.ID] = o.InterviewCount
+		gotDates[o.ID] = o.InterviewDates
+	}
+	if c := got[none.ID]; c == nil || *c != 0 {
+		t.Errorf("offer without interviews count = %v, want 0", c)
+	}
+	if c := got[two.ID]; c == nil || *c != 2 {
+		t.Errorf("offer with interviews count = %v, want 2", c)
+	}
+	if dates := gotDates[none.ID]; len(dates) != 0 {
+		t.Errorf("offer without interviews dates = %v, want none", dates)
+	}
+	wantDates := []string{
+		model.FormatTime(now.Add(-24 * time.Hour)),
+		model.FormatTime(now.Add(48 * time.Hour)),
+	}
+	dates := gotDates[two.ID]
+	if len(dates) != len(wantDates) {
+		t.Fatalf("offer with interviews dates = %v, want %v", dates, wantDates)
+	}
+	for i := range wantDates {
+		if dates[i] != wantDates[i] {
+			t.Errorf("interview_dates[%d] = %q, want %q", i, dates[i], wantDates[i])
+		}
+	}
+
+	// The count and dates are listing facts; the detail payload omits both.
+	detail := decodeBody[offerDetailResp](t, ts.do(t, "GET", fmt.Sprintf("/api/offers/%d", two.ID), nil))
+	if detail.Offer.InterviewCount != nil {
+		t.Errorf("detail interview_count = %v, want omitted", *detail.Offer.InterviewCount)
+	}
+	if len(detail.Offer.InterviewDates) != 0 {
+		t.Errorf("detail interview_dates = %v, want omitted", detail.Offer.InterviewDates)
+	}
+}
+
 func TestOfferDetail(t *testing.T) {
 	ts := newTestServer(t)
 	sre, acme := seedOfferSet(t, ts)

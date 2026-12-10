@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -105,6 +106,7 @@ func QueryOffers(ctx context.Context, q Querier, f OfferQuery) (OfferList, error
 	}
 
 	query := `SELECT COALESCE(c.name, ''), (SELECT MAX(e.occurred_at) FROM events e WHERE e.offer_id = o.id), ` +
+		`COALESCE((SELECT GROUP_CONCAT(e.occurred_at, '|') FROM events e WHERE e.offer_id = o.id AND e.type = 'interview'), ''), ` +
 		offerColumns("o.") + ` FROM job_offers o LEFT JOIN companies c ON c.id = o.company_id` + where +
 		` ORDER BY ` + offerOrder(f.Sort, f.Order)
 	qargs := append([]any{}, args...)
@@ -122,7 +124,13 @@ func QueryOffers(ctx context.Context, q Querier, f OfferQuery) (OfferList, error
 	for rows.Next() {
 		var item OfferListItem
 		var lastEvent sql.NullString
-		o, err := scanOffer(listScanner{rows: rows, company: &item.CompanyName, lastEvent: &lastEvent})
+		var interviewDates string
+		o, err := scanOffer(listScanner{
+			rows:           rows,
+			company:        &item.CompanyName,
+			lastEvent:      &lastEvent,
+			interviewDates: &interviewDates,
+		})
 		if err != nil {
 			return OfferList{}, fmt.Errorf("list offers: %w", err)
 		}
@@ -131,21 +139,40 @@ func QueryOffers(ctx context.Context, q Querier, f OfferQuery) (OfferList, error
 			t := parseTime(lastEvent.String)
 			item.LastEventAt = &t
 		}
+		item.InterviewDates = parseInterviewDates(interviewDates)
+		item.InterviewCount = len(item.InterviewDates)
 		out.Offers = append(out.Offers, item)
 	}
 	return out, rows.Err()
 }
 
-// listScanner scans the two leading list columns before the offer
-// columns.
+// listScanner scans the three leading list columns (company name, last
+// event time, interview dates) before the offer columns.
 type listScanner struct {
-	rows      *sql.Rows
-	company   *string
-	lastEvent *sql.NullString
+	rows           *sql.Rows
+	company        *string
+	lastEvent      *sql.NullString
+	interviewDates *string
 }
 
 func (l listScanner) Scan(dest ...any) error {
-	return l.rows.Scan(append([]any{l.company, l.lastEvent}, dest...)...)
+	return l.rows.Scan(append([]any{l.company, l.lastEvent, l.interviewDates}, dest...)...)
+}
+
+// parseInterviewDates splits the GROUP_CONCAT aggregate and returns the
+// timestamps in chronological order. SQLite does not define the aggregate
+// input order, so sorting here keeps the tooltip stable.
+func parseInterviewDates(raw string) []time.Time {
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, "|")
+	out := make([]time.Time, 0, len(parts))
+	for _, part := range parts {
+		out = append(out, parseTime(part))
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Before(out[j]) })
+	return out
 }
 
 func offerWhere(f OfferQuery) (string, []any) {
