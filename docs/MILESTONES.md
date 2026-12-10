@@ -1593,7 +1593,10 @@ groups 1-5. It makes an `interview` event advance the application stage,
 guards event transitions against future effective times, and surfaces
 interview progress as tally bars beside the state pill. No migration and
 no new dependency: the bars, count and dates are derived from existing
-`events` rows.
+`events` rows. The change is archived as
+`openspec/changes/archive/2026-12-10-interview-stage-tracking/`, and its
+`application-lifecycle` delta is synced into
+`openspec/specs/application-lifecycle/spec.md`.
 
 Delivered behavior:
 - `model.NextApplicationState` maps `none`, `saved`, `applied` and
