@@ -484,10 +484,15 @@ transitions are free-form from the UI or `PATCH /api/offers/:id` and
 create no timeline event. Creating a timeline event also applies its
 transition: `cv_sent` sets `applied` from `none`, `saved` or `negative`;
 `rejected` sets `negative` from any state; `ghosted` sets `negative` from
-`applied` or `interview`. A successful scan also ghosts an `applied` or
-`interview` offer whose listing disappears: it records one `ghosted`
-event and closes the application. Offers that disappeared before this
-behavior existed are not backfilled, and a repeat scan does not recreate
+`applied` or `interview`; `interview` sets `interview` from `none`,
+`saved`, `applied` or `negative`, and never downgrades `interview`,
+`offer`, `accepted` or `turned_down`. A scheduled interview dated in the
+future advances the stage immediately and takes effect at the recording
+time; the timeline keeps the future date. A successful scan also ghosts
+an `applied` or `interview` offer whose listing disappears: it records
+one `ghosted` event and closes the application. Offers that disappeared
+before this behavior existed are not backfilled, and existing offers are
+not backfilled into `interview` either. A repeat scan does not recreate
 the event. Editing or deleting an event never recomputes the state.
 `state_changes` keeps an append-only history of every real transition
 (manual, event, scan ghost, adopted merge state) with its effective and

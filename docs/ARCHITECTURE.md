@@ -465,9 +465,10 @@ and appends a snapshot with `origin = manual`. Scan and manual-import snapshots 
 replaced `reply_received` (migration 0006) and `message_sent` was added.
 
 Creating an event applies its application-state transition atomically with
-the insert (`cv_sent`, `rejected`, `ghosted`; see
+the insert (`cv_sent`, `rejected`, `ghosted`, `interview`; see
 `DATA-MODEL.md#application_state`), writes a linked `state_changes` row
-whose effective time is the event occurrence and recorded time is now,
+whose effective time is the event occurrence (clamped to the recording
+time when the event is dated in the future) and recorded time is now,
 and returns `application_state` and `state_changed`; event edits and
 deletions never recompute the state or rewrite history (see `API.md`). The scan summary includes a `ghosted` count: a scan that
 transitions an `applied` or `interview` offer to `disappeared` inserts one

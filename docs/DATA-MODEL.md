@@ -537,7 +537,7 @@ Append-only history of application-state transitions, added in 0020.
 | id | INTEGER PK | autoincrement; insertion order breaks equal effective times |
 | offer_id | INTEGER NOT NULL → job_offers ON DELETE CASCADE | |
 | from_state, to_state | TEXT NOT NULL | application-state vocabulary; a row always changes the state |
-| occurred_at | TEXT NOT NULL | effective time: event occurrence for event rows, last-seen time for scan ghosting, now for manual edits, last-known time for migration rows |
+| occurred_at | TEXT NOT NULL | effective time: event occurrence for event rows (clamped to the recording time when the event is dated in the future), last-seen time for scan ghosting, now for manual edits, last-known time for migration rows |
 | recorded_at | TEXT NOT NULL | when the application wrote the row; differs from `occurred_at` for backdated events and migration records |
 | source | TEXT NOT NULL CHECK | `manual` (PATCH), `event` (event creation), `scan` (automatic ghosting), `merge` (reserved for an adopted transition with no known entry time), `migration` (backfill/reconciliation) |
 | event_id | INTEGER → events ON DELETE SET NULL | set for event and ghost rows; deleting the event keeps the history row and clears this link |
@@ -553,6 +553,8 @@ offer merge deletes the absorbed offer afterwards.
 The one-time backfill replays `cv_sent`, `rejected` and `ghosted` with
 `model.NextApplicationState`, starting from `saved` for a saved offer
 with `saved_at` and otherwise from `none`. Event rows use the event time.
+It predates the `interview` transition and deliberately does not replay
+`interview` events, so existing offers keep their stored state.
 If the derived final state differs from the stored state, one
 `migration` row is written at the offer's last update time (falling back
 to `saved_at`, then `last_seen_at`); it never pretends to know the real
@@ -815,13 +817,21 @@ and bumps `updated_at` (the audit field). Manual changes are free-form
 and create no timeline event. Creating an event applies its transition in
 the same transaction: `cv_sent` sets `applied` from `none`, `saved` or
 `negative`; `rejected` sets `negative` from any state; `ghosted` sets
-`negative` from `applied` or `interview`; every other event leaves the
-state unchanged. The rule uses the state at creation time, not
-`occurred_at`. Event edits and deletions never recompute the state. A
-successful scan also ghosts an `applied` or `interview` offer when its
-listing disappears: it inserts one `ghosted` event and sets `negative` in
-the scan transaction. `saved` maintains `saved_at` as described above;
-`none` and `saved` are not applications.
+`negative` from `applied` or `interview`; `interview` sets `interview`
+from `none`, `saved`, `applied` or `negative` (reopening a rejection) and
+leaves `interview`, `offer`, `accepted` and `turned_down` unchanged;
+every other event leaves the state unchanged. The rule uses the state at
+creation time, not `occurred_at`. An event-driven transition takes effect
+at the event's occurrence time when that time is not in the future, and
+at the recording time otherwise, so a scheduled interview advances the
+stage immediately while keeping its future date on the timeline. Event
+edits and deletions never recompute the state. Existing offers are not
+backfilled: an offer with interview events but another stored state keeps
+that state until the user changes it. A successful scan also ghosts an
+`applied` or `interview` offer when its listing disappears: it inserts
+one `ghosted` event and sets `negative` in the scan transaction. `saved`
+maintains `saved_at` as described above; `none` and `saved` are not
+applications.
 
 Every real transition also writes one `state_changes` row and updates
 `state_changed_at` in the same transaction (manual PATCH, event creation,

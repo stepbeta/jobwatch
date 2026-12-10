@@ -2,9 +2,9 @@
 
 ## 1. Interview transition and effective time
 
-- [ ] 1.1 Add the `interview` branch to `model.NextApplicationState`: `none`, `saved`, `applied` and `negative` become `interview`; `interview`, `offer`, `accepted` and `turned_down` stay unchanged. Extend `internal/model/application_state_transition_test.go` with a table case for every source state and verify `go test ./internal/model` passes.
-- [ ] 1.2 Clamp the event-transition effective time in `db.InsertEventWithTransition` to `min(occurred_at, now)` while keeping the event's own `occurred_at`. Add tests in `internal/db/state_history_write_test.go` for a past, present and future `interview` event asserting `job_offers.state_changed_at`, `state_changes.occurred_at` and the stored event time; verify `go test ./internal/db` passes.
-- [ ] 1.3 Update the transition text in `docs/DATA-MODEL.md` (`state_changes` and the application-state section), `docs/ARCHITECTURE.md` (event transition paragraph) and `docs/USAGE.md` (application lifecycle), and the event-transition rules in `docs/API.md`. Verify the sections read consistently with the new table and that no doc still says only `cv_sent`, `rejected` and `ghosted` change the state.
+- [x] 1.1 Add the `interview` branch to `model.NextApplicationState`: `none`, `saved`, `applied` and `negative` become `interview`; `interview`, `offer`, `accepted` and `turned_down` stay unchanged. Extend `internal/model/application_state_transition_test.go` with a table case for every source state and verify `go test ./internal/model` passes.
+- [x] 1.2 Clamp the event-transition effective time in `db.InsertEventWithTransition` to `min(occurred_at, now)` while keeping the event's own `occurred_at`. Add tests in `internal/db/state_history_write_test.go` for a past, present and future `interview` event asserting `job_offers.state_changed_at`, `state_changes.occurred_at` and the stored event time; verify `go test ./internal/db` passes.
+- [x] 1.3 Update the transition text in `docs/DATA-MODEL.md` (`state_changes` and the application-state section), `docs/ARCHITECTURE.md` (event transition paragraph) and `docs/USAGE.md` (application lifecycle), and the event-transition rules in `docs/API.md`. Verify the sections read consistently with the new table and that no doc still says only `cv_sent`, `rejected` and `ghosted` change the state.
 
 ## 2. Interview count in the offer list
 

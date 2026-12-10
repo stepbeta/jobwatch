@@ -1049,12 +1049,18 @@ the insert:
 - `rejected`: any state → `negative` (already `negative` is a no-op).
 - `ghosted`: `applied` or `interview` → `negative`; every other state is
   unchanged.
+- `interview`: `none`, `saved`, `applied` or `negative` → `interview`;
+  `interview`, `offer`, `accepted` and `turned_down` are unchanged.
 - Every other event type leaves the state unchanged.
 
 The transition depends on the state at creation time, not on
 `occurred_at`; a backdated `cv_sent` still reopens a `negative` offer.
-When the state changes, `saved_at` is cleared (the new state is never
-`saved`) and `updated_at` is bumped.
+An event transition never takes effect in the future: its effective time
+is `occurred_at` when that is not later than the recording time, and the
+recording time otherwise. A scheduled interview dated ahead therefore
+moves the offer to `interview` immediately, while the event keeps its
+future `occurred_at`. When the state changes, `saved_at` is cleared (the
+new state is never `saved`) and `updated_at` is bumped.
 
 `201`:
 
