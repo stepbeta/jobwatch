@@ -1626,6 +1626,10 @@ Done criteria (all met):
 - [x] Badge tests cover the render, the singular label and both hidden
   cases; offers-table and dashboard tests assert the badge appears for an
   interviewing offer and is absent in another state.
+- [x] Follow-up scenario tests cover interview-from-saved clearing
+  `saved_at`, editing an event into an interview leaving the state
+  unchanged, the state-history backfill skipping interview events, and the
+  company-page badge.
 - [x] `npm test -- --run` and `npm run build` pass.
 - [x] `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
   `docs/API.md`, `CHANGELOG.md` and this section are current.

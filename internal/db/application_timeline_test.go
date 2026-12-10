@@ -105,7 +105,13 @@ func TestBackfillStateHistoryEventChain(t *testing.T) {
 	for _, ev := range []struct {
 		typ model.EventType
 		at  time.Time
-	}{{model.EventCVSent, cvAt}, {model.EventRejected, rejectedAt}} {
+	}{
+		{model.EventCVSent, cvAt},
+		{model.EventRejected, rejectedAt},
+		// The backfill predates the interview transition and must not replay
+		// this event, so the stored negative state stays explained.
+		{model.EventInterview, now.Add(2 * time.Hour)},
+	} {
 		if _, err := InsertEvent(ctx, sqlDB, model.Event{OfferID: o.ID, Type: ev.typ, OccurredAt: ev.at}, now); err != nil {
 			t.Fatal(err)
 		}
@@ -129,7 +135,15 @@ func TestBackfillStateHistoryEventChain(t *testing.T) {
 		!changes[1].OccurredAt.Equal(rejectedAt) || changes[1].Source != model.StateSourceEvent {
 		t.Errorf("second change = %+v, want applied -> negative at %v from event", changes[1], rejectedAt)
 	}
+	for _, c := range changes {
+		if c.To == model.AppInterview {
+			t.Errorf("backfill replayed an interview event: %+v", c)
+		}
+	}
 	got, _ := GetOffer(ctx, sqlDB, o.ID)
+	if got.ApplicationState != model.AppNegative {
+		t.Errorf("backfilled state = %q, want the stored negative state", got.ApplicationState)
+	}
 	if got.StateChangedAt == nil || !got.StateChangedAt.Equal(rejectedAt) {
 		t.Errorf("state_changed_at = %v, want %v", got.StateChangedAt, rejectedAt)
 	}

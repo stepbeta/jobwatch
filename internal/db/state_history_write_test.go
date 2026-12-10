@@ -111,6 +111,7 @@ func TestInterviewTransitionClampsEffectiveTime(t *testing.T) {
 	}{
 		{"backdated keeps its date", now.Add(-48 * time.Hour), now.Add(-48 * time.Hour)},
 		{"same day keeps its date", now.Add(-2 * time.Hour), now.Add(-2 * time.Hour)},
+		{"present takes effect now", now, now},
 		{"future takes effect when recorded", now.Add(72 * time.Hour), now},
 	}
 
@@ -152,6 +153,77 @@ func TestInterviewTransitionClampsEffectiveTime(t *testing.T) {
 				t.Errorf("stored occurred_at = %v, want the event's own %v", stored.OccurredAt, tc.occurredAt)
 			}
 		})
+	}
+}
+
+func TestInterviewFromSavedClearsSavedAt(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	o := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+
+	savedAt := now.Add(-48 * time.Hour)
+	saved := model.AppSaved
+	if err := UpdateOfferFields(ctx, sqlDB, o.ID, OfferUpdate{ApplicationState: &saved}, savedAt); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := GetOffer(ctx, sqlDB, o.ID); got.SavedAt == nil || !got.SavedAt.Equal(savedAt) {
+		t.Fatalf("seeded saved_at = %v, want %v", got.SavedAt, savedAt)
+	}
+
+	interviewAt := now.Add(-24 * time.Hour)
+	_, state, changed, err := InsertEventWithTransition(ctx, sqlDB, model.Event{
+		OfferID: o.ID, Type: model.EventInterview, OccurredAt: interviewAt,
+	}, now)
+	if err != nil || !changed || state != model.AppInterview {
+		t.Fatalf("interview transition = %q changed=%v err=%v", state, changed, err)
+	}
+
+	got, _ := GetOffer(ctx, sqlDB, o.ID)
+	if got.ApplicationState != model.AppInterview || got.SavedAt != nil {
+		t.Errorf("offer after interview = state %q saved_at %v, want interview and nil",
+			got.ApplicationState, got.SavedAt)
+	}
+	changes, _ := ListStateChanges(ctx, sqlDB, o.ID)
+	last := changes[len(changes)-1]
+	if last.From != model.AppSaved || last.To != model.AppInterview || !last.OccurredAt.Equal(interviewAt) {
+		t.Errorf("last change = %+v, want saved -> interview at %v", last, interviewAt)
+	}
+}
+
+func TestEditingEventIntoInterviewDoesNotTransition(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	company, _ := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	o := seedMergeOffer(t, sqlDB, company, "SRE", "Paris")
+	if _, err := sqlDB.ExecContext(ctx,
+		`UPDATE job_offers SET application_state = 'applied' WHERE id = ?`, o.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	ev, err := InsertEvent(ctx, sqlDB, model.Event{
+		OfferID: o.ID, Type: model.EventMessageReceived, OccurredAt: now.Add(-time.Hour),
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changes, _ := ListStateChanges(ctx, sqlDB, o.ID); len(changes) != 0 {
+		t.Fatalf("plain event wrote history: %+v", changes)
+	}
+
+	interview := model.EventInterview
+	if err := UpdateEvent(ctx, sqlDB, ev.ID, EventUpdate{Type: &interview}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := GetOffer(ctx, sqlDB, o.ID)
+	if got.ApplicationState != model.AppApplied {
+		t.Errorf("state after editing event to interview = %q, want applied", got.ApplicationState)
+	}
+	if changes, _ := ListStateChanges(ctx, sqlDB, o.ID); len(changes) != 0 {
+		t.Errorf("event edit wrote state history: %+v", changes)
 	}
 }
 
