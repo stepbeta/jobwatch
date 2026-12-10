@@ -1586,6 +1586,62 @@ offers: `hybrid -> remote` 386, `unknown -> hybrid` 13,
 | The fit value is an upper bound | the posting text cannot prove work authorization or whether the employer hires only in its own country |
 | Migration 0025 drops and recreates `search_profile_places` | the value's meaning changed from two residence/work axes to one employment-fit value; copying the old rows would preserve a residence penalty, so the table is rebuilt and rollback is the pre-migration backup |
 
+## Interview stage tracking — task groups 1-3 done
+
+OpenSpec change `interview-stage-tracking`, implemented through task
+groups 1-3. It makes an `interview` event advance the application stage,
+guards event transitions against future effective times, and surfaces the
+interview count beside the state pill. No migration and no new dependency:
+the count is derived from existing `events` rows.
+
+Delivered behavior:
+- `model.NextApplicationState` maps `none`, `saved`, `applied` and
+  `negative` to `interview` on an `interview` event and leaves
+  `interview`, `offer`, `accepted` and `turned_down` unchanged. The
+  existing `saved_at` and state-history machinery applies unchanged.
+- `db.InsertEventWithTransition` takes effect at
+  `min(occurred_at, recorded_at)` while the event keeps its own
+  `occurred_at`, so a scheduled interview advances the stage immediately
+  and no `state_changes` row is future-dated. The clamp applies to every
+  event transition, not only interviews.
+- `db.QueryOffers` counts `interview` events per offer (future-dated
+  included); `offerJSON` exposes `interview_count` on list payloads and
+  omits it from the detail payload.
+- `InterviewCountBadge` renders the existing interview icon and the count
+  only when the application state is `interview` and the count is positive.
+  It is used in `OfferTable` (offers list, company page, dashboard Saved)
+  and the dashboard Applications table.
+- Existing offers are not backfilled; event edits and deletions keep their
+  behavior (no state recomputation).
+
+Done criteria (all met for groups 1-3):
+- [x] Transition matrix covers every source state, and `go test ./internal/model`
+  passes.
+- [x] Tests assert the effective time for a backdated, same-day and future
+  interview (`state_changed_at`, `state_changes.occurred_at`, stored event
+  time), and `go test ./internal/db` passes.
+- [x] The count query covers 0, 1 and 2 interviews, a future-dated event and
+  a non-interview event; the API test asserts `interview_count` on a list
+  payload and its absence on the detail payload.
+- [x] Badge tests cover the render, the singular label and both hidden
+  cases; offers-table and dashboard tests assert the badge appears for an
+  interviewing offer and is absent in another state.
+- [x] `npm test -- --run` and `npm run build` pass.
+- [x] `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`,
+  `docs/API.md`, `CHANGELOG.md` and this section are current.
+- [ ] Integration verification (task group 4): full Go and web suites plus
+  the running-app smoke flow. The known-gaps table gains no stale gap.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| `interview_count` is a pointer with `omitempty` in `offerJSON` | every list payload carries the count, zero included, while detail payloads omit the listing-only field instead of reporting a misleading 0 |
+| The clamp applies to every event transition | a simple invariant that cannot change past or normal same-day events; only future-dated rows were inconsistent |
+| The badge guard lives in the component | offers table, company page and dashboard share one rule and cannot drift |
+| The count counts events, not interview rounds | a loop logged as three events shows 3; the event description carries the label and no round entity is introduced |
+| Existing offers are not backfilled | a stored state is user data; the transition applies on the next event the user records |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |

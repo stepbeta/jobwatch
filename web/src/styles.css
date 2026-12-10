@@ -556,6 +556,22 @@ td.scores {
   border: 1px dashed currentColor;
 }
 
+/* interview count sits beside the state pill, inside the interview stage */
+.interview-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
 .staleness-warn {
   background: var(--amber-bg);
   color: var(--amber);

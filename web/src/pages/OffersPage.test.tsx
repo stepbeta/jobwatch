@@ -393,6 +393,35 @@ describe('OffersPage staleness badges', () => {
   })
 })
 
+describe('OffersPage interview count', () => {
+  it('shows the count only on interviewing rows', async () => {
+    vi.mocked(api.listOffers).mockResolvedValue({
+      offers: [
+        makeOffer({
+          id: 1,
+          title: 'Interviewing role',
+          application_state: 'interview',
+          interview_count: 2,
+        }),
+        makeOffer({
+          id: 2,
+          title: 'Applied role',
+          application_state: 'applied',
+          interview_count: 1,
+        }),
+      ],
+      total: 2,
+      limit: 50,
+      offset: 0,
+    })
+    renderPage()
+
+    expect(await screen.findByLabelText('2 interviews recorded')).toBeTruthy()
+    const appliedRow = screen.getByText('Applied role').closest('tr') as HTMLElement
+    expect(within(appliedRow).queryByLabelText('1 interview recorded')).toBeNull()
+  })
+})
+
 describe('OffersPage hide action', () => {
   beforeEach(() => {
     vi.mocked(api.listOffers).mockResolvedValue({

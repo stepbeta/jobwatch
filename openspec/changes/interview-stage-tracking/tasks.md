@@ -13,9 +13,9 @@
 
 ## 3. Badge in the application listings
 
-- [ ] 3.1 Add `interview_count` to the `Offer` type in `web/src/types.ts` and create `web/src/components/InterviewCountBadge.tsx`: it renders the existing `EventIcon type="interview"` plus the count, returns `null` unless the application state is `interview` and the count is positive, and carries an accessible label and `title`. Add `InterviewCountBadge.test.tsx` covering the render and both hidden cases; verify `npm test -- --run` passes.
-- [ ] 3.2 Render the badge in the Application cell of `web/src/components/OfferTable.tsx` and the dashboard Applications table in `web/src/pages/Dashboard.tsx`. Extend the existing component tests for the offers table and dashboard to assert the badge appears for an interviewing offer and is absent in another state; verify `npm test -- --run` and `npm run build` pass.
-- [ ] 3.3 Write the `CHANGELOG.md` session entry (Added/Changed bullets for the transition, the clamp, `interview_count` and the badge) and the `docs/MILESTONES.md` section describing the delivered behavior and deviations. Verify the entries name the affected docs and that the known-gaps table gains no stale gap.
+- [x] 3.1 Add `interview_count` to the `Offer` type in `web/src/types.ts` and create `web/src/components/InterviewCountBadge.tsx`: it renders the existing `EventIcon type="interview"` plus the count, returns `null` unless the application state is `interview` and the count is positive, and carries an accessible label and `title`. Add `InterviewCountBadge.test.tsx` covering the render and both hidden cases; verify `npm test -- --run` passes.
+- [x] 3.2 Render the badge in the Application cell of `web/src/components/OfferTable.tsx` and the dashboard Applications table in `web/src/pages/Dashboard.tsx`. Extend the existing component tests for the offers table and dashboard to assert the badge appears for an interviewing offer and is absent in another state; verify `npm test -- --run` and `npm run build` pass.
+- [x] 3.3 Write the `CHANGELOG.md` session entry (Added/Changed bullets for the transition, the clamp, `interview_count` and the badge) and the `docs/MILESTONES.md` section describing the delivered behavior and deviations. Verify the entries name the affected docs and that the known-gaps table gains no stale gap.
 
 ## 4. Integration verification
 

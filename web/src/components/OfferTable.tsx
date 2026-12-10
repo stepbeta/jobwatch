@@ -1,5 +1,6 @@
 import { appLabel, fmtDateTime, relativeTime } from '../format'
 import type { Offer } from '../types'
+import { InterviewCountBadge } from './InterviewCountBadge'
 import { Link } from './Link'
 import { RemoteBadge, ScoreBadge } from './ScoreBadge'
 import { StalenessBadge } from './StalenessBadge'
@@ -154,6 +155,7 @@ export function OfferTable({
               {visible.includes('application') && (
                 <td>
                   <StatePill kind={`app-${o.application_state}`}>{appLabel(o.application_state)}</StatePill>
+                  <InterviewCountBadge count={o.interview_count} state={o.application_state} />
                   <StalenessBadge staleness={o.staleness} state={o.application_state} />
                 </td>
               )}

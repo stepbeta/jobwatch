@@ -636,6 +636,27 @@ describe('Dashboard', () => {
 
     expect(await screen.findByLabelText('Warn: Applied for 16 days')).toBeTruthy()
   })
+
+  it('shows the interview count only on interviewing applications', async () => {
+    const interviewing = makeOffer({
+      id: 31,
+      title: 'Interviewing role',
+      application_state: 'interview',
+      interview_count: 2,
+    })
+    const appliedRole = makeOffer({
+      id: 32,
+      title: 'Applied role',
+      application_state: 'applied',
+      interview_count: 1,
+    })
+    mockApplicationCounts([interviewing, appliedRole], 2, 0)
+    renderDashboard([makeSource()])
+
+    expect(await screen.findByLabelText('2 interviews recorded')).toBeTruthy()
+    const appliedRow = screen.getByText('Applied role').closest('tr') as HTMLElement
+    expect(within(appliedRow).queryByLabelText('1 interview recorded')).toBeNull()
+  })
 })
 
 // mockApplicationPages simulates a paged Applications list whose total is
