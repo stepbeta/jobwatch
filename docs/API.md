@@ -264,6 +264,7 @@ request without a reclassification pass.
     "updated_at": "2026-11-16T09:00:00Z",
     "last_event_at": "2026-11-15T17:30:00Z",
     "interview_count": 2,
+    "interview_dates": ["2026-11-05T10:00:00Z", "2026-11-15T17:30:00Z"],
     "saved_at": "2026-11-16T08:15:00Z",
     "hidden_at": null,
     "staleness": { "level": "warn", "days": 21, "clock": "state" }
@@ -288,7 +289,10 @@ from the response.
 
 `interview_count` is the number of `interview` events on the offer,
 including future-dated ones. Every list payload carries it, zero
-included; the detail and single-offer payloads omit it.
+included; the detail and single-offer payloads omit it. A list payload
+for an offer with interview events also carries `interview_dates`, the
+event occurrence timestamps sorted oldest first (RFC3339 UTC, like every
+other timestamp); the field is omitted when the offer has none.
 
 `staleness` is computed at read time from `application_age_rules`:
 `level` is `ok`, `warn` or `stale`, `days` is the whole 24-hour age that

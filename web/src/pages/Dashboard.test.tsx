@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Dashboard } from './Dashboard'
 import { api } from '../api'
+import { fmtDateTime } from '../format'
 import type { Offer, OfferDetail, Source } from '../types'
 
 vi.mock('../api', () => ({
@@ -643,6 +644,7 @@ describe('Dashboard', () => {
       title: 'Interviewing role',
       application_state: 'interview',
       interview_count: 2,
+      interview_dates: ['2026-12-09T10:00:00Z', '2026-12-12T14:00:00Z'],
     })
     const appliedRole = makeOffer({
       id: 32,
@@ -653,7 +655,9 @@ describe('Dashboard', () => {
     mockApplicationCounts([interviewing, appliedRole], 2, 0)
     renderDashboard([makeSource()])
 
-    expect(await screen.findByLabelText('2 interviews recorded')).toBeTruthy()
+    const badge = await screen.findByLabelText('2 interviews recorded')
+    expect(badge.textContent).toBe('II')
+    expect(badge.getAttribute('title')).toContain(fmtDateTime('2026-12-09T10:00:00Z'))
     const appliedRow = screen.getByText('Applied role').closest('tr') as HTMLElement
     expect(within(appliedRow).queryByLabelText('1 interview recorded')).toBeNull()
   })

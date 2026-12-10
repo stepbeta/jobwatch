@@ -93,40 +93,66 @@ time.
 - **WHEN** a `cv_sent` or `rejected` event dated in the past is created
 - **THEN** its state entry time is that past occurrence time
 
-### Requirement: Interview count is visible in application listings
+### Requirement: Interview progress is shown as tally bars
 
-Every offer-list response SHALL include the number of `interview` events for each
-offer. The offers table, the company offers table and the dashboard Applications
-table SHALL show that number next to the application-state pill only while the
-state is `interview`, and MUST NOT show it in any other state. The count SHALL
-include future-dated interview events.
+The offers table, the company offers table and the dashboard Applications table
+SHALL show the number of `interview` events as one tally bar per event (`I`,
+`II`, `III`, …) next to the application-state pill only while the state is
+`interview`, and MUST NOT show it in any other state. Future-dated events SHALL
+be counted.
 
-#### Scenario: Interviewing offer shows its count
+#### Scenario: Interviewing offer shows tally bars
 
 - **WHEN** an offer in `interview` has two `interview` events
-- **THEN** its row shows the count 2 next to the Interview pill
+- **THEN** its row shows `II` next to the Interview pill
+
+#### Scenario: A single interview is one bar
+
+- **WHEN** an offer in `interview` has one `interview` event
+- **THEN** its row shows `I`
 
 #### Scenario: Scheduled interview is counted
 
 - **WHEN** an offer in `interview` has one completed and one future-dated `interview` event
-- **THEN** its row shows the count 2
+- **THEN** its row shows `II`
 
 #### Scenario: Count is hidden outside the interview state
 
 - **WHEN** an offer in `applied` has an `interview` event
-- **THEN** its row shows no interview count
+- **THEN** its row shows no interview bars
 
-#### Scenario: Interview state without events shows no count
+#### Scenario: Interview state without events shows no badge
 
 - **WHEN** an offer in `interview` has no `interview` events
-- **THEN** its row shows no interview count badge
+- **THEN** its row shows no interview badge
 
-#### Scenario: Reopened offer shows the count
+#### Scenario: Reopened offer shows the bars
 
 - **WHEN** an `interview` event reopens a `negative` offer
-- **THEN** the offer is in `interview` and its row shows the count
+- **THEN** the offer is in `interview` and its row shows the bars
 
-#### Scenario: Every listing surface shows the count
+#### Scenario: Every listing surface shows the same bars
 
 - **WHEN** an interviewing offer appears in the offers table, its company page or the dashboard Applications table
-- **THEN** each of those tables shows the same count
+- **THEN** each of those tables shows the same number of bars
+
+### Requirement: Interview dates are exposed and listed
+
+Every offer-list response for an offer with interview events SHALL include their
+occurrence dates. The badge tooltip SHALL list those dates in chronological
+order, including future-dated events.
+
+#### Scenario: Tooltip lists the event dates
+
+- **WHEN** the user hovers a badge for an offer with events dated 9 December and 12 December
+- **THEN** the tooltip lists 9 December before 12 December
+
+#### Scenario: Future interview appears in the tooltip
+
+- **WHEN** an offer has a completed interview and a future-dated interview
+- **THEN** the tooltip lists both dates
+
+#### Scenario: Every listing surface shows the same dates
+
+- **WHEN** an interviewing offer appears in the offers table, its company page or the dashboard Applications table
+- **THEN** each badge lists the same dates

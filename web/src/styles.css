@@ -556,20 +556,22 @@ td.scores {
   border: 1px dashed currentColor;
 }
 
-/* interview count sits beside the state pill, inside the interview stage */
+/* Interview progress sits beside the state pill: one tally bar per event,
+   in the monospace stack so the bars stay evenly spaced and easy to count. */
 .interview-count {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
   margin-left: 6px;
-  padding: 0 6px;
+  padding: 0 9px;
   border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 17px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+  letter-spacing: 0.14em;
   white-space: nowrap;
-  background: var(--amber-bg);
-  color: var(--amber);
+  background: var(--amber);
+  color: var(--bg);
 }
 
 .staleness-warn {

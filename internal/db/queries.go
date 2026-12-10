@@ -625,6 +625,10 @@ type OfferListItem struct {
 	// including future-dated ones. It is zero for ListOffers, which does
 	// not compute it.
 	InterviewCount int
+	// InterviewDates lists the occurrence times of the offer's interview
+	// events in chronological order, including future-dated ones. It is
+	// nil for ListOffers.
+	InterviewDates []time.Time
 }
 
 // OfferFilter narrows ListOffers. Zero values mean "no filter".

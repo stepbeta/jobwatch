@@ -402,6 +402,7 @@ describe('OffersPage interview count', () => {
           title: 'Interviewing role',
           application_state: 'interview',
           interview_count: 2,
+          interview_dates: ['2026-12-09T10:00:00Z', '2026-12-12T14:00:00Z'],
         }),
         makeOffer({
           id: 2,
@@ -416,7 +417,7 @@ describe('OffersPage interview count', () => {
     })
     renderPage()
 
-    expect(await screen.findByLabelText('2 interviews recorded')).toBeTruthy()
+    expect((await screen.findByLabelText('2 interviews recorded')).textContent).toBe('II')
     const appliedRow = screen.getByText('Applied role').closest('tr') as HTMLElement
     expect(within(appliedRow).queryByLabelText('1 interview recorded')).toBeNull()
   })

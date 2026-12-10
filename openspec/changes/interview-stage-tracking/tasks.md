@@ -22,6 +22,14 @@
 - [x] 4.1 Run `go build ./...`, `go vet ./...`, `go test ./...`, `npm test -- --run` and `npm run build`; verify every command exits clean.
 - [x] 4.2 Smoke the flow in the running app: create a future-dated `interview` event on an `applied` offer, then verify the state becomes `interview`, the badge shows on the dashboard and offers table, the State history entry is dated today, and the timeline keeps the future date. Also create a backdated second interview and verify its history entry is dated in the past.
 
+## 5. Tally bars and interview dates
+
+- [x] 5.1 Replace the count-only subquery in `db.QueryOffers` with a `GROUP_CONCAT` of `interview` event timestamps, parse and sort them in Go, set `OfferListItem.InterviewDates`, and derive `InterviewCount` from the slice length. Update `TestQueryOffersInterviewCount` to assert both the count and the chronological dates, including a future-dated event and non-interview events being excluded; verify `go test ./internal/db` passes.
+- [x] 5.2 Add `interview_dates` to `offerJSON` and assert it in `internal/api/offers_test.go` (present and chronological on list payloads, omitted on the detail payload). Update the offer payload section of `docs/API.md`; verify the documented JSON matches the test response.
+- [x] 5.3 Render the badge as tally bars (`'I'.repeat(count)`) in the app's monospace stack, keep the count-based `aria-label`, and build the `title` from `interview_dates` oldest first. Pass `dates` from `OfferTable` and `Dashboard`, add `interview_dates` to the `Offer` type, and update the component and page tests from `2` to `II` and from the old title to the dates; verify `npm test -- --run` and `npm run build` pass.
+- [x] 5.4 Update the `CHANGELOG.md` interview-stage entry (tally bars, `interview_dates`, tooltip) and the `docs/MILESTONES.md` delivered-behavior and deviations rows. Verify the entries match the implemented behavior and that no doc still describes an icon plus a bare digit.
+- [x] 5.5 Run `go build ./...`, `go vet ./...`, `go test ./...`, `npm test -- --run` and `npm run build`; verify every command exits clean, then smoke the hover tooltip in the running app.
+
 ## Workflow follow-up
 
 - Archive the change after all task groups are reviewed and the project's definition of done is met.

@@ -149,6 +149,7 @@ type offerJSON struct {
 	UpdatedAt            string           `json:"updated_at"`
 	LastEventAt          *string          `json:"last_event_at"`
 	InterviewCount       *int             `json:"interview_count,omitempty"`
+	InterviewDates       []string         `json:"interview_dates,omitempty"`
 	SavedAt              *string          `json:"saved_at"`
 	HiddenAt             *string          `json:"hidden_at"`
 	Staleness            stalenessJSON    `json:"staleness"`
@@ -166,6 +167,13 @@ func offerToJSON(o db.OfferListItem, p model.SearchProfile, vocab *places.Vocabu
 	// has no separate unknown state. Detail payloads leave it nil.
 	count := o.InterviewCount
 	out.InterviewCount = &count
+	if len(o.InterviewDates) > 0 {
+		dates := make([]string, len(o.InterviewDates))
+		for i, at := range o.InterviewDates {
+			dates[i] = model.FormatTime(at)
+		}
+		out.InterviewDates = dates
+	}
 	return out
 }
 

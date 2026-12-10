@@ -23,11 +23,13 @@ nothing.
   `state_changes` row.
 - Existing offers SHALL NOT be backfilled. An offer that already has interview
   events but a different state keeps that state until the user changes it.
-- `GET /api/offers` responses SHALL include `interview_count`, the number of
-  `interview` events on the offer, including future-dated ones.
+- `GET /api/offers` responses SHALL include `interview_count` and
+  `interview_dates`, the number and chronological occurrence dates of the
+  offer's `interview` events, including future-dated ones.
 - The offers table, the company offers table and the dashboard Applications
-  table SHALL show that count next to the application state pill only while the
-  state is `interview`. The badge is absent in every other state.
+  table SHALL show the count as tally bars (`I`, `II`, `III`, …) next to the
+  application state pill only while the state is `interview`, with the dates in
+  the badge tooltip. The badge is absent in every other state.
 - Event edits and deletions SHALL keep their existing behavior: changing an
   event's type to `interview` does not advance the state, and deleting an
   interview event does not move the state back. Manual state editing remains
@@ -54,9 +56,10 @@ None.
 - `internal/model/application_state.go`: `NextApplicationState` interview branch.
 - `internal/db/activity.go`: clamp the recorded state-change time to the event
   occurrence or the recording time, whichever is earlier.
-- `internal/db/offers_query.go`: `interview_count` in `OfferListItem` and the
-  list query.
-- `internal/api/dto.go`: `interview_count` in `offerJSON`.
+- `internal/db/offers_query.go`: the interview count and dates in
+  `OfferListItem` and the list query.
+- `internal/api/dto.go`: `interview_count` and `interview_dates` in
+  `offerJSON`.
 - `web/src/types.ts`, `web/src/components/OfferTable.tsx`,
   `web/src/pages/Dashboard.tsx`, a small interview-count badge component.
 - Tests: transition table, effective-time clamp, count query, API payload,

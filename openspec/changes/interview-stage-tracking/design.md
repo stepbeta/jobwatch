@@ -23,7 +23,8 @@ Current building blocks this design relies on:
 
 **Goals:**
 
-- One transition rule change, one effective-time guard, one derived count.
+- One transition rule change, one effective-time guard, one derived count and
+  date list.
 - Keep `events` as the single source of truth; no new table or column.
 - Keep the count and the transition consistent with each other and with the
   state pill.
@@ -95,31 +96,34 @@ Alternatives considered:
 The clamp is applied to every event-driven transition, not only interviews: it
 is a simple invariant and cannot change past or normal same-day events.
 
-### Interview count in the offer list
+### Interview count and dates in the offer list
 
-Extend the `QueryOffers` select list with:
+Extend the `QueryOffers` select list with one correlated aggregate:
 
 ```sql
-(SELECT COUNT(*) FROM events e
-  WHERE e.offer_id = o.id AND e.type = 'interview')
+COALESCE((SELECT GROUP_CONCAT(e.occurred_at, '|') FROM events e
+          WHERE e.offer_id = o.id AND e.type = 'interview'), '')
 ```
 
-`OfferListItem` gains `InterviewCount int`; `listScanner` scans a third leading
-column; `offerJSON` exposes it as `interview_count`. A count of zero is always
-present, so the client has no separate "unknown" state.
+The scan splits the string, parses each RFC3339 timestamp, sorts ascending and
+sets `OfferListItem.InterviewDates []time.Time`; `InterviewCount` is the slice
+length. `listScanner` scans the dates string instead of a separate count
+column. `offerJSON` exposes `interview_count` (always present on list payloads)
+and `interview_dates` (omitted when empty).
 
 Alternatives considered:
 
-- Separate `GET /api/offers/:id/interviews` per row: N+1 requests for a table.
-- Denormalized counter on `job_offers`: needs triggers or application
+- A second batched query over the page IDs: deterministic ordering, but an
+  extra round trip and an IN-list size limit; sorting the aggregate in Go is
+  simpler.
+- Separate `GET /api/offers/:id/interviews` per row: N+1 requests.
+- Denormalized counter and dates on `job_offers`: needs triggers or
   bookkeeping and can drift from `events`.
-- Reusing `last_event_at`: it does not distinguish interview events from other
-  events.
 
-Cost: one correlated count per returned row. Pages are 20 rows (offers,
-dashboard) up to 200 (refresh scope); the `events (offer_id, occurred_at)`
-index bounds the lookup to one offer's rows. Acceptable for a single-user
-database.
+Cost: one correlated aggregate per row. Pages are 20 rows (offers, dashboard)
+up to 200 (refresh scope); the `events (offer_id, occurred_at)` index bounds
+the lookup to one offer's rows. Sorting the handful of values per offer in Go
+removes any dependence on SQLite's `GROUP_CONCAT` order.
 
 ### Badge component and render rule
 
@@ -129,19 +133,27 @@ Add a small `InterviewCountBadge` component with the guard inside it:
 if (state !== 'interview' || count === 0) return null
 ```
 
-It renders the existing `EventIcon type="interview"` plus the number, with a
-`title` such as "2 interviews recorded" and an accessible label. Placing the
-guard in the component keeps `OfferTable` and the Dashboard table from
-duplicating the rule and guarantees the spec's "hidden outside interview"
-behavior everywhere.
+It renders the count as tally bars (`'I'.repeat(count)`) in the app's monospace
+stack, with an `aria-label` naming the number and a `title` listing the dates
+oldest first. The bars are `aria-hidden` so screen readers get the label, not a
+sequence of capital I's. The tooltip falls back to the count label when dates
+are missing. Placing the guard in the component keeps `OfferTable` and the
+Dashboard table from duplicating the rule.
 
 Render it in the Application cell after `StatePill`, before `StalenessBadge`,
 in both `web/src/components/OfferTable.tsx` and
 `web/src/pages/Dashboard.tsx`.
 
-Alternative considered: a `position: relative` number on the pill itself.
-Rejected because the pill is a shared state component and the count is an
-offer fact, not a state label.
+Alternatives considered:
+
+- A bold digit or an ordinal: more compact and exact, but the user prefers the
+  visual length of the process; tally bars make a single interview stand out
+  among twos and show progress at a glance.
+- A separate interview entity or calendar: explicitly out of scope; the count
+  and dates derive from existing `events`.
+
+The badge uses its own `.interview-count` class, so the local `font-family`
+change never touches the rest of the app's `system-ui` rendering.
 
 ## Risks / Trade-offs
 
@@ -157,10 +169,19 @@ offer fact, not a state label.
 - **Future event with a clamped entry time** -> `state_changed_at` is `now`
   while `last_event_at` is in the future. The activity clock already treats a
   future anchor as `ok`, so no negative or stale age is reported.
-- **One more correlated subquery per list row** -> bounded by the existing
+- **Tally bars grow with the count** -> ten interviews render ten bars and a
+  wide badge. Accepted: the user chose the visual length of the process; the
+  exact count remains countable and the tooltip carries the dates. No cap is
+  applied.
+- **`GROUP_CONCAT` order is unspecified** -> the parsed timestamps are sorted
+  in Go, so the tooltip is always chronological.
+- **Bars could be announced as a sequence of letter I's** -> the bars are
+  `aria-hidden` and the badge carries an `aria-label` with the count.
+- **One more correlated aggregate per list row** -> bounded by the existing
   index and small page sizes; no N+1 HTTP requests.
-- **Merge moves events, so the count follows automatically** -> no extra work.
-  A split leaves events with the original offer, matching existing behavior.
+- **Merge moves events, so the count and dates follow automatically** -> no
+  extra work. A split leaves events with the original offer, matching existing
+  behavior.
 
 ## Migration Plan
 

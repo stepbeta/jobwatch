@@ -267,7 +267,11 @@ export function Dashboard({
                     </td>
                     <td>
                       <StatePill kind={`app-${o.application_state}`}>{appLabel(o.application_state)}</StatePill>
-                      <InterviewCountBadge count={o.interview_count} state={o.application_state} />
+                      <InterviewCountBadge
+                        count={o.interview_count}
+                        dates={o.interview_dates}
+                        state={o.application_state}
+                      />
                       <StalenessBadge staleness={o.staleness} state={o.application_state} />
                     </td>
                     <td title={fmtDateTime(o.last_event_at ?? o.updated_at)}>

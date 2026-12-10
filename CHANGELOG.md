@@ -9,12 +9,15 @@
   `applied` or `negative` to `interview`; `interview`, `offer`, `accepted`
   and `turned_down` are left unchanged. Leaving `saved` clears `saved_at`,
   and a backdated interview reopens a rejection like `cv_sent` already did.
-- `GET /api/offers` and the company offer list carry `interview_count`, the
-  number of `interview` events on the offer, including future-dated ones.
-  The detail payload omits the listing-only field.
+- `GET /api/offers` and the company offer list carry `interview_count` and
+  `interview_dates` for the offer's `interview` events, including
+  future-dated ones. The dates are sorted oldest first, and the detail
+  payload omits both listing-only fields.
 - The offers table, the company offers table and the dashboard Applications
-  table show the count next to the Interview pill only while the state is
-  `interview`; the badge is hidden in every other state and at zero.
+  table show the count as one tally bar per interview (`I`, `II`, `III`, …)
+  next to the Interview pill only while the state is `interview`. The badge
+  tooltip lists the event dates; the badge is hidden in every other state
+  and at zero.
 
 #### Changed
 - Event-driven state transitions never take effect in the future. The
@@ -27,8 +30,8 @@
 
 #### Docs
 - `docs/DATA-MODEL.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md` and
-  `docs/API.md` describe the new transition, the effective-time clamp and
-  `interview_count`.
+  `docs/API.md` describe the new transition, the effective-time clamp,
+  `interview_count`, `interview_dates` and the tally-bar badge.
 
 ### Location place hierarchy (OpenSpec change `location-place-hierarchy`)
 

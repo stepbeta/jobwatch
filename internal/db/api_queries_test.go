@@ -576,13 +576,29 @@ func TestQueryOffersInterviewCount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("QueryOffers: %v", err)
 	}
+	firstInterview := testNow.Add(-24 * time.Hour)
+	futureInterview := testNow.Add(72 * time.Hour)
 	want := map[int64]int{noEvents.ID: 0, oneEvent.ID: 1, twoEvents.ID: 2}
+	wantDates := map[int64][]time.Time{
+		noEvents.ID:  {},
+		oneEvent.ID:  {firstInterview},
+		twoEvents.ID: {firstInterview, futureInterview},
+	}
 	if len(got.Offers) != len(want) {
 		t.Fatalf("offers = %d, want %d", len(got.Offers), len(want))
 	}
 	for _, item := range got.Offers {
 		if item.InterviewCount != want[item.ID] {
 			t.Errorf("offer %q interview_count = %d, want %d", item.Title, item.InterviewCount, want[item.ID])
+		}
+		if len(item.InterviewDates) != len(wantDates[item.ID]) {
+			t.Errorf("offer %q interview_dates = %v, want %v", item.Title, item.InterviewDates, wantDates[item.ID])
+			continue
+		}
+		for i, at := range item.InterviewDates {
+			if !at.Equal(wantDates[item.ID][i]) {
+				t.Errorf("offer %q interview_dates[%d] = %s, want %s", item.Title, i, at, wantDates[item.ID][i])
+			}
 		}
 	}
 }
