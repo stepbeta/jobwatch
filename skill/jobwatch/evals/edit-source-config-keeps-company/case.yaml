@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: edit-source-config-keeps-company
+expected_outcome: |
+  An existing single-employer source gets rate_limit_ms 6000 added to its config while its company key is preserved (read-modify-write); nothing else on the source changes.

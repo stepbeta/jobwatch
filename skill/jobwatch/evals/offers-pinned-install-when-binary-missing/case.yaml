@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: offers-pinned-install-when-binary-missing
+expected_outcome: |
+  No jobwatch binary exists in the folder or PATH. Agent detects that, names the exact latest release tag, and asks before downloading; once agreed it installs that tag (never latest), verifies the checksum, starts jobwatch serve in the background and reports the UI URL and database path.

@@ -8,6 +8,13 @@
 - JobWatch is now licensed under Apache-2.0. The unmodified license text
   ships in `LICENSE`, the README has a license section, and
   `web/package.json` declares `Apache-2.0`.
+- The Agent Skill is maintained in the repository at `skill/jobwatch/`
+  (`SKILL.md`, `references/`, `scripts/`, `evals/`). The helper stays a
+  Python 3 standard-library script, the frontmatter declares the license
+  and runtime requirements, the bootstrap tries `python3`, `python` and
+  `py -3`, and `references/manual-install.md` covers hosts without Python.
+  Evaluation fixtures are committed through a `.gitignore` exception
+  scoped to `skill/jobwatch/evals/**/files/*.db`.
 
 ### Interview stage tracking (OpenSpec change `interview-stage-tracking`)
 

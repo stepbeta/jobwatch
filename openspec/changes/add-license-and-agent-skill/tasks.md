@@ -10,15 +10,15 @@
 
 ## 2. Skill source and tracking
 
-- [ ] 2.1 Extract the provided `jobwatch-skill.zip` into `skill/jobwatch/`, preserving `SKILL.md`, `references/`, `scripts/`, `evals/` and executable bits; verify the file count matches the zip and `python3 -m py_compile skill/jobwatch/scripts/jobwatch_ctl.py` succeeds
-- [ ] 2.2 Add `skill/README.md` documenting the source layout, the maintainer-only evaluation suite, the lean shipped package and the manual fallback; verify it explains that `evals/` is not shipped
-- [ ] 2.3 Add the scoped `.gitignore` negation `!skill/jobwatch/evals/**/files/*.db` after the existing `*.db` rule; verify `git check-ignore` prints nothing for an eval fixture and prints the `*.db` rule for a runtime `jobwatch.db`
-- [ ] 2.4 Add `license: Apache-2.0` and a `compatibility` string covering Python 3 standard library, GitHub release network access and the JobWatch binary to the `skill/jobwatch/SKILL.md` frontmatter; verify a small Python frontmatter read returns both fields, the description stays within 1,024 characters and `compatibility` stays within 500
-- [ ] 2.5 Update the bootstrap in `skill/jobwatch/SKILL.md` to try `python3`, then `python`, then `py -3`, rejecting any candidate that does not report Python 3; verify the instructions name all three in that order
-- [ ] 2.6 Add `skill/jobwatch/references/manual-install.md` for hosts without Python, covering Linux/macOS and Windows with an explicit pinned tag, SHA-256 verification against `sha256sums.txt`, the Unix executable bit and `serve --db <path>`; verify the commands are complete and match the release asset names
-- [ ] 2.7 Link the manual fallback from the `SKILL.md` bootstrap and state when to use it; verify the link resolves and the fallback is not presented as the default path
-- [ ] 2.8 Update the repository layout in `AGENTS.md` with `skill/`, `skill/jobwatch/` and its `evals/` note; verify the documented tree matches the added directories
-- [ ] 2.9 Add an `Unreleased` changelog bullet for the maintained skill source; verify the entry is under `Unreleased`
+- [x] 2.1 Extract the provided `jobwatch-skill.zip` into `skill/jobwatch/`, preserving `SKILL.md`, `references/`, `scripts/`, `evals/` and executable bits; verify the file count matches the zip and `python3 -m py_compile skill/jobwatch/scripts/jobwatch_ctl.py` succeeds
+- [x] 2.2 Add `skill/README.md` documenting the source layout, the maintainer-only evaluation suite, the lean shipped package and the manual fallback; verify it explains that `evals/` is not shipped
+- [x] 2.3 Add the scoped `.gitignore` negation `!skill/jobwatch/evals/**/files/*.db` after the existing `*.db` rule; verify `git check-ignore` prints nothing for an eval fixture and prints the `*.db` rule for a runtime `jobwatch.db`
+- [x] 2.4 Add `license: Apache-2.0` and a `compatibility` string covering Python 3 standard library, GitHub release network access and the JobWatch binary to the `skill/jobwatch/SKILL.md` frontmatter; verify a small Python frontmatter read returns both fields, the description stays within 1,024 characters and `compatibility` stays within 500
+- [x] 2.5 Update the bootstrap in `skill/jobwatch/SKILL.md` to try `python3`, then `python`, then `py -3`, rejecting any candidate that does not report Python 3; verify the instructions name all three in that order
+- [x] 2.6 Add `skill/jobwatch/references/manual-install.md` for hosts without Python, covering Linux/macOS and Windows with an explicit pinned tag, SHA-256 verification against `sha256sums.txt`, the Unix executable bit and `serve --db <path>`; verify the commands are complete and match the release asset names
+- [x] 2.7 Link the manual fallback from the `SKILL.md` bootstrap and state when to use it; verify the link resolves and the fallback is not presented as the default path
+- [x] 2.8 Update the repository layout in `AGENTS.md` with `skill/`, `skill/jobwatch/` and its `evals/` note; verify the documented tree matches the added directories
+- [x] 2.9 Add an `Unreleased` changelog bullet for the maintained skill source; verify the entry is under `Unreleased`
 
 ## 3. Packaging and CI validation
 

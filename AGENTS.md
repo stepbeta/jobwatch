@@ -73,6 +73,8 @@ internal/model/      types shared across packages
 web/                 React SPA source (src/) + Go embed (embed.go, noui.go, spa.go)
   src/layout/        page layout templates: section registry, merge, storage and ordering helpers
   src/pages/offer/   presentational sections of the offer detail page (ids: description, links, timeline, state-history, notes, contacts, documents)
+skill/               Agent Skill source, packaged as the jobwatch.skill release asset
+  jobwatch/          SKILL.md, references/, scripts/ and evals/ (evals are maintainer-only and never shipped)
 migrations/          numbered .sql files + embed.FS (migrations.go)
 docs/                living documentation (see below)
 openspec/            spec-driven change planning (see "OpenSpec" below)

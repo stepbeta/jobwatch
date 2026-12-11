@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: add-title-term-keeps-profile
+expected_outcome: |
+  A new title term (e.g. 'devops', mild positive, mirroring existing mild-positive weights) is added through a read-modify-write of the default search profile so all existing terms, places and remote settings are preserved; duplicates are checked first.
