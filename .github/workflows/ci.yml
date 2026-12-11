@@ -81,6 +81,23 @@ jobs:
             echo "archive must not contain evals/" >&2
             exit 1
           fi
+      - name: Reject malformed SKILL.md frontmatter
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          cat > "$tmp/SKILL.md" <<'EOF'
+          ---
+          name: jobwatch
+          description: foo: bar
+          license: Apache-2.0
+          compatibility: test
+          ---
+          EOF
+          if ./scripts/package-skill.sh --check-frontmatter "$tmp/SKILL.md"; then
+            echo "malformed frontmatter was accepted" >&2
+            exit 1
+          fi
 
   security:
     name: Security

@@ -829,10 +829,13 @@ Tooling only; it changes no runtime behavior.
 - `.githooks/pre-push` runs `go vet ./...`, `go test -count=1 ./...` and
   the frontend `npm test`.
 - `make skill` runs `scripts/package-skill.sh`, which validates the
-  `SKILL.md` frontmatter, stages `SKILL.md`, `references/`, `scripts/` and
-  the root `LICENSE`, excludes `evals/`, writes `dist/jobwatch.skill`
-  with a top-level `jobwatch/` folder and checks the resulting manifest.
-  `dist/` is gitignored.
+  `SKILL.md` frontmatter as required plain-scalar fields (rejecting
+  leading YAML indicators, `: ` inside a value, comment markers, tabs,
+  duplicate fields and trailing whitespace), requires `zip` and `unzip`,
+  stages `SKILL.md`, `references/`, `scripts/` and the root `LICENSE`,
+  excludes `evals/`, writes `dist/jobwatch.skill` with a top-level
+  `jobwatch/` folder and checks the resulting manifest. `dist/` is
+  gitignored.
 - Hooks are committed but opt-in: `make hooks` sets
   `core.hooksPath=.githooks` and the executable bits. `--no-verify`
   bypasses them; CI is authoritative.
@@ -842,8 +845,9 @@ Tooling only; it changes no runtime behavior.
   `go:embed`), Skill (packages `jobwatch.skill` with
   `scripts/package-skill.sh` and asserts the archive contains `SKILL.md`,
   `LICENSE`, `references/` and `scripts/` but no `evals/`), and Security
-  (`govulncheck` plus a `gitleaks` scan of the pushed/PR commits). It uses
-  public actions and no configured secret.
+  (`govulncheck` plus a `gitleaks` scan of the pushed/PR commits). The
+  Skill job also runs a negative fixture that must fail on malformed
+  frontmatter. It uses public actions and no configured secret.
 - `.github/workflows/release.yml` runs on `v*` tags with job-level
   `contents: write`. One `ubuntu-latest` job builds the frontend, gates
   on `go test -count=1 ./...`, then cross-compiles five targets

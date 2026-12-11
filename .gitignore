@@ -43,8 +43,9 @@ web/dist/
 *.db-shm
 *.bkp
 
-# Generated skill archive
+# Generated skill archive and the one-off source zip
 /dist/
+/jobwatch-skill.zip
 
 # other temp files
 REVIEW.md

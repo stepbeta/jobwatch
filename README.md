@@ -153,6 +153,7 @@ A root `Makefile` wraps the full UI-embedded build:
 make ui       # cd web && npm ci && npm run build
 make build    # make ui, then go build -tags ui -o jobwatch ./cmd/jobwatch
 make serve    # make build, then ./jobwatch serve
+make skill    # build dist/jobwatch.skill (requires zip and unzip)
 ```
 
 Install the committed hooks once per clone. The `pre-commit` hook scans

@@ -36,8 +36,8 @@ scoped to this directory; no other `*.db` file is tracked.
 `references/`, `scripts/` and the root `LICENSE`, with a top-level
 `jobwatch/` folder. It does **not** ship `evals/` or any other
 repository-only material. Build it with `make skill` or
-`scripts/package-skill.sh`; the release workflow uses the same script, so
-local and released archives match.
+`scripts/package-skill.sh` (both need `zip` and `unzip`); the release
+workflow uses the same script, so local and released archives match.
 
 ## Hosts without Python
 

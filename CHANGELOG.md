@@ -26,6 +26,14 @@
   download link, the Python 3 requirement and the manual fallback;
   `docs/ARCHITECTURE.md` and `docs/MILESTONES.md` record the new assets.
 
+#### Changed
+- The skill packaging script validates the `SKILL.md` frontmatter as
+  strict plain scalars: leading YAML indicators, `: ` inside a value,
+  comment markers, tabs, duplicate fields and trailing whitespace are
+  rejected, and CI runs a negative fixture that must fail. `zip` and
+  `unzip` are documented build prerequisites, and the one-off
+  `jobwatch-skill.zip` at the repository root is gitignored.
+
 ### Interview stage tracking (OpenSpec change `interview-stage-tracking`)
 
 #### Added
