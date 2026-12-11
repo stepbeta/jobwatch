@@ -41,10 +41,10 @@
 
 ## 5. Integration verification
 
-- [ ] 5.1 Run `go build ./...`, `go vet ./...`, `go test ./...` and `cd web && npm test`; verify all pass
-- [ ] 5.2 Run `make skill` from a clean tree and verify `dist/jobwatch.skill` contains exactly `jobwatch/SKILL.md`, `jobwatch/LICENSE`, `jobwatch/references/` and `jobwatch/scripts/`, with no `jobwatch/evals/`
-- [ ] 5.3 Confirm the eval `jobwatch.db` fixtures are tracked, a runtime `*.db` remains ignored, and no generated archive or staging file is staged
-- [ ] 5.4 Run `npx -y openspec validate "add-license-and-agent-skill" --type change --strict`; verify it passes
+- [x] 5.1 Run `go build ./...`, `go vet ./...`, `go test ./...` and `cd web && npm test`; verify all pass
+- [x] 5.2 Run `make skill` from a clean tree and verify `dist/jobwatch.skill` contains exactly `jobwatch/SKILL.md`, `jobwatch/LICENSE`, `jobwatch/references/` and `jobwatch/scripts/`, with no `jobwatch/evals/`
+- [x] 5.3 Confirm the eval `jobwatch.db` fixtures are tracked, a runtime `*.db` remains ignored, and no generated archive or staging file is staged
+- [x] 5.4 Run `npx -y openspec validate "add-license-and-agent-skill" --type change --strict`; verify it passes
 
 ## Workflow follow-up
 
