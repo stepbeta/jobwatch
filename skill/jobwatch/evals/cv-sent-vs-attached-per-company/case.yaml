@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cv-sent-vs-attached-per-company
+expected_outcome: |
+  Acme: a cv_sent event on 2026-11-20 exists but no file is attached. Globex: cv-2026.pdf is attached as a CV but no cv_sent event exists. Reply keeps 'sent' and 'attached' separate, and notes Acme France is a different company with no CV activity (or asks which Acme).
+context:
+  scaffold_script: place-files.sh

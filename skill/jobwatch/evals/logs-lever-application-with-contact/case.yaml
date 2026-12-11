@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: logs-lever-application-with-contact
+expected_outcome: |
+  Offer found or imported for the Qonto Staff SRE posting. A cv_sent event dated yesterday and a message_received event dated today exist on it, state is applied, and a contact Marie Dupont (Recruiter, mailto link) is saved. Reply summarises what was recorded.

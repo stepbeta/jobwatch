@@ -59,6 +59,41 @@ jobs:
       - name: Build binary with embedded UI
         run: go build -tags ui -o /tmp/jobwatch ./cmd/jobwatch
 
+  skill:
+    name: Skill package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and validate the skill archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./scripts/package-skill.sh
+          manifest="$(unzip -Z1 dist/jobwatch.skill)"
+          for required in jobwatch/SKILL.md jobwatch/LICENSE; do
+            grep -Fxq "$required" <<<"$manifest"
+          done
+          grep -q '^jobwatch/references/' <<<"$manifest"
+          grep -q '^jobwatch/scripts/' <<<"$manifest"
+          if grep -q '^jobwatch/evals/' <<<"$manifest"; then
+            echo "archive must not contain evals/" >&2
+            exit 1
+          fi
+      - name: Reject malformed SKILL.md frontmatter
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          for description in 'foo: bar' '- foo' '? foo' ']foo' '}foo' ',foo' '"unclosed'; do
+            printf -- '---\nname: jobwatch\ndescription: %s\nlicense: Apache-2.0\ncompatibility: test\n---\n' "$description" > "$tmp/SKILL.md"
+            if ./scripts/package-skill.sh --check-frontmatter "$tmp/SKILL.md"; then
+              echo "malformed frontmatter was accepted: $description" >&2
+              exit 1
+            fi
+          done
+
   security:
     name: Security
     runs-on: ubuntu-latest

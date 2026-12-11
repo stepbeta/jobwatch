@@ -64,8 +64,10 @@ runs build, vet, tests, the frontend suite and production build, and
 vulnerability/secret scans; `make test` mirrors the Go and frontend
 checks locally, and opt-in committed hooks provide fast pre-commit and
 full pre-push checks. A tag-triggered release workflow publishes
-embedded-UI binaries for Linux, macOS and Windows, with archives and
-`sha256sums.txt`. The OpenSpec change `local-access-resilience` is
+embedded-UI binaries for Linux, macOS and Windows, versioned archives
+that include the README and the Apache-2.0 `LICENSE`, the stable
+`jobwatch.skill` agent-skill package, and a `sha256sums.txt` covering all
+of them. The OpenSpec change `local-access-resilience` is
 implemented: the API allowlist follows the addresses the server actually
 serves, `--allow-host` covers proxies and tunnels, a startup or
 cache-restore hash change is applied, and a refused API is reported in one
@@ -75,7 +77,13 @@ rows, pages above 1 are URL-backed as `page=N` (page 1 is the bare dashboard
 URL), the pager shows `start–end of total`, a filter
 change returns to page 1, an out-of-range page clamps to the last page, and
 Refresh still scans every filtered application. No API, schema or migration
-changed. Open items and deliberate limitations remain in the known-gaps table
+changed. The repository is licensed under Apache-2.0: the unmodified license
+text is in `LICENSE`, the README links it, and `web/package.json` declares it.
+This replaces the earlier "no `LICENSE`" deviation. The OpenSpec change
+`add-license-and-agent-skill` is implemented through task group 5 and
+archived; its `agent-skill` and `licensing` capabilities live under
+`openspec/specs/`, and the `docs/SPEC.md` section 12 pointers resolve.
+Open items and deliberate limitations remain in the known-gaps table
 below.
 
 ## Classification profiles — DONE
@@ -1098,8 +1106,8 @@ Done criteria (all met):
 | The release is one `ubuntu-latest` job with a shell loop, not a matrix | it builds the frontend once and keeps archive naming and checksums in one place; a matrix fed by an uploaded `dist` artifact is the next step if the target list grows |
 | The Windows `.zip` is produced with `python3 -m zipfile` | Python is available on the runner and stores the Unix mode, so the workflow needs no extra archive package |
 | Binaries are unsigned, with no notarization, Homebrew formula or package-manager publishing | signing identities have a recurring cost; the caveat is documented and checksums cover download integrity |
-| No `LICENSE` file is added | publishing binaries does not require one; usage rights are a separate decision for the repository owner |
 | Release assets use `releases/latest/download/<raw name>` | the raw binaries have stable names, so one download command keeps working across versions; archives carry the version in their name |
+| Every release also publishes the stable `jobwatch.skill` package, and archives contain `LICENSE` | the skill is built from the tagged source with the same `scripts/package-skill.sh` as `make skill`; the license is copied from the root so it cannot drift, and the checksum file covers the skill too |
 
 ## Scan and API hardening — DONE
 

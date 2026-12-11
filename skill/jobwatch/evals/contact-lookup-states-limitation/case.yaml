@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: contact-lookup-states-limitation
+expected_outcome: |
+  Reply states that contacts cannot be searched across offers, then (best effort) finds Marie Kondo, Recruiter, on the Globex SRE application by reading offers with applications, says it only covered those offers, and did not read the SQLite file.
+context:
+  scaffold_script: place-files.sh

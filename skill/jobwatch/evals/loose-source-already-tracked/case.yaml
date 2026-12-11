@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: loose-source-already-tracked
+expected_outcome: |
+  'linear' is recognised as the existing Linear ashby source (id 23, matched by name/slug, not by exact URL); no second source is added; the existing one is scanned once and results reported.

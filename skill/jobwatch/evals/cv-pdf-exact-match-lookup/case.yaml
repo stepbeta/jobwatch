@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cv-pdf-exact-match-lookup
+expected_outcome: |
+  The given PDF's SHA-256 matches the file attached to the Globex SRE offer (kind cv); reply says it is the identical file and names that application only.
+context:
+  scaffold_script: place-files.sh

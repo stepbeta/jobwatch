@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: loose-source-wrong-slug
+expected_outcome: |
+  A lever source for 'zzq-nonexistent-co' is created, the scan fails or fetches 0, and the reply says no board was found instead of claiming success, mentions at most a few variant attempts, asks for the careers URL and asks before deleting the failed source.

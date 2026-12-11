@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: loose-source-new-greenhouse
+expected_outcome: |
+  A new greenhouse source named Stripe with URL https://job-boards.greenhouse.io/stripe (or equivalent canonical board URL) is created after checking none exists, scanned once, and judged by fetched>0/status ok; reply gives the URL used and the scan counts.

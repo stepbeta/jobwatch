@@ -554,3 +554,23 @@ Page-level behavior, endpoints, components and procedures remain in
   control. The delta was synced to `openspec/specs/web-ui-shell`, where the
   header controls now include the link; section 9 remains a pointer. The
   README is a short generic overview. No API or schema change.
+- 2026-12-11 (OpenSpec change `add-license-and-agent-skill`): JobWatch
+  and every artifact it distributes are licensed under Apache-2.0, and the
+  maintained Agent Skill ships as a stable `jobwatch.skill` release asset.
+  Section 12 points at the `licensing` and `agent-skill` capabilities; no
+  API, schema or runtime behavior changes.
+
+## 12. Distribution and licensing
+
+JobWatch and every artifact it distributes are licensed under the Apache
+License, Version 2.0; the full text is in
+[`LICENSE`](../LICENSE). The obligations are owned by the `licensing`
+capability:
+[`openspec/specs/licensing/spec.md`](../openspec/specs/licensing/spec.md).
+
+The Agent Skill source and the stable `jobwatch.skill` release asset are
+owned by the `agent-skill` capability:
+[`openspec/specs/agent-skill/spec.md`](../openspec/specs/agent-skill/spec.md).
+Package contents, `make skill` and the CI check are documented in
+[ARCHITECTURE.md](ARCHITECTURE.md) and the skill's
+[README](../skill/README.md).

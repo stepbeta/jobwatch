@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
+
+#### Added
+- JobWatch is now licensed under Apache-2.0. The unmodified license text
+  ships in `LICENSE`, the README has a license section, and
+  `web/package.json` declares `Apache-2.0`.
+- The Agent Skill is maintained in the repository at `skill/jobwatch/`
+  (`SKILL.md`, `references/`, `scripts/`, `evals/`). The helper stays a
+  Python 3 standard-library script, the frontmatter declares the license
+  and runtime requirements, the bootstrap tries `python3`, `python` and
+  `py -3`, and `references/manual-install.md` covers hosts without Python.
+  Evaluation fixtures are committed through a `.gitignore` exception
+  scoped to `skill/jobwatch/evals/**/files/*.db`.
+- `scripts/package-skill.sh` and `make skill` build the lean
+  `dist/jobwatch.skill` archive from the skill source: `SKILL.md`,
+  `references/`, `scripts/` and the root `LICENSE`, with no `evals/`.
+  The CI `Skill` job runs the same script and asserts the archive
+  manifest.
+- Every `v*` release builds `jobwatch.skill` before the checksum step,
+  copies `LICENSE` into every binary archive, and includes the skill in
+  `sha256sums.txt`. The README and `docs/USAGE.md` explain the stable
+  download link, the Python 3 requirement and the manual fallback;
+  `docs/ARCHITECTURE.md` and `docs/MILESTONES.md` record the new assets.
+
+#### Changed
+- The skill packaging script validates the `SKILL.md` frontmatter as
+  strict plain scalars: leading YAML indicators (including `- `, `? `,
+  `]`, `}`, `,`), `: ` inside a value, comment markers, tabs, duplicate
+  fields and trailing whitespace are rejected, and CI runs negative
+  fixtures that must fail. `zip` and `unzip` are documented build
+  prerequisites, and the one-off `jobwatch-skill.zip` at the repository
+  root is gitignored.
+
 ### Interview stage tracking (OpenSpec change `interview-stage-tracking`)
 
 #### Added

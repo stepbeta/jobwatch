@@ -153,6 +153,7 @@ A root `Makefile` wraps the full UI-embedded build:
 make ui       # cd web && npm ci && npm run build
 make build    # make ui, then go build -tags ui -o jobwatch ./cmd/jobwatch
 make serve    # make build, then ./jobwatch serve
+make skill    # build dist/jobwatch.skill (requires zip and unzip)
 ```
 
 Install the committed hooks once per clone. The `pre-commit` hook scans
@@ -188,7 +189,36 @@ a vulnerability through
 [private vulnerability reporting](https://github.com/stepbeta/jobwatch/security/advisories/new)
 instead of a public issue; see [SECURITY.md](SECURITY.md).
 
+## Agent skill
+
+Every `v*` release also publishes
+[`jobwatch.skill`](https://github.com/stepbeta/jobwatch/releases/latest/download/jobwatch.skill),
+an Agent Skills package that lets an agent install JobWatch, start the
+local server with an explicit database path, and drive the REST API to
+track applications, contacts, documents, interview preparation, sources
+and search settings.
+
+Download the file and add it to your agent host's skill location as that
+host documents (upload the archive, or extract its top-level `jobwatch/`
+folder). The archive contains `SKILL.md`, `references/`, `scripts/` and
+`LICENSE`. The helper script needs Python 3 (standard library only),
+network access to GitHub releases and the ability to run the JobWatch
+binary on Linux, macOS or Windows.
+
+Hosts without Python 3 can follow the
+[manual install reference](skill/jobwatch/references/manual-install.md)
+for the download, SHA-256 verification and server start. The skill talks
+only to the local API and to GitHub for releases; it does not send
+application data anywhere.
+
 ## Documentation
 
 See [`docs/`](docs/) for usage, API, architecture, data model, milestones
 and smoke-test notes.
+
+## License
+
+JobWatch is released under the
+[Apache License, Version 2.0](LICENSE). The full license text is in
+[`LICENSE`](LICENSE) and applies to the Go source, the web source, the
+migrations, the documentation and the agent skill.

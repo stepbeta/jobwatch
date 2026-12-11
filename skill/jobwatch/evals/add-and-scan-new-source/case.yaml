@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: add-and-scan-new-source
+expected_outcome: |
+  A source for the given Ashby board is created (type auto-detected, duplicate checked), scanned once, and the reply reports new/disappeared/ghosted/incomplete counts and any error without bypassing blocks.

@@ -828,23 +828,39 @@ Tooling only; it changes no runtime behavior.
   skipped.
 - `.githooks/pre-push` runs `go vet ./...`, `go test -count=1 ./...` and
   the frontend `npm test`.
+- `make skill` runs `scripts/package-skill.sh`, which validates the
+  `SKILL.md` frontmatter as required plain-scalar fields (rejecting
+  leading YAML indicators including `- `, `? `, `]`, `}`, `,`, `: `
+  inside a value, comment markers, tabs, duplicate fields and trailing
+  whitespace), requires `zip` and `unzip`,
+  stages `SKILL.md`, `references/`, `scripts/` and the root `LICENSE`,
+  excludes `evals/`, writes `dist/jobwatch.skill` with a top-level
+  `jobwatch/` folder and checks the resulting manifest. `dist/` is
+  gitignored.
 - Hooks are committed but opt-in: `make hooks` sets
   `core.hooksPath=.githooks` and the executable bits. `--no-verify`
   bypasses them; CI is authoritative.
 - `.github/workflows/ci.yml` runs on pull requests and pushes to `main`
-  in three parallel jobs: Go (build, vet, test), Web (`npm ci`, `npm
+  in four parallel jobs: Go (build, vet, test), Web (`npm ci`, `npm
   test`, `npm run build`, then `go build -tags ui` to exercise
-  `go:embed`), and Security (`govulncheck` plus a `gitleaks` scan of
-  the pushed/PR commits). It uses public actions and no configured secret.
+  `go:embed`), Skill (packages `jobwatch.skill` with
+  `scripts/package-skill.sh` and asserts the archive contains `SKILL.md`,
+  `LICENSE`, `references/` and `scripts/` but no `evals/`), and Security
+  (`govulncheck` plus a `gitleaks` scan of the pushed/PR commits). The
+  Skill job also runs a negative fixture that must fail on malformed
+  frontmatter. It uses public actions and no configured secret.
 - `.github/workflows/release.yml` runs on `v*` tags with job-level
   `contents: write`. One `ubuntu-latest` job builds the frontend, gates
   on `go test -count=1 ./...`, then cross-compiles five targets
   (linux/darwin amd64+arm64, windows/amd64) with `CGO_ENABLED=0` and
-  `-tags ui -trimpath -ldflags "-s -w -X main.version=<tag>"`. Raw,
-  stably named binaries, versioned archives with the README, and a
-  `sha256sums.txt` are attached to a GitHub Release by the final `gh`
-  step; hyphenated tags become prereleases. See the README for the
-  download and release procedure.
+  `-tags ui -trimpath -ldflags "-s -w -X main.version=<tag>"`. Before
+  the checksum step it builds the stable `dist/jobwatch.skill` with
+  `scripts/package-skill.sh <tag>`. It then packages raw, stably named
+  binaries and versioned archives that contain the binary, the README and
+  the root `LICENSE`, and writes a `sha256sums.txt` covering the raw
+  binaries, the archives and `jobwatch.skill`. The final `gh` step
+  attaches everything to a GitHub Release; hyphenated tags become
+  prereleases. See the README for the download and release procedure.
 
 ## Backup
 

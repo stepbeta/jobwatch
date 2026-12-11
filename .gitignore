@@ -38,9 +38,14 @@ go.work.sum
 node_modules/
 web/dist/
 *.db
+!skill/jobwatch/evals/**/files/*.db
 *.db-wal
 *.db-shm
 *.bkp
+
+# Generated skill archive and the one-off source zip
+/dist/
+/jobwatch-skill.zip
 
 # other temp files
 REVIEW.md

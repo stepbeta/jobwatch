@@ -699,6 +699,39 @@ be repeated, and is validated before the database is opened; use it for a
 reverse proxy or tunnel domain, for example
 `--allow-host jobwatch.devtunnels.ms`.
 
+## Using the agent skill
+
+Every `v*` release attaches a stable
+[`jobwatch.skill`](https://github.com/stepbeta/jobwatch/releases/latest/download/jobwatch.skill)
+archive: an Agent Skills package with a top-level `jobwatch/` folder
+containing `SKILL.md`, `references/`, `scripts/` and `LICENSE`.
+
+1. Download `jobwatch.skill` from the latest release.
+2. Add it to your agent host's skills location as that host documents:
+   upload the archive when the host accepts a `.skill` file, or extract
+   the `jobwatch/` folder into its skills directory.
+3. Start a new session and ask the agent about JobWatch. The skill's
+   bootstrap locates or installs the binary, starts `serve` with an
+   explicit `--db` path, and reports the UI URL.
+
+The frontmatter declares the compatibility requirements: Python 3
+(standard library only) for `scripts/jobwatch_ctl.py`, network access to
+GitHub releases to download the binary, and a host that can run the
+JobWatch binary on Linux, macOS or Windows. The helper is the default
+path; its `locate`, `status` and `check-update` calls are read-only.
+
+If no Python 3 interpreter is available, follow
+[`skill/jobwatch/references/manual-install.md`](../skill/jobwatch/references/manual-install.md):
+it pins an explicit release tag, verifies the SHA-256 against
+`sha256sums.txt`, sets the executable bit on Unix and starts the server
+with `--db <path>`. That fallback is not the default path.
+
+Everything stays local: the skill reads and writes through the REST API
+or the CLI and never sends application data, contacts or documents to an
+external service; its only outbound requests are the GitHub release
+lookups and downloads. The API has no authentication, so do not enable
+`--unsafe-bind` or bind to a non-loopback address.
+
 ## Smoke test
 
 `go test ./internal/api -run TestSmokeFlows -v` runs the documented flow
