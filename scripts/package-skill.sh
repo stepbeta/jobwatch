@@ -45,7 +45,7 @@ validate_plain_scalar() {
   local key="$1" value="$2"
   [ -n "$value" ] || die "SKILL.md $key is missing or empty"
   case "$value" in
-    \"*|\'*|\[*|\{*|\**|\&*|\|*|\>*|%*|@*|\`*|\#*|\!*)
+    \"*|\'*|\[*|\{*|\**|\&*|\|*|\>*|%*|@*|\`*|\#*|\!*|"- "*|"? "*|"]"*|"}"*|","*)
       die "SKILL.md $key must be a plain scalar (leading YAML indicator)"
       ;;
   esac

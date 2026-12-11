@@ -86,18 +86,13 @@ jobs:
         run: |
           set -euo pipefail
           tmp="$(mktemp -d)"
-          cat > "$tmp/SKILL.md" <<'EOF'
-          ---
-          name: jobwatch
-          description: foo: bar
-          license: Apache-2.0
-          compatibility: test
-          ---
-          EOF
-          if ./scripts/package-skill.sh --check-frontmatter "$tmp/SKILL.md"; then
-            echo "malformed frontmatter was accepted" >&2
-            exit 1
-          fi
+          for description in 'foo: bar' '- foo' '? foo' ']foo' '}foo' ',foo' '"unclosed'; do
+            printf -- '---\nname: jobwatch\ndescription: %s\nlicense: Apache-2.0\ncompatibility: test\n---\n' "$description" > "$tmp/SKILL.md"
+            if ./scripts/package-skill.sh --check-frontmatter "$tmp/SKILL.md"; then
+              echo "malformed frontmatter was accepted: $description" >&2
+              exit 1
+            fi
+          done
 
   security:
     name: Security

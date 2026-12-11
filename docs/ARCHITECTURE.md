@@ -830,8 +830,9 @@ Tooling only; it changes no runtime behavior.
   the frontend `npm test`.
 - `make skill` runs `scripts/package-skill.sh`, which validates the
   `SKILL.md` frontmatter as required plain-scalar fields (rejecting
-  leading YAML indicators, `: ` inside a value, comment markers, tabs,
-  duplicate fields and trailing whitespace), requires `zip` and `unzip`,
+  leading YAML indicators including `- `, `? `, `]`, `}`, `,`, `: `
+  inside a value, comment markers, tabs, duplicate fields and trailing
+  whitespace), requires `zip` and `unzip`,
   stages `SKILL.md`, `references/`, `scripts/` and the root `LICENSE`,
   excludes `evals/`, writes `dist/jobwatch.skill` with a top-level
   `jobwatch/` folder and checks the resulting manifest. `dist/` is
