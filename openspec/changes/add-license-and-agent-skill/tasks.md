@@ -22,12 +22,12 @@
 
 ## 3. Packaging and CI validation
 
-- [ ] 3.1 Add `scripts/package-skill.sh` that validates the `SKILL.md` frontmatter, stages a temporary copy, adds the root `LICENSE`, excludes `evals/`, writes `dist/jobwatch.skill` with a top-level `jobwatch/` folder and checks the resulting manifest; verify with `bash -n`, a direct run and `unzip -l`
-- [ ] 3.2 Add a `skill` target to the `Makefile` and `/dist/` to `.gitignore`; verify `make skill` produces `dist/jobwatch.skill` and leaves no staging files
-- [ ] 3.3 Add a CI job or step in `.github/workflows/ci.yml` that runs the packaging script and asserts the archive contains `SKILL.md`, `LICENSE`, `references/`, `scripts/` and no `evals/`; verify the local equivalent command succeeds
-- [ ] 3.4 Update `docs/ARCHITECTURE.md`'s verification section with the packaging script, `make skill` and the new CI check; verify the section names all three
-- [ ] 3.5 Update the repository layout in `AGENTS.md` with `scripts/`; verify the documented tree matches
-- [ ] 3.6 Add an `Unreleased` changelog bullet for packaging and CI validation; verify the entry is under `Unreleased`
+- [x] 3.1 Add `scripts/package-skill.sh` that validates the `SKILL.md` frontmatter, stages a temporary copy, adds the root `LICENSE`, excludes `evals/`, writes `dist/jobwatch.skill` with a top-level `jobwatch/` folder and checks the resulting manifest; verify with `bash -n`, a direct run and `unzip -l`
+- [x] 3.2 Add a `skill` target to the `Makefile` and `/dist/` to `.gitignore`; verify `make skill` produces `dist/jobwatch.skill` and leaves no staging files
+- [x] 3.3 Add a CI job or step in `.github/workflows/ci.yml` that runs the packaging script and asserts the archive contains `SKILL.md`, `LICENSE`, `references/`, `scripts/` and no `evals/`; verify the local equivalent command succeeds
+- [x] 3.4 Update `docs/ARCHITECTURE.md`'s verification section with the packaging script, `make skill` and the new CI check; verify the section names all three
+- [x] 3.5 Update the repository layout in `AGENTS.md` with `scripts/`; verify the documented tree matches
+- [x] 3.6 Add an `Unreleased` changelog bullet for packaging and CI validation; verify the entry is under `Unreleased`
 
 ## 4. Release artifact and user documentation
 

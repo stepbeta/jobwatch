@@ -1,4 +1,4 @@
-.PHONY: ui build serve test test-go hooks tools
+.PHONY: ui build serve test test-go hooks tools skill
 
 GITLEAKS_VERSION ?= v8.30.1
 
@@ -19,6 +19,11 @@ test-go:
 # Local contract: the same Go checks plus the frontend suite.
 test: test-go
 	cd web && npm test
+
+# Build the lean jobwatch.skill release archive (SKILL.md, references,
+# scripts and LICENSE; no evals).
+skill:
+	./scripts/package-skill.sh
 
 # Local dev tools. gitleaks lands in the gitignored ./bin so the pre-commit
 # hook can use it without changing the system PATH. The module still declares

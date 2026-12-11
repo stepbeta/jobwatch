@@ -15,6 +15,11 @@
   `py -3`, and `references/manual-install.md` covers hosts without Python.
   Evaluation fixtures are committed through a `.gitignore` exception
   scoped to `skill/jobwatch/evals/**/files/*.db`.
+- `scripts/package-skill.sh` and `make skill` build the lean
+  `dist/jobwatch.skill` archive from the skill source: `SKILL.md`,
+  `references/`, `scripts/` and the root `LICENSE`, with no `evals/`.
+  The CI `Skill` job runs the same script and asserts the archive
+  manifest.
 
 ### Interview stage tracking (OpenSpec change `interview-stage-tracking`)
 

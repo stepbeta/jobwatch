@@ -59,6 +59,29 @@ jobs:
       - name: Build binary with embedded UI
         run: go build -tags ui -o /tmp/jobwatch ./cmd/jobwatch
 
+  skill:
+    name: Skill package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and validate the skill archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./scripts/package-skill.sh
+          manifest="$(unzip -Z1 dist/jobwatch.skill)"
+          for required in jobwatch/SKILL.md jobwatch/LICENSE; do
+            grep -Fxq "$required" <<<"$manifest"
+          done
+          grep -q '^jobwatch/references/' <<<"$manifest"
+          grep -q '^jobwatch/scripts/' <<<"$manifest"
+          if grep -q '^jobwatch/evals/' <<<"$manifest"; then
+            echo "archive must not contain evals/" >&2
+            exit 1
+          fi
+
   security:
     name: Security
     runs-on: ubuntu-latest

@@ -828,14 +828,22 @@ Tooling only; it changes no runtime behavior.
   skipped.
 - `.githooks/pre-push` runs `go vet ./...`, `go test -count=1 ./...` and
   the frontend `npm test`.
+- `make skill` runs `scripts/package-skill.sh`, which validates the
+  `SKILL.md` frontmatter, stages `SKILL.md`, `references/`, `scripts/` and
+  the root `LICENSE`, excludes `evals/`, writes `dist/jobwatch.skill`
+  with a top-level `jobwatch/` folder and checks the resulting manifest.
+  `dist/` is gitignored.
 - Hooks are committed but opt-in: `make hooks` sets
   `core.hooksPath=.githooks` and the executable bits. `--no-verify`
   bypasses them; CI is authoritative.
 - `.github/workflows/ci.yml` runs on pull requests and pushes to `main`
-  in three parallel jobs: Go (build, vet, test), Web (`npm ci`, `npm
+  in four parallel jobs: Go (build, vet, test), Web (`npm ci`, `npm
   test`, `npm run build`, then `go build -tags ui` to exercise
-  `go:embed`), and Security (`govulncheck` plus a `gitleaks` scan of
-  the pushed/PR commits). It uses public actions and no configured secret.
+  `go:embed`), Skill (packages `jobwatch.skill` with
+  `scripts/package-skill.sh` and asserts the archive contains `SKILL.md`,
+  `LICENSE`, `references/` and `scripts/` but no `evals/`), and Security
+  (`govulncheck` plus a `gitleaks` scan of the pushed/PR commits). It uses
+  public actions and no configured secret.
 - `.github/workflows/release.yml` runs on `v*` tags with job-level
   `contents: write`. One `ubuntu-latest` job builds the frontend, gates
   on `go test -count=1 ./...`, then cross-compiles five targets

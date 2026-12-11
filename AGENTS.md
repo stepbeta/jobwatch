@@ -75,6 +75,7 @@ web/                 React SPA source (src/) + Go embed (embed.go, noui.go, spa.
   src/pages/offer/   presentational sections of the offer detail page (ids: description, links, timeline, state-history, notes, contacts, documents)
 skill/               Agent Skill source, packaged as the jobwatch.skill release asset
   jobwatch/          SKILL.md, references/, scripts/ and evals/ (evals are maintainer-only and never shipped)
+scripts/             maintainer tooling (package-skill.sh builds dist/jobwatch.skill)
 migrations/          numbered .sql files + embed.FS (migrations.go)
 docs/                living documentation (see below)
 openspec/            spec-driven change planning (see "OpenSpec" below)

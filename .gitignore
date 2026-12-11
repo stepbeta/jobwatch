@@ -43,6 +43,9 @@ web/dist/
 *.db-shm
 *.bkp
 
+# Generated skill archive
+/dist/
+
 # other temp files
 REVIEW.md
 plan.md
