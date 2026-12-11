@@ -192,3 +192,10 @@ instead of a public issue; see [SECURITY.md](SECURITY.md).
 
 See [`docs/`](docs/) for usage, API, architecture, data model, milestones
 and smoke-test notes.
+
+## License
+
+JobWatch is released under the
+[Apache License, Version 2.0](LICENSE). The full license text is in
+[`LICENSE`](LICENSE) and applies to the Go source, the web source, the
+migrations, the documentation and the agent skill.

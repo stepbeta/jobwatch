@@ -2,11 +2,11 @@
 
 ## 1. Apache-2.0 license
 
-- [ ] 1.1 Add the unmodified Apache License 2.0 text at `LICENSE`; verify the file starts with `Apache License` and contains `Version 2.0, January 2004`
-- [ ] 1.2 Add a `License` section to `README.md` naming Apache-2.0 and linking `LICENSE`; verify the link target exists
-- [ ] 1.3 Declare `"license": "Apache-2.0"` in `web/package.json`; verify `python3 -c 'import json; print(json.load(open("web/package.json"))["license"])'` prints `Apache-2.0`
-- [ ] 1.4 Update `docs/MILESTONES.md` to remove the `No LICENSE file is added` deviation row and record that the repository now ships Apache-2.0; verify no stale "No `LICENSE`" statement remains
-- [ ] 1.5 Add an `Unreleased` changelog bullet for the license; verify the entry is under `CHANGELOG.md`'s `Unreleased` heading
+- [x] 1.1 Add the unmodified Apache License 2.0 text at `LICENSE`; verify the file starts with `Apache License` and contains `Version 2.0, January 2004`
+- [x] 1.2 Add a `License` section to `README.md` naming Apache-2.0 and linking `LICENSE`; verify the link target exists
+- [x] 1.3 Declare `"license": "Apache-2.0"` in `web/package.json`; verify `python3 -c 'import json; print(json.load(open("web/package.json"))["license"])'` prints `Apache-2.0`
+- [x] 1.4 Update `docs/MILESTONES.md` to remove the `No LICENSE file is added` deviation row and record that the repository now ships Apache-2.0; verify no stale "No `LICENSE`" statement remains
+- [x] 1.5 Add an `Unreleased` changelog bullet for the license; verify the entry is under `CHANGELOG.md`'s `Unreleased` heading
 
 ## 2. Skill source and tracking
 

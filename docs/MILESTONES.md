@@ -75,8 +75,10 @@ rows, pages above 1 are URL-backed as `page=N` (page 1 is the bare dashboard
 URL), the pager shows `start–end of total`, a filter
 change returns to page 1, an out-of-range page clamps to the last page, and
 Refresh still scans every filtered application. No API, schema or migration
-changed. Open items and deliberate limitations remain in the known-gaps table
-below.
+changed. The repository is licensed under Apache-2.0: the unmodified license
+text is in `LICENSE`, the README links it, and `web/package.json` declares it.
+This replaces the earlier "no `LICENSE`" deviation. Open items and deliberate
+limitations remain in the known-gaps table below.
 
 ## Classification profiles — DONE
 
@@ -1098,7 +1100,6 @@ Done criteria (all met):
 | The release is one `ubuntu-latest` job with a shell loop, not a matrix | it builds the frontend once and keeps archive naming and checksums in one place; a matrix fed by an uploaded `dist` artifact is the next step if the target list grows |
 | The Windows `.zip` is produced with `python3 -m zipfile` | Python is available on the runner and stores the Unix mode, so the workflow needs no extra archive package |
 | Binaries are unsigned, with no notarization, Homebrew formula or package-manager publishing | signing identities have a recurring cost; the caveat is documented and checksums cover download integrity |
-| No `LICENSE` file is added | publishing binaries does not require one; usage rights are a separate decision for the repository owner |
 | Release assets use `releases/latest/download/<raw name>` | the raw binaries have stable names, so one download command keeps working across versions; archives carry the version in their name |
 
 ## Scan and API hardening — DONE

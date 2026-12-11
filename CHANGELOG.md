@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
+
+#### Added
+- JobWatch is now licensed under Apache-2.0. The unmodified license text
+  ships in `LICENSE`, the README has a license section, and
+  `web/package.json` declares `Apache-2.0`.
+
 ### Interview stage tracking (OpenSpec change `interview-stage-tracking`)
 
 #### Added
