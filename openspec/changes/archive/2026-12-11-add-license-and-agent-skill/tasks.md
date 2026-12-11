@@ -36,7 +36,7 @@
 - [x] 4.3 Add a `Using the agent skill` section to `docs/USAGE.md` covering download, upload to an Agent Skills host, the compatibility requirements, the manual install path and the local-only boundary; verify the documented steps match `SKILL.md`
 - [x] 4.4 Update `docs/ARCHITECTURE.md`'s release paragraph to cover `jobwatch.skill` and `LICENSE` in archives; verify the paragraph names both
 - [x] 4.5 Update `docs/MILESTONES.md` current state and the release deviation table for the skill asset and the license; verify no stale release-asset or license statement remains
-- [ ] 4.6 Add a `Distribution and licensing` section to `docs/SPEC.md` with pointers to `openspec/specs/agent-skill/spec.md` and `openspec/specs/licensing/spec.md`; verify both links resolve
+- [x] 4.6 Add a `Distribution and licensing` section to `docs/SPEC.md` with pointers to `openspec/specs/agent-skill/spec.md` and `openspec/specs/licensing/spec.md`; verify both links resolve
 - [x] 4.7 Add an `Unreleased` changelog bullet for the release artifact and documentation; verify the entry is under `Unreleased`
 
 ## 5. Integration verification

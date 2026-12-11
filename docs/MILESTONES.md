@@ -80,11 +80,11 @@ Refresh still scans every filtered application. No API, schema or migration
 changed. The repository is licensed under Apache-2.0: the unmodified license
 text is in `LICENSE`, the README links it, and `web/package.json` declares it.
 This replaces the earlier "no `LICENSE`" deviation. The OpenSpec change
-`add-license-and-agent-skill` is implemented through task group 5 and is
-not archived yet; archiving publishes its `agent-skill` and `licensing`
-capability specs, after which the `docs/SPEC.md` section 12 pointers can
-be verified. Open items and deliberate limitations remain in the
-known-gaps table below.
+`add-license-and-agent-skill` is implemented through task group 5 and
+archived; its `agent-skill` and `licensing` capabilities live under
+`openspec/specs/`, and the `docs/SPEC.md` section 12 pointers resolve.
+Open items and deliberate limitations remain in the known-gaps table
+below.
 
 ## Classification profiles — DONE
 
