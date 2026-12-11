@@ -64,8 +64,10 @@ runs build, vet, tests, the frontend suite and production build, and
 vulnerability/secret scans; `make test` mirrors the Go and frontend
 checks locally, and opt-in committed hooks provide fast pre-commit and
 full pre-push checks. A tag-triggered release workflow publishes
-embedded-UI binaries for Linux, macOS and Windows, with archives and
-`sha256sums.txt`. The OpenSpec change `local-access-resilience` is
+embedded-UI binaries for Linux, macOS and Windows, versioned archives
+that include the README and the Apache-2.0 `LICENSE`, the stable
+`jobwatch.skill` agent-skill package, and a `sha256sums.txt` covering all
+of them. The OpenSpec change `local-access-resilience` is
 implemented: the API allowlist follows the addresses the server actually
 serves, `--allow-host` covers proxies and tunnels, a startup or
 cache-restore hash change is applied, and a refused API is reported in one
@@ -1101,6 +1103,7 @@ Done criteria (all met):
 | The Windows `.zip` is produced with `python3 -m zipfile` | Python is available on the runner and stores the Unix mode, so the workflow needs no extra archive package |
 | Binaries are unsigned, with no notarization, Homebrew formula or package-manager publishing | signing identities have a recurring cost; the caveat is documented and checksums cover download integrity |
 | Release assets use `releases/latest/download/<raw name>` | the raw binaries have stable names, so one download command keeps working across versions; archives carry the version in their name |
+| Every release also publishes the stable `jobwatch.skill` package, and archives contain `LICENSE` | the skill is built from the tagged source with the same `scripts/package-skill.sh` as `make skill`; the license is copied from the root so it cannot drift, and the checksum file covers the skill too |
 
 ## Scan and API hardening — DONE
 

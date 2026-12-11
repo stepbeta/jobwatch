@@ -31,13 +31,13 @@
 
 ## 4. Release artifact and user documentation
 
-- [ ] 4.1 Update `.github/workflows/release.yml` to build `jobwatch.skill` before the checksum step, copy `LICENSE` into every binary archive, and include `jobwatch.skill` in `sha256sums.txt`; verify the local equivalents produce an archive containing `LICENSE` and a checksum line naming `jobwatch.skill`
-- [ ] 4.2 Add an `Agent skill` section to `README.md` with the stable `releases/latest/download/jobwatch.skill` link, upload/installation guidance, the Python 3 requirement and the manual fallback; verify the URLs and file name match the release workflow
-- [ ] 4.3 Add a `Using the agent skill` section to `docs/USAGE.md` covering download, upload to an Agent Skills host, the compatibility requirements, the manual install path and the local-only boundary; verify the documented steps match `SKILL.md`
-- [ ] 4.4 Update `docs/ARCHITECTURE.md`'s release paragraph to cover `jobwatch.skill` and `LICENSE` in archives; verify the paragraph names both
-- [ ] 4.5 Update `docs/MILESTONES.md` current state and the release deviation table for the skill asset and the license; verify no stale release-asset or license statement remains
+- [x] 4.1 Update `.github/workflows/release.yml` to build `jobwatch.skill` before the checksum step, copy `LICENSE` into every binary archive, and include `jobwatch.skill` in `sha256sums.txt`; verify the local equivalents produce an archive containing `LICENSE` and a checksum line naming `jobwatch.skill`
+- [x] 4.2 Add an `Agent skill` section to `README.md` with the stable `releases/latest/download/jobwatch.skill` link, upload/installation guidance, the Python 3 requirement and the manual fallback; verify the URLs and file name match the release workflow
+- [x] 4.3 Add a `Using the agent skill` section to `docs/USAGE.md` covering download, upload to an Agent Skills host, the compatibility requirements, the manual install path and the local-only boundary; verify the documented steps match `SKILL.md`
+- [x] 4.4 Update `docs/ARCHITECTURE.md`'s release paragraph to cover `jobwatch.skill` and `LICENSE` in archives; verify the paragraph names both
+- [x] 4.5 Update `docs/MILESTONES.md` current state and the release deviation table for the skill asset and the license; verify no stale release-asset or license statement remains
 - [ ] 4.6 Add a `Distribution and licensing` section to `docs/SPEC.md` with pointers to `openspec/specs/agent-skill/spec.md` and `openspec/specs/licensing/spec.md`; verify both links resolve
-- [ ] 4.7 Add an `Unreleased` changelog bullet for the release artifact and documentation; verify the entry is under `Unreleased`
+- [x] 4.7 Add an `Unreleased` changelog bullet for the release artifact and documentation; verify the entry is under `Unreleased`
 
 ## 5. Integration verification
 

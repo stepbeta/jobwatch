@@ -848,11 +848,14 @@ Tooling only; it changes no runtime behavior.
   `contents: write`. One `ubuntu-latest` job builds the frontend, gates
   on `go test -count=1 ./...`, then cross-compiles five targets
   (linux/darwin amd64+arm64, windows/amd64) with `CGO_ENABLED=0` and
-  `-tags ui -trimpath -ldflags "-s -w -X main.version=<tag>"`. Raw,
-  stably named binaries, versioned archives with the README, and a
-  `sha256sums.txt` are attached to a GitHub Release by the final `gh`
-  step; hyphenated tags become prereleases. See the README for the
-  download and release procedure.
+  `-tags ui -trimpath -ldflags "-s -w -X main.version=<tag>"`. Before
+  the checksum step it builds the stable `dist/jobwatch.skill` with
+  `scripts/package-skill.sh <tag>`. It then packages raw, stably named
+  binaries and versioned archives that contain the binary, the README and
+  the root `LICENSE`, and writes a `sha256sums.txt` covering the raw
+  binaries, the archives and `jobwatch.skill`. The final `gh` step
+  attaches everything to a GitHub Release; hyphenated tags become
+  prereleases. See the README for the download and release procedure.
 
 ## Backup
 

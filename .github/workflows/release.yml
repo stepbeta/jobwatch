@@ -53,6 +53,8 @@ jobs:
               -ldflags "-s -w -X main.version=${version}" \
               -o "dist/jobwatch-${os}-${arch}${ext}" ./cmd/jobwatch
           done
+      - name: Build agent skill package
+        run: ./scripts/package-skill.sh "${GITHUB_REF_NAME}"
       - name: Package archives and checksums
         shell: bash
         run: |
@@ -68,14 +70,15 @@ jobs:
             fi
             bin="jobwatch-${os}-${arch}${ext}"
             cp ../README.md README.md
+            cp ../LICENSE LICENSE
             if [ "$os" = windows ]; then
-              python3 -m zipfile -c "jobwatch_${version}_${os}_${arch}.zip" "$bin" README.md
+              python3 -m zipfile -c "jobwatch_${version}_${os}_${arch}.zip" "$bin" README.md LICENSE
             else
-              tar -czf "jobwatch_${version}_${os}_${arch}.tar.gz" "$bin" README.md
+              tar -czf "jobwatch_${version}_${os}_${arch}.tar.gz" "$bin" README.md LICENSE
             fi
-            rm README.md
+            rm README.md LICENSE
           done
-          sha256sum jobwatch-* jobwatch_* > sha256sums.txt
+          sha256sum jobwatch-* jobwatch_* jobwatch.skill > sha256sums.txt
       - name: Publish release
         shell: bash
         env:

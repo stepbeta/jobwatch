@@ -20,6 +20,11 @@
   `references/`, `scripts/` and the root `LICENSE`, with no `evals/`.
   The CI `Skill` job runs the same script and asserts the archive
   manifest.
+- Every `v*` release builds `jobwatch.skill` before the checksum step,
+  copies `LICENSE` into every binary archive, and includes the skill in
+  `sha256sums.txt`. The README and `docs/USAGE.md` explain the stable
+  download link, the Python 3 requirement and the manual fallback;
+  `docs/ARCHITECTURE.md` and `docs/MILESTONES.md` record the new assets.
 
 ### Interview stage tracking (OpenSpec change `interview-stage-tracking`)
 
