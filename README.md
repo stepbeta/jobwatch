@@ -73,28 +73,6 @@ without it and serves a placeholder page; `-tags ui` requires
 go build -tags ui -ldflags "-X main.version=0.2.0" -o jobwatch ./cmd/jobwatch
 ```
 
-## Agent skill
-
-Every `v*` release also publishes
-[`jobwatch.skill`](https://github.com/stepbeta/jobwatch/releases/latest/download/jobwatch.skill),
-an Agent Skills package that lets an agent install JobWatch, start the
-local server with an explicit database path, and drive the REST API to
-track applications, contacts, documents, interview preparation, sources
-and search settings.
-
-Download the file and add it to your agent host's skill location as that
-host documents (upload the archive, or extract its top-level `jobwatch/`
-folder). The archive contains `SKILL.md`, `references/`, `scripts/` and
-`LICENSE`. The helper script needs Python 3 (standard library only),
-network access to GitHub releases and the ability to run the JobWatch
-binary on Linux, macOS or Windows.
-
-Hosts without Python 3 can follow the
-[manual install reference](skill/jobwatch/references/manual-install.md)
-for the download, SHA-256 verification and server start. The skill talks
-only to the local API and to GitHub for releases; it does not send
-application data anywhere.
-
 ## Quick start
 
 ```sh
@@ -209,6 +187,28 @@ JobWatch has no authentication and is meant to stay on localhost. Report
 a vulnerability through
 [private vulnerability reporting](https://github.com/stepbeta/jobwatch/security/advisories/new)
 instead of a public issue; see [SECURITY.md](SECURITY.md).
+
+## Agent skill
+
+Every `v*` release also publishes
+[`jobwatch.skill`](https://github.com/stepbeta/jobwatch/releases/latest/download/jobwatch.skill),
+an Agent Skills package that lets an agent install JobWatch, start the
+local server with an explicit database path, and drive the REST API to
+track applications, contacts, documents, interview preparation, sources
+and search settings.
+
+Download the file and add it to your agent host's skill location as that
+host documents (upload the archive, or extract its top-level `jobwatch/`
+folder). The archive contains `SKILL.md`, `references/`, `scripts/` and
+`LICENSE`. The helper script needs Python 3 (standard library only),
+network access to GitHub releases and the ability to run the JobWatch
+binary on Linux, macOS or Windows.
+
+Hosts without Python 3 can follow the
+[manual install reference](skill/jobwatch/references/manual-install.md)
+for the download, SHA-256 verification and server start. The skill talks
+only to the local API and to GitHub for releases; it does not send
+application data anywhere.
 
 ## Documentation
 
