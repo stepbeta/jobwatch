@@ -535,4 +535,55 @@ func TestListJourneysWritesNothing(t *testing.T) {
 	}
 }
 
+// TestListJourneysReflectsAnEditedInterviewDate covers the read-time promise:
+// moving the event moves the round on the next read, and the read itself does
+// not invent history.
+func TestListJourneysReflectsAnEditedInterviewDate(t *testing.T) {
+	sqlDB := openTest(t)
+	ctx := context.Background()
+	now := journeyAt(1, 9)
+	acme, err := CreateCompany(ctx, sqlDB, "Acme", nil, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := seedMergeOffer(t, sqlDB, acme, "SRE", "")
+	addJourneyEvent(t, sqlDB, o.ID, model.EventCVSent, journeyAt(2, 9))
+	interview := addJourneyEvent(t, sqlDB, o.ID, model.EventInterview, journeyAt(5, 9))
+
+	round := func(t *testing.T) JourneyMilestone {
+		t.Helper()
+		offers, err := ListJourneys(ctx, sqlDB, nil, journeyAt(20, 9))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(offers) != 1 {
+			t.Fatalf("journeys = %d, want 1", len(offers))
+		}
+		for _, m := range offers[0].Milestones {
+			if m.Kind == MilestoneInterview {
+				return m
+			}
+		}
+		t.Fatal("journey has no interview milestone")
+		return JourneyMilestone{}
+	}
+
+	before := round(t)
+	if !before.At.Equal(journeyAt(5, 9)) || before.Round != 1 {
+		t.Fatalf("initial round = %+v, want 2026-11-05 09:00 round 1", before)
+	}
+
+	movedTo := journeyAt(10, 14)
+	if err := UpdateEvent(ctx, sqlDB, interview.ID, EventUpdate{OccurredAt: &movedTo}); err != nil {
+		t.Fatal(err)
+	}
+	after := round(t)
+	if !after.At.Equal(movedTo) || after.Round != 1 {
+		t.Errorf("round after edit = %+v, want %v round 1", after, movedTo)
+	}
+	if n := countRows(t, sqlDB, `SELECT COUNT(*) FROM state_changes`); n != 0 {
+		t.Errorf("state_changes rows = %d after read, want 0", n)
+	}
+}
+
 func eventIDPtr(id int64) *int64 { return &id }

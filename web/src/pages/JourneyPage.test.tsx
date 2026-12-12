@@ -45,7 +45,7 @@ describe('JourneyPage', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Only offers whose journey started on or after/)).toBeNull(),
     )
-    expect(window.location.hash).toBe('#/journey')
+    expect(window.location.hash).toBe('#/journey?view=flow')
     await waitFor(() => expect(api.getJourney).toHaveBeenLastCalledWith({ from: '', to: '' }))
   })
 
@@ -62,11 +62,13 @@ describe('JourneyPage', () => {
     render(<JourneyPage />)
 
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-10' } })
-    await waitFor(() => expect(window.location.hash).toBe('#/journey?from=2026-11-10'))
+    await waitFor(() =>
+      expect(window.location.hash).toBe('#/journey?view=flow&from=2026-11-10'),
+    )
 
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-20' } })
     await waitFor(() =>
-      expect(window.location.hash).toBe('#/journey?from=2026-11-10&to=2026-11-20'),
+      expect(window.location.hash).toBe('#/journey?view=flow&from=2026-11-10&to=2026-11-20'),
     )
   })
 
@@ -81,9 +83,15 @@ describe('JourneyPage', () => {
     expect(flow.getAttribute('aria-selected')).toBe('false')
     expect(window.location.hash).toBe('#/journey?view=counts')
 
+    const panel = screen.getByRole('tabpanel')
+    expect(counts.getAttribute('aria-controls')).toBe(panel.id)
+    expect(flow.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(counts.id)
+
     await userEvent.click(flow)
-    await waitFor(() => expect(window.location.hash).toBe('#/journey'))
+    await waitFor(() => expect(window.location.hash).toBe('#/journey?view=flow'))
     expect(flow.getAttribute('aria-selected')).toBe('true')
+    expect(panel.getAttribute('aria-labelledby')).toBe(flow.id)
   })
 
   it('renders an empty state without a graph or bars', async () => {

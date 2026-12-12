@@ -22,7 +22,7 @@ data needed is already stored; nothing aggregates it.
 - Present two views of that one projection, switched by a segmented
   control and persisted in the URL:
   - **Flow**: a fixed-layout graph of stages and interview rounds, with
-    edge width proportional to actual hops between nodes.
+    edge width growing with the actual hops between nodes.
   - **Counts**: one bar per stage showing how many offers are in it now.
 - Both views keep every node and bar present, greyed until the range
   contains a journey that reaches it, and both support a day-stepped

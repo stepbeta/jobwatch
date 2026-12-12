@@ -44,6 +44,13 @@
   as a description. The collapsed horizontal sidebar keeps the icons and
   labels on one line.
 
+#### Fixed
+- The journey map keeps its `Inbound` entrance in the range's node set and
+  greys it until the playback cursor reaches it instead of adding the node
+  mid-playback. The Flow/Counts tabs and their panel are ARIA-associated,
+  and the URL always records the selected view, including the default
+  `view=flow`.
+
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 
 #### Added

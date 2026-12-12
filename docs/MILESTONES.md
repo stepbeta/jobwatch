@@ -1693,7 +1693,8 @@ Done criteria (all met):
   `offer`/`rejected`/`ghosted` event), keeps hidden offers, and groups the
   cohort's events and state history in two queries with table-driven
   coverage for cohort membership, ordering, rounds, reopening, manual
-  interviews and the inbound rule.
+  interviews and the inbound rule. Editing an interview event's date moves
+  its round on the next read without writing history.
 - [x] `GET /api/stats/journey?from=&to=` returns `{cohort, offers}` with
   `id`, `title`, `company` and ordered `{at, kind, round?, cause?}`
   milestones. Dates are `YYYY-MM-DD` in the server's local zone (`from` is
@@ -1707,9 +1708,10 @@ Done criteria (all met):
 - [x] The Flow view is a fixed-layout SVG map with every state node,
   `Interview 1..N` from the range's highest round, a smaller dashed
   `Inbound` node only when used, hop aggregation with width from volume,
-  bypass edges, no edge for an unseen transition, and greyed unreached
-  nodes. Each node exposes its label and reaching count and the map has a
-  textual summary.
+  bypass edges (including a rejection after round 2), no edge for an unseen
+  transition, and greyed unreached nodes. The Inbound entrance stays in the
+  node set throughout playback. Each node exposes its label and reaching
+  count and the map has a textual summary.
 - [x] The Counts view has one bar per state and round node (no `None` or
   `Inbound` bar), shares one scale, keeps bars fixed and greyed until the
   stage first holds an offer, and captions started applications.
@@ -1720,7 +1722,7 @@ Done criteria (all met):
 - [x] Every sidebar entry shows a decorative `aria-hidden` icon; the link's
   accessible name stays its label and the Incomplete count is a
   description. The collapsed row keeps icons and labels on one line.
-- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `npm test` (289
+- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `npm test` (290
   tests) and `npm run build` pass; `openspec validate
   application-journey-insights --strict` is valid; docs and changelog are
   current.

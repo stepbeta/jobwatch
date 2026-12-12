@@ -11,6 +11,9 @@ const JOURNEY_VIEWS = ['flow', 'counts'] as const
 type JourneyView = (typeof JOURNEY_VIEWS)[number]
 const SPEEDS = [1, 2, 4] as const
 type Speed = (typeof SPEEDS)[number]
+const FLOW_TAB_ID = 'journey-tab-flow'
+const COUNTS_TAB_ID = 'journey-tab-counts'
+const PANEL_ID = 'journey-tabpanel'
 
 function readView(): JourneyView {
   return enumParam(currentRouteQuery(), 'view', JOURNEY_VIEWS) ?? 'flow'
@@ -40,7 +43,7 @@ export function JourneyPage() {
   // Keep the page state in the URL without flooding the history.
   useEffect(() => {
     const params = new URLSearchParams()
-    if (view !== 'flow') params.set('view', view)
+    params.set('view', view)
     if (from) params.set('from', from)
     if (to) params.set('to', to)
     replaceRouteQuery(params)
@@ -185,6 +188,8 @@ export function JourneyPage() {
           <button
             type="button"
             role="tab"
+            id={FLOW_TAB_ID}
+            aria-controls={PANEL_ID}
             className={view === 'flow' ? 'active' : undefined}
             aria-selected={view === 'flow'}
             onClick={() => changeView('flow')}
@@ -194,6 +199,8 @@ export function JourneyPage() {
           <button
             type="button"
             role="tab"
+            id={COUNTS_TAB_ID}
+            aria-controls={PANEL_ID}
             className={view === 'counts' ? 'active' : undefined}
             aria-selected={view === 'counts'}
             onClick={() => changeView('counts')}
@@ -253,8 +260,9 @@ export function JourneyPage() {
         <section
           className="journey-view"
           data-view={view}
+          id={PANEL_ID}
           role="tabpanel"
-          aria-label={view === 'flow' ? 'Flow map' : 'Stage counts'}
+          aria-labelledby={view === 'flow' ? FLOW_TAB_ID : COUNTS_TAB_ID}
         >
           {view === 'flow' && <JourneyFlow offers={data.offers} through={through} />}
           {view === 'counts' && <JourneyCounts offers={data.offers} through={through} />}

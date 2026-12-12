@@ -126,8 +126,8 @@ playback MUST stop there. Omitting `to` SHALL mean the current time.
 ### Requirement: The flow map draws hops with width as volume
 
 The flow map SHALL draw one directed edge for each move between two
-different nodes in a journey. Edge width SHALL be proportional to the
-number of hops between those nodes in the selected range, and an edge
+different nodes in a journey. Edge width SHALL grow with the number of
+hops between those nodes in the selected range, and an edge
 MUST exist for every transition, including bypasses such as `None` to
 `Applied` when a stage was skipped. An edge observed zero times MUST NOT
 be drawn.

@@ -34,6 +34,7 @@ const secondRound: JourneyOffer = {
     { at: '2026-11-02T09:00:00Z', kind: 'applied' },
     { at: '2026-11-03T09:00:00Z', kind: 'interview', round: 1 },
     { at: '2026-11-04T09:00:00Z', kind: 'interview', round: 2 },
+    { at: '2026-11-05T09:00:00Z', kind: 'negative', cause: 'rejected' },
   ],
 }
 
@@ -81,6 +82,14 @@ describe('JourneyFlow', () => {
     expect(inboundNode).toBeTruthy()
     expect(inboundNode?.getAttribute('class')).toContain('kind-inbound')
     expect(inboundNode?.querySelector('circle')?.getAttribute('r')).toBe('14')
+    second.unmount()
+
+    // The entrance is part of the range's node set even before the cursor
+    // reaches it; it is greyed until then, like any other unreached node.
+    const cursor = render(
+      <JourneyFlow offers={[inbound]} through={new Date('2026-10-31T23:59:59')} />,
+    )
+    expect(node(cursor.container, 'inbound')?.getAttribute('class')).toContain('unreached')
   })
 
   it('draws observed hops only and greys the nodes nothing reaches', () => {
@@ -115,6 +124,13 @@ describe('JourneyFlow', () => {
     expect(edge(container, 'interview:1', 'interview:2')).toBeNull()
     expect(edge(container, 'saved', 'applied')).toBeTruthy()
     expect(edge(container, 'applied', 'interview:1')).toBeNull()
+  })
+
+  it('draws a rejection after the second round from Interview 2', () => {
+    const { container } = render(<JourneyFlow offers={[secondRound]} />)
+
+    expect(edge(container, 'interview:2', 'negative')?.getAttribute('data-count')).toBe('1')
+    expect(edge(container, 'interview:1', 'negative')).toBeNull()
   })
 
   it('widens an edge with the number of hops it carries', () => {

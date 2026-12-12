@@ -160,12 +160,17 @@ function layout(maxRound: number, hasInbound: boolean): NodeSpec[] {
 // set, is the playback cursor: milestones after it are not counted or drawn,
 // while the node set stays fixed at the range's full ladder.
 export function buildJourneyGraph(offers: JourneyOffer[], through?: Date): JourneyGraph {
+  // The node set comes from the whole range, not the cursor: the ladder keeps
+  // its rounds and the Inbound entrance stays present (greyed) throughout
+  // playback even though its milestones are filtered below.
   let maxRound = 0
+  let hasInbound = false
   for (const offer of offers) {
     for (const milestone of offer.milestones) {
       if (milestone.kind === 'interview') {
         maxRound = Math.max(maxRound, milestone.round ?? 1)
       }
+      if (milestone.kind === 'inbound') hasInbound = true
     }
   }
 
@@ -206,7 +211,7 @@ export function buildJourneyGraph(offers: JourneyOffer[], through?: Date): Journ
     incoming.add(key.slice(key.indexOf('->') + 2))
   }
 
-  const specs = layout(maxRound, visits.has('inbound'))
+  const specs = layout(maxRound, hasInbound)
   const nodes: JourneyGraphNode[] = specs.map((spec) => ({
     ...spec,
     count: visits.get(spec.id)?.size ?? 0,
