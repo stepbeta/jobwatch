@@ -3,6 +3,7 @@ import { api, errorMessage } from '../api'
 import { fmtLocalDay, localDay } from '../format'
 import { currentRouteQuery, enumParam, replaceRouteQuery } from '../router'
 import type { JourneyResponse } from '../types'
+import { JourneyCounts } from './journey/JourneyCounts'
 import { JourneyFlow } from './journey/JourneyFlow'
 
 const JOURNEY_VIEWS = ['flow', 'counts'] as const
@@ -150,6 +151,7 @@ export function JourneyPage() {
           aria-label={view === 'flow' ? 'Flow map' : 'Stage counts'}
         >
           {view === 'flow' && <JourneyFlow offers={data.offers} />}
+          {view === 'counts' && <JourneyCounts offers={data.offers} />}
         </section>
       )}
     </div>

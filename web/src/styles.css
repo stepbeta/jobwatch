@@ -2845,3 +2845,86 @@ details.panel > summary > .section-head {
   fill: var(--muted);
   opacity: 0.55;
 }
+
+.journey-counts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-counts-caption {
+  margin: 0;
+}
+
+.journey-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journey-bar {
+  display: grid;
+  grid-template-columns: 130px 1fr 36px;
+  align-items: center;
+  gap: 10px;
+}
+
+.journey-bar-label {
+  font-size: 13px;
+}
+
+.journey-bar-track {
+  height: 16px;
+  border-radius: 999px;
+  background: var(--panel-alt);
+  overflow: hidden;
+}
+
+.journey-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.journey-bar-count {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.journey-bar.kind-saved .journey-bar-fill,
+.journey-bar.kind-interview .journey-bar-fill {
+  background: var(--amber);
+}
+
+.journey-bar.kind-applied .journey-bar-fill {
+  background: var(--accent);
+}
+
+.journey-bar.kind-offer .journey-bar-fill,
+.journey-bar.kind-accepted .journey-bar-fill {
+  background: var(--green);
+}
+
+.journey-bar.kind-turned_down .journey-bar-fill {
+  background: var(--muted);
+}
+
+.journey-bar.kind-negative .journey-bar-fill {
+  background: var(--red);
+}
+
+.journey-bar.unfilled {
+  opacity: 0.45;
+}
+
+.journey-bar.unfilled .journey-bar-fill {
+  background: var(--border);
+}
+
+@media (max-width: 640px) {
+  .journey-bar {
+    grid-template-columns: 90px 1fr 32px;
+  }
+}

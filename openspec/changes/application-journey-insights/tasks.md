@@ -26,8 +26,8 @@
 
 ## 5. Counts view
 
-- [ ] 5.1 Implement the bar view: one bar per state and round node in the current set, no `None` bar, shared scale, greyed until the stage first holds an offer, caption reporting started applications
-- [ ] 5.2 Verify with component tests that a rejection moves one offer between bars, that the caption counts started applications and that the empty cursor shows empty bars
+- [x] 5.1 Implement the bar view: one bar per state and round node in the current set, no `None` bar, shared scale, greyed until the stage first holds an offer, caption reporting started applications
+- [x] 5.2 Verify with component tests that a rejection moves one offer between bars, that the caption counts started applications and that the empty cursor shows empty bars
 
 ## 6. Playback
 

@@ -28,6 +28,11 @@
   grows with the number of hops, bypasses such as `None → Applied` are
   drawn, and unreached nodes are greyed. Each node carries its label and
   reaching count, and a textual summary lists reached and unreached nodes.
+- The Counts view shows one bar per state and interview round (no `None`
+  bar), all on one shared scale. Each bar holds the number of offers at
+  that stage at the cursor, stays greyed until the stage first holds an
+  offer, and the caption reports how many of the cohort's applications have
+  started.
 
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 
