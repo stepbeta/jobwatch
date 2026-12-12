@@ -155,7 +155,6 @@ func TestBuildJourney(t *testing.T) {
 				change(2, model.AppSaved, model.AppApplied, cvAt, model.StateSourceManual, nil),
 			}},
 			want: []string{
-				"2026-11-02T08:00|none",
 				"2026-11-02T08:00|saved",
 				"2026-11-02T09:00|applied",
 			},
@@ -217,13 +216,107 @@ func TestBuildJourney(t *testing.T) {
 			},
 		},
 		{
-			name: "manual interview without events is round one and inbound",
+			name: "manual interview without events is round one at a none entrance",
 			rows: JourneyRows{ID: 1, Title: "SRE", Company: company, Changes: []model.StateChange{
 				change(1, model.AppNone, model.AppInterview, firstInterview, model.StateSourceManual, nil),
 			}},
 			want: []string{
+				"2026-11-03T09:00|none",
+				"2026-11-03T09:00|interview|r1",
+			},
+		},
+		{
+			name: "hand-moved saved offer without contact keeps a saved entrance",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company, Changes: []model.StateChange{
+				change(1, model.AppNone, model.AppSaved, journeyAt(2, 9), model.StateSourceManual, nil),
+				change(2, model.AppSaved, model.AppInterview, firstInterview, model.StateSourceManual, nil),
+			}},
+			want: []string{
+				"2026-11-02T09:00|saved",
+				"2026-11-03T09:00|interview|r1",
+			},
+		},
+		{
+			name: "hand-moved saved offer with a contact is inbound",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{event(1, model.EventMessageReceived, journeyAt(2, 8))},
+				Changes: []model.StateChange{
+					change(2, model.AppNone, model.AppSaved, journeyAt(2, 9), model.StateSourceManual, nil),
+					change(3, model.AppSaved, model.AppInterview, firstInterview, model.StateSourceManual, nil),
+				}},
+			want: []string{
+				"2026-11-02T09:00|inbound",
+				"2026-11-02T09:00|saved",
+				"2026-11-03T09:00|interview|r1",
+			},
+		},
+		{
+			name: "contact-first interview then rejection is inbound to negative",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventMessageReceived, journeyAt(2, 8)),
+					event(2, model.EventInterview, firstInterview),
+					event(3, model.EventRejected, rejectedAt),
+				},
+				Changes: []model.StateChange{
+					change(4, model.AppNone, model.AppInterview, firstInterview, model.StateSourceEvent, eventIDPtr(2)),
+					change(5, model.AppInterview, model.AppNegative, rejectedAt, model.StateSourceEvent, eventIDPtr(3)),
+				}},
+			want: []string{
 				"2026-11-03T09:00|inbound",
 				"2026-11-03T09:00|interview|r1",
+				"2026-11-05T09:00|negative|rejected",
+			},
+		},
+		{
+			name: "contact then rejection without an interview is inbound to negative",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventMessageReceived, journeyAt(2, 8)),
+					event(2, model.EventRejected, firstInterview),
+				},
+				Changes: []model.StateChange{
+					change(3, model.AppNone, model.AppNegative, firstInterview, model.StateSourceEvent, eventIDPtr(2)),
+				}},
+			want: []string{
+				"2026-11-03T09:00|inbound",
+				"2026-11-03T09:00|negative|rejected",
+			},
+		},
+		{
+			name: "inbound saved offer with two event rounds",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventMessageReceived, journeyAt(2, 8)),
+					event(2, model.EventInterview, firstInterview),
+					event(3, model.EventInterview, secondInterview),
+				},
+				Changes: []model.StateChange{
+					change(4, model.AppNone, model.AppSaved, journeyAt(2, 9), model.StateSourceManual, nil),
+					change(5, model.AppSaved, model.AppInterview, firstInterview, model.StateSourceEvent, eventIDPtr(2)),
+				}},
+			want: []string{
+				"2026-11-02T09:00|inbound",
+				"2026-11-02T09:00|saved",
+				"2026-11-03T09:00|interview|r1",
+				"2026-11-04T09:00|interview|r2",
+			},
+		},
+		{
+			name: "inbound saved offer with a manual first round then an event round",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventMessageReceived, journeyAt(2, 8)),
+					event(2, model.EventInterview, secondInterview),
+				},
+				Changes: []model.StateChange{
+					change(3, model.AppNone, model.AppSaved, journeyAt(2, 9), model.StateSourceManual, nil),
+					change(4, model.AppSaved, model.AppInterview, firstInterview, model.StateSourceManual, nil),
+				}},
+			want: []string{
+				"2026-11-02T09:00|inbound",
+				"2026-11-02T09:00|saved",
+				"2026-11-04T09:00|interview|r1",
 			},
 		},
 		{
@@ -252,6 +345,48 @@ func TestBuildJourney(t *testing.T) {
 			want: []string{
 				"2026-11-02T09:00|none",
 				"2026-11-02T09:00|applied",
+			},
+		},
+		{
+			name: "contact rows between a transition and its event keep the pending round",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventMessageReceived, journeyAt(3, 10)),
+					event(2, model.EventMessageSent, journeyAt(3, 11)),
+					event(3, model.EventOther, journeyAt(3, 12)),
+					event(4, model.EventInterview, secondInterview),
+					event(5, model.EventInterview, journeyAt(5, 9)),
+				},
+				Changes: []model.StateChange{
+					change(6, model.AppNone, model.AppApplied, cvAt, model.StateSourceManual, nil),
+					change(7, model.AppApplied, model.AppInterview, firstInterview, model.StateSourceManual, nil),
+				}},
+			want: []string{
+				"2026-11-02T09:00|none",
+				"2026-11-02T09:00|applied",
+				"2026-11-04T09:00|interview|r1",
+				"2026-11-05T09:00|interview|r2",
+			},
+		},
+		{
+			name: "contact rows between two rounds do not swallow the next round",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventCVSent, cvAt),
+					event(2, model.EventInterview, firstInterview),
+					event(3, model.EventMessageReceived, journeyAt(3, 10)),
+					event(4, model.EventMessageSent, journeyAt(3, 11)),
+					event(5, model.EventInterview, secondInterview),
+				},
+				Changes: []model.StateChange{
+					change(6, model.AppNone, model.AppApplied, cvAt, model.StateSourceEvent, eventIDPtr(1)),
+					change(7, model.AppApplied, model.AppInterview, firstInterview, model.StateSourceEvent, eventIDPtr(2)),
+				}},
+			want: []string{
+				"2026-11-02T09:00|none",
+				"2026-11-02T09:00|applied",
+				"2026-11-03T09:00|interview|r1",
+				"2026-11-04T09:00|interview|r2",
 			},
 		},
 		{

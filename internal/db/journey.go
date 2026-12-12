@@ -300,14 +300,16 @@ func BuildJourney(rows JourneyRows) []JourneyMilestone {
 	if len(out) == 0 {
 		return out
 	}
-	return addEntrance(out, earliestFrom(rows.Changes))
+	return addEntrance(out, earliestFrom(rows.Changes), rows.Events)
 }
 
 // addEntrance prefixes the journey's entry milestone. A contact-first
-// application (no applied stage, first application milestone is an
-// interview) enters at Inbound; every other journey enters at None or, when
-// the history explicitly starts after a save, at Saved.
-func addEntrance(ms []JourneyMilestone, from model.ApplicationState) []JourneyMilestone {
+// application (no applied stage and a message_received event before the
+// first application milestone) enters at Inbound; every other journey
+// enters at None or, when the history explicitly starts after a save, at
+// Saved. Requiring the contact event keeps a hand-moved saved offer from
+// being labelled inbound.
+func addEntrance(ms []JourneyMilestone, from model.ApplicationState, events []model.Event) []JourneyMilestone {
 	hasApplied := false
 	for _, m := range ms {
 		if m.Kind == MilestoneApplied {
@@ -316,17 +318,32 @@ func addEntrance(ms []JourneyMilestone, from model.ApplicationState) []JourneyMi
 		}
 	}
 	first := ms[0]
-	if firstApp := firstApplicationMilestone(ms); !hasApplied && firstApp != nil && firstApp.Kind == MilestoneInterview {
+	if firstApp := firstApplicationMilestone(ms); !hasApplied && firstApp != nil &&
+		contactBefore(events, firstApp.At) {
 		return append([]JourneyMilestone{{At: first.At, Kind: MilestoneInbound}}, ms...)
+	}
+	// A journey that already starts at a stage keeps it as the entrance; any
+	// other first stage gets None, or Saved when the history says the offer
+	// was saved before its first recorded transition.
+	switch first.Kind {
+	case MilestoneNone, MilestoneSaved:
+		return ms
 	}
 	entrance := MilestoneNone
 	if from == model.AppSaved {
 		entrance = MilestoneSaved
 	}
-	if first.Kind == entrance {
-		return ms
-	}
 	return append([]JourneyMilestone{{At: first.At, Kind: entrance}}, ms...)
+}
+
+// contactBefore reports whether a recruiter contact event precedes at.
+func contactBefore(events []model.Event, at time.Time) bool {
+	for _, e := range events {
+		if e.Type == model.EventMessageReceived && e.OccurredAt.Before(at) {
+			return true
+		}
+	}
+	return false
 }
 
 // earliestFrom returns the source state of the earliest state change. An

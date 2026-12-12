@@ -173,15 +173,28 @@ drawn greyed out as unreached.
 
 ### Requirement: Inbound is a smaller entry node
 
-The `Inbound` node SHALL represent contact-first applications. It SHALL be
-visually smaller than the state nodes, SHALL NOT be styled as a state, and
-SHALL be drawn only when the cohort contains an inbound application. Its
-outgoing hops SHALL count like any other edge.
+The `Inbound` node SHALL represent contact-first applications: an offer is
+inbound when its journey holds no `applied` milestone and a
+`message_received` event precedes its first application milestone. The node
+SHALL be visually smaller than the state nodes, SHALL NOT be styled as a
+state, and SHALL be drawn only when the cohort contains an inbound
+application. Its outgoing hops SHALL count like any other edge.
 
 #### Scenario: Inbound appears only when used
 
 - **WHEN** the selected cohort has no inbound application
 - **THEN** no `Inbound` node is drawn
+
+#### Scenario: A hand-moved saved offer is not inbound
+
+- **WHEN** an offer with no contact event is saved and moved to interview
+  by hand without an applied stage
+- **THEN** its entrance is `Saved`, not `Inbound`
+
+#### Scenario: Inbound rejection without an interview
+
+- **WHEN** a contact-first offer is rejected before any interview
+- **THEN** its journey renders `Inbound` to `Negative`
 
 ### Requirement: Counts view shows the current stage of each application
 

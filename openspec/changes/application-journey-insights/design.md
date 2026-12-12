@@ -79,19 +79,40 @@ This is why the mockup's "Interview 1..4" ladder is achievable at all,
 and why an offer moved to interview by hand appears in round 1 instead
 of disappearing.
 
+Two consequences of the `to` cutoff belong here so they are not later
+"fixed":
+
+- An offer whose first round is scheduled in the future has its
+  transition recorded at the record time. Cut at `to = now`, its journey
+  ends at the previous stage, so the counts view shows it under `Applied`
+  while the offer page still shows the `interview` pill. The map describes
+  realised milestones, not the stored stage, and that difference is
+  intentional.
+- Round numbers are assigned before the cut, so a cut can leave a hole
+  (rounds 1 and 3 in range, round 2 in the future). The node set is
+  `Interview 1..N` with `N` taken from the highest round, and the missing
+  rung renders greyed like any other unreached node.
+
 ### 3. Inbound is an entrance, not a state
 
-An offer is treated as inbound when its journey has no `applied`
-milestone and its first application milestone is an `interview` (the
-contact came to the user). Its journey is prefixed with an `Inbound`
-entrance milestone that has no timestamp of its own and renders as a
-smaller node. Offers whose journey does start at `applied` keep `None`
-as their entrance.
+An offer is treated as inbound when its journey holds no `applied`
+milestone **and** a contact event (`message_received`) precedes its first
+application milestone. Its journey is prefixed with an `Inbound` entrance
+milestone that carries the first milestone's effective time and renders
+as a smaller node. Offers whose journey does start at `applied` keep
+`None` as their entrance.
 
-Observed cases at the time of writing: two offers that were contacted,
-interviewed and rejected without a recorded `applied` stage. Without
-this rule they would either vanish from the map or appear to spawn at
-`Interview 1`.
+Requiring the contact event rather than inferring it from "no applied
+stage" keeps the label honest: a saved offer that the user moved straight
+to interview by hand has no contact and keeps its `Saved` entrance, while
+a contact-first offer that dies before any interview renders as
+`Inbound → Negative` instead of pretending the user applied.
+
+Observed cases at the time of writing: four contact-first offers. Two were
+interviewed and rejected without a recorded `applied` stage and render
+`Inbound → Interview 1 → Negative`; two were saved after the contact and
+render `Inbound → Saved → Interview 1 → Interview 2`. No inbound
+rejection without an interview exists yet.
 
 ### 4. The endpoint returns per-offer journeys, not aggregates
 
@@ -110,13 +131,20 @@ Validation: dates are `YYYY-MM-DD`; a malformed value or `from > to`
 returns `400 validation_failed`. `to` defaults to now, `from` defaults to
 unset.
 
-### 5. Day buckets are local days
+### 5. Days are local days, on both sides of the wire
 
 Timestamps are stored in UTC but every date in the UI is rendered in
 local time. The client therefore assigns each milestone to its local
 calendar day. This keeps the animation's date label consistent with the
 timestamps printed elsewhere, at the cost of a day boundary that is not
 midnight UTC — which is the behaviour the user actually perceives.
+
+The endpoint applies the same rule to the range it receives: `from`
+means the start of that day and `to` the end of that day **in the
+server's local zone**, not UTC midnight. The server runs on the user's
+machine, so its zone is the browser's zone; cutting at UTC midnight would
+push milestones between 00:00 and 02:00 local onto the wrong side of the
+boundary and make the map disagree with its own date label.
 
 ### 6. One clock, two renderings
 
