@@ -156,21 +156,33 @@ function layout(maxRound: number, hasInbound: boolean): NodeSpec[] {
 // buildJourneyGraph folds the cohort's mileage into nodes, aggregated hops
 // and a fixed layout. Every state node is present; interview nodes exist for
 // every round up to the highest one in the cohort, so a hole left by the
-// `to` cutoff renders greyed like any other unreached node.
-export function buildJourneyGraph(offers: JourneyOffer[]): JourneyGraph {
-  const visits = new Map<string, Set<number>>()
-  const hops = new Map<string, number>()
-  const entries = new Set<string>()
+// `to` cutoff renders greyed like any other unreached node. through, when
+// set, is the playback cursor: milestones after it are not counted or drawn,
+// while the node set stays fixed at the range's full ladder.
+export function buildJourneyGraph(offers: JourneyOffer[], through?: Date): JourneyGraph {
   let maxRound = 0
-
   for (const offer of offers) {
-    const seen = new Set<string>()
-    let previous: string | null = null
     for (const milestone of offer.milestones) {
-      const id = milestoneNodeID(milestone)
       if (milestone.kind === 'interview') {
         maxRound = Math.max(maxRound, milestone.round ?? 1)
       }
+    }
+  }
+
+  const cutoff = through ? through.getTime() : null
+  const visits = new Map<string, Set<number>>()
+  const hops = new Map<string, number>()
+  const entries = new Set<string>()
+
+  for (const offer of offers) {
+    const visible =
+      cutoff === null
+        ? offer.milestones
+        : offer.milestones.filter((milestone) => new Date(milestone.at).getTime() <= cutoff)
+    const seen = new Set<string>()
+    let previous: string | null = null
+    for (const milestone of visible) {
+      const id = milestoneNodeID(milestone)
       seen.add(id)
       if (previous !== null && previous !== id) {
         const key = `${previous}->${id}`
@@ -178,7 +190,7 @@ export function buildJourneyGraph(offers: JourneyOffer[]): JourneyGraph {
       }
       previous = id
     }
-    if (offer.milestones.length > 0) entries.add(milestoneNodeID(offer.milestones[0]))
+    if (visible.length > 0) entries.add(milestoneNodeID(visible[0]))
     for (const id of seen) {
       let ids = visits.get(id)
       if (!ids) {

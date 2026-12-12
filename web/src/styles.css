@@ -2928,3 +2928,45 @@ details.panel > summary > .section-head {
     grid-template-columns: 90px 1fr 32px;
   }
 }
+
+.journey-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.journey-playback input[type='range'] {
+  flex: 1 1 240px;
+}
+
+.journey-day {
+  font-size: 13px;
+  min-width: 110px;
+}
+
+.journey-speeds {
+  display: inline-flex;
+}
+
+.journey-speeds button {
+  border-radius: 0;
+  padding: 3px 8px;
+}
+
+.journey-speeds button:first-of-type {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.journey-speeds button:last-of-type {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  border-left: none;
+}
+
+.journey-speeds button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}

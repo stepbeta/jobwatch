@@ -5,8 +5,14 @@ import { buildJourneyGraph } from './graph'
 // JourneyFlow draws the aggregated journey map. Every node is always
 // present; unreached nodes are greyed and the map itself stays a fixed
 // layout whose height follows the cohort's highest interview round.
-export function JourneyFlow({ offers }: { offers: JourneyOffer[] }) {
-  const graph = useMemo(() => buildJourneyGraph(offers), [offers])
+export function JourneyFlow({
+  offers,
+  through,
+}: {
+  offers: JourneyOffer[]
+  through?: Date
+}) {
+  const graph = useMemo(() => buildJourneyGraph(offers, through), [offers, through])
   const labels = useMemo(
     () => new Map(graph.nodes.map((node) => [node.id, node.label])),
     [graph.nodes],

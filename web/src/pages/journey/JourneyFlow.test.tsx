@@ -104,6 +104,19 @@ describe('JourneyFlow', () => {
     }
   })
 
+  it('keeps the ladder fixed while the cursor only moves the mileage', () => {
+    const { container } = render(
+      <JourneyFlow offers={[secondRound]} through={new Date('2026-11-02T23:59:59')} />,
+    )
+
+    // Interview 2 belongs to the range's ladder even though the cursor has
+    // not reached it yet, so the layout does not jump during playback.
+    expect(node(container, 'interview:2')?.getAttribute('class')).toContain('unreached')
+    expect(edge(container, 'interview:1', 'interview:2')).toBeNull()
+    expect(edge(container, 'saved', 'applied')).toBeTruthy()
+    expect(edge(container, 'applied', 'interview:1')).toBeNull()
+  })
+
   it('widens an edge with the number of hops it carries', () => {
     const twice: JourneyOffer = { ...direct, id: 5, title: 'SRE (again)' }
     const { container } = render(<JourneyFlow offers={[direct, twice, savedThenRejected]} />)

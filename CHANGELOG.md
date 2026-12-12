@@ -33,6 +33,11 @@
   that stage at the cursor, stays greyed until the stage first holds an
   offer, and the caption reports how many of the cohort's applications have
   started.
+- Both views share one day-stepped clock. Play from the finished picture
+  restarts at the range's first day, 1×/2×/4× speeds change the tick, and
+  pause, replay and a scrubber work in either view. The cursor stops at
+  `to`, switching views keeps the day but stops playback, changing the
+  range resets to the new finished picture, and nothing autoplays.
 
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 

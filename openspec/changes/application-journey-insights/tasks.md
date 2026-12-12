@@ -31,8 +31,8 @@
 
 ## 6. Playback
 
-- [ ] 6.1 Implement the shared clock (day steps, 1 s per day at 1×, 1×/2×/4×, play/pause/replay/scrub, stops at `to`, no autoplay, reduced-motion safe) driving both views from the same day
-- [ ] 6.2 Verify with fake-timer component tests that Play resets to the first day, that the final step equals the static picture, that switching views keeps the day and that a range change stops playback
+- [x] 6.1 Implement the shared clock (day steps, 1 s per day at 1×, 1×/2×/4×, play/pause/replay/scrub, stops at `to`, no autoplay, reduced-motion safe) driving both views from the same day
+- [x] 6.2 Verify with fake-timer component tests that Play resets to the first day, that the final step equals the static picture, that switching views keeps the day and that a range change stops playback
 
 ## 7. Sidebar icons
 
