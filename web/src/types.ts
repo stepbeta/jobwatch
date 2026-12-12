@@ -424,6 +424,29 @@ export interface CompanyDetail {
   keys: string[]
 }
 
+// JourneyMilestoneKind is a lifecycle stage plus the derived inbound
+// entrance of a contact-first application.
+export type JourneyMilestoneKind = ApplicationState | 'inbound'
+
+export interface JourneyMilestone {
+  at: string
+  kind: JourneyMilestoneKind
+  round?: number
+  cause?: string
+}
+
+export interface JourneyOffer {
+  id: number
+  title: string
+  company: string
+  milestones: JourneyMilestone[]
+}
+
+export interface JourneyResponse {
+  cohort: number
+  offers: JourneyOffer[]
+}
+
 export interface OfferList {
   offers: Offer[]
   total: number

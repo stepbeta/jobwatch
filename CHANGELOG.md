@@ -16,6 +16,11 @@
   contact-first offer with no `applied` stage and a preceding
   `message_received` event enters at `inbound`; a hand-moved saved offer
   keeps its `saved` entrance. Nothing is migrated, cached or written.
+- A new **Your journey** page (`#/journey`) sits between Interview prep and
+  Settings. Its date range selects the cohort (`from`) and caps the drawing
+  (`to`), with an explicit All option; Flow/Counts tabs and the range
+  persist in the URL, and a range with no applications shows an
+  explanatory empty state.
 
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 

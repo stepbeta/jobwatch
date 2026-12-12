@@ -16,6 +16,7 @@ describe('routeTitle', () => {
     [{ name: 'sources' }, 'Sources — JobWatch'],
     [{ name: 'documents' }, 'Documents — JobWatch'],
     [{ name: 'interviewPrep' }, 'Interview prep — JobWatch'],
+    [{ name: 'journey' }, 'Your journey — JobWatch'],
     [{ name: 'settings' }, 'Settings — JobWatch'],
     [{ name: 'notfound' }, 'Page not found — JobWatch'],
     [{ name: 'offer', id: 7 }, null],

@@ -14,9 +14,9 @@
 
 ## 3. Route, navigation entry and client plumbing
 
-- [ ] 3.1 Add the `journey` route (`#/journey`), the `Your journey` sidebar entry between Interview prep and Settings, the `Section` mapping, the document title, the API client method and the TypeScript types; verify with `router.test.ts`, `title.test.ts` and `Shell.test.tsx` additions
-- [ ] 3.2 Render the page shell with the range control, the explanatory note shown only when a start date is set, the view tablist and URL persistence of `view`, `from` and `to`; verify with component tests for the note visibility, the All option clearing `from`, and a deep link to `?view=counts`
-- [ ] 3.3 Add the empty state for a cohort with no applications and verify it renders without a graph or bars
+- [x] 3.1 Add the `journey` route (`#/journey`), the `Your journey` sidebar entry between Interview prep and Settings, the `Section` mapping, the document title, the API client method and the TypeScript types; verify with `router.test.ts`, `title.test.ts` and `Shell.test.tsx` additions
+- [x] 3.2 Render the page shell with the range control, the explanatory note shown only when a start date is set, the view tablist and URL persistence of `view`, `from` and `to`; verify with component tests for the note visibility, the All option clearing `from`, and a deep link to `?view=counts`
+- [x] 3.3 Add the empty state for a cohort with no applications and verify it renders without a graph or bars
 
 ## 4. Flow map
 

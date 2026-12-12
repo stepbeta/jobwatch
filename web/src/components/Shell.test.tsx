@@ -13,6 +13,7 @@ const cases: { route: Route; active: string | null }[] = [
   { route: { name: 'sources' }, active: 'Sources' },
   { route: { name: 'documents' }, active: 'Documents' },
   { route: { name: 'interviewPrep' }, active: 'Interview prep' },
+  { route: { name: 'journey' }, active: 'Your journey' },
   { route: { name: 'settings' }, active: 'Settings' },
   { route: { name: 'notfound' }, active: null },
 ]
@@ -42,6 +43,7 @@ describe('Shell', () => {
         'Sources',
         'Documents',
         'Interview prep',
+        'Your journey',
         'Settings',
       ])
       const current = within(nav)
@@ -70,6 +72,7 @@ describe('Shell', () => {
       '#/sources',
       '#/documents',
       '#/interview-prep',
+      '#/journey',
       '#/settings',
     ])
   })
@@ -94,7 +97,7 @@ describe('Shell', () => {
     expect(container.querySelector('.app-header .header-controls')).toBeTruthy()
     expect(container.querySelector('.app-header .brand')?.textContent).toBe('JobWatch')
     expect(container.querySelector('.app-header .brand svg')).toBeTruthy()
-    expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(7)
+    expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(8)
   })
 
   it('links the header to the source repository in a new tab', () => {

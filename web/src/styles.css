@@ -2677,3 +2677,47 @@ details.panel > summary > .section-head {
   gap: 6px;
   align-items: center;
 }
+
+/* your journey */
+.journey-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.journey-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.journey-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.journey-all.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.journey-view-tabs {
+  align-self: flex-start;
+}
+
+.journey-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-summary {
+  margin: 0;
+}

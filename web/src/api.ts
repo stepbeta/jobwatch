@@ -10,6 +10,7 @@ import type {
   EventType,
   Health,
   InterviewEntry,
+  JourneyResponse,
   Note,
   OfferDetail,
   OfferList,
@@ -246,6 +247,10 @@ export const api = {
   deleteAttachment: (offerId: number, attachmentId: number) =>
     request<void>(`/offers/${offerId}/attachments/${attachmentId}`, { method: 'DELETE' }),
   listDocuments: () => request<{ documents: DocumentItem[] }>('/documents'),
+
+  // statistics
+  getJourney: (query: { from?: string; to?: string } = {}) =>
+    request<JourneyResponse>(`/stats/journey${queryString({ ...query })}`),
 
   // offer contacts
   listContacts: (offerId: number) =>

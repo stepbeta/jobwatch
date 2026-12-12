@@ -7,6 +7,7 @@ export type Route =
   | { name: 'sources' }
   | { name: 'documents' }
   | { name: 'interviewPrep' }
+  | { name: 'journey' }
   | { name: 'settings' }
   | { name: 'offer'; id: number }
   | { name: 'company'; id: number }
@@ -22,6 +23,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'documents' && parts.length === 1) return { name: 'documents' }
   if (parts[0] === 'incomplete' && parts.length === 1) return { name: 'incomplete' }
   if (parts[0] === 'interview-prep' && parts.length === 1) return { name: 'interviewPrep' }
+  if (parts[0] === 'journey' && parts.length === 1) return { name: 'journey' }
   if (parts[0] === 'settings' && parts.length === 1) return { name: 'settings' }
   if (parts[0] === 'offers' && parts[1]) {
     const id = Number(parts[1])

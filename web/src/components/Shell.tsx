@@ -15,6 +15,7 @@ export type Section =
   | 'sources'
   | 'documents'
   | 'interviewPrep'
+  | 'journey'
   | 'settings'
 
 export function activeSection(route: Route): Section | null {
@@ -33,6 +34,8 @@ export function activeSection(route: Route): Section | null {
       return 'documents'
     case 'interviewPrep':
       return 'interviewPrep'
+    case 'journey':
+      return 'journey'
     case 'settings':
       return 'settings'
     default:
@@ -53,6 +56,7 @@ const NAV_ITEMS: NavItem[] = [
   { section: 'sources', href: '#/sources', label: 'Sources' },
   { section: 'documents', href: '#/documents', label: 'Documents' },
   { section: 'interviewPrep', href: '#/interview-prep', label: 'Interview prep' },
+  { section: 'journey', href: '#/journey', label: 'Your journey' },
   { section: 'settings', href: '#/settings', label: 'Settings' },
 ]
 
