@@ -4,15 +4,13 @@
 
 ### Requirement: Persistent navigation shell
 
-The application SHALL present a full-width header and a left sidebar. The
-header SHALL contain the brand mark and right-aligned controls: a
-source-repository link and the theme control. The sidebar SHALL link to
-Dashboard, Offers, Incomplete (with a pending count), Sources, Documents,
-Interview prep, Your journey and Settings, in that order, each showing an
-icon beside its visible label. It SHALL mark the section of the current
-route, and the Documents route SHALL mark Documents. The sidebar order
-SHALL place Documents next to the other record-browsing sections, not
-among settings.
+The application SHALL present a full-width header with the brand mark and
+right-aligned source-repository and theme controls, plus a left sidebar.
+The sidebar SHALL list Dashboard, Offers, Incomplete, Sources, Documents,
+Interview prep, Your journey and Settings in that order, with an icon
+beside each visible label, and SHALL mark the current route's section.
+Documents SHALL sit with the record-browsing sections, not among
+settings.
 
 #### Scenario: Offer detail marks Offers
 

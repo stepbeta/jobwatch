@@ -8,9 +8,9 @@
 
 ## 2. Journey endpoint
 
-- [ ] 2.1 Add `GET /api/stats/journey` returning `{cohort, offers:[{id,title,company,milestones:[{at,kind,round?,cause?}]}]}` with `from`/`to` parsing (`YYYY-MM-DD`, `to` defaults to now, `from` unset means no cohort filter), rejecting malformed dates and `from > to` with `400 validation_failed`, and verify with handler tests for the empty cohort, an invalid `from`, an inverted range and a range that excludes an application
-- [ ] 2.2 Verify that a scheduled round dated after `to` is absent from the response, with a handler test using a future-dated `interview` event
-- [ ] 2.3 Document the endpoint in `docs/API.md` (method, params, response shape, error codes) and add the session entry to `CHANGELOG.md`, verifying the documented shapes match the handler tests
+- [x] 2.1 Add `GET /api/stats/journey` returning `{cohort, offers:[{id,title,company,milestones:[{at,kind,round?,cause?}]}]}` with `from`/`to` parsing (`YYYY-MM-DD`, `to` defaults to now, `from` unset means no cohort filter), rejecting malformed dates and `from > to` with `400 validation_failed`, and verify with handler tests for the empty cohort, an invalid `from`, an inverted range and a range that excludes an application
+- [x] 2.2 Verify that a scheduled round dated after `to` is absent from the response, with a handler test using a future-dated `interview` event
+- [x] 2.3 Document the endpoint in `docs/API.md` (method, params, response shape, error codes) and add the session entry to `CHANGELOG.md`, verifying the documented shapes match the handler tests
 
 ## 3. Route, navigation entry and client plumbing
 

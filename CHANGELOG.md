@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Application journey insights (OpenSpec change `application-journey-insights`)
+
+#### Added
+- `GET /api/stats/journey` returns the application cohort and, per offer,
+  its derived milestone journey (`kind`, effective time, interview round,
+  negative cause). `from`/`to` are `YYYY-MM-DD` calendar days in the
+  server's local zone: `from` selects the cohort and `to` caps the drawn
+  milestones; a malformed date or an inverted range is
+  `400 validation_failed`.
+- Journeys are reconstructed on every read from `state_changes` (stage
+  entries) and `events` (interview rounds and application evidence). A
+  contact-first offer with no `applied` stage and a preceding
+  `message_received` event enters at `inbound`; a hand-moved saved offer
+  keeps its `saved` entrance. Nothing is migrated, cached or written.
+
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 
 #### Added
