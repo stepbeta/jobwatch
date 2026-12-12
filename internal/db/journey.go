@@ -337,18 +337,26 @@ func addEntrance(ms []JourneyMilestone, origin model.ApplicationState, events []
 		}
 	}
 	first := ms[0]
-	if firstApp := firstApplicationMilestone(ms); !hasApplied && firstApp != nil &&
-		contactBefore(events, firstApp.At) {
-		return append([]JourneyMilestone{{At: first.At, Kind: MilestoneInbound}}, ms...)
-	}
 	entrance, ok := journeyStageKinds[origin]
 	if !ok {
 		entrance = MilestoneNone
 	}
-	if first.Kind == entrance {
-		return ms
+	journey := ms
+	if first.Kind != entrance {
+		journey = append([]JourneyMilestone{{At: first.At, Kind: entrance}}, ms...)
 	}
-	return append([]JourneyMilestone{{At: first.At, Kind: entrance}}, ms...)
+	if firstApp := firstApplicationMilestone(ms); !hasApplied && firstApp != nil &&
+		contactBefore(events, firstApp.At) {
+		// Inbound replaces the synthetic None entrance; a real recorded
+		// origin (for example a history that starts at Saved) stays visible
+		// after it.
+		rest := journey
+		if rest[0].Kind == MilestoneNone {
+			rest = rest[1:]
+		}
+		return append([]JourneyMilestone{{At: first.At, Kind: MilestoneInbound}}, rest...)
+	}
+	return journey
 }
 
 // contactBefore reports whether a recruiter contact event precedes at.

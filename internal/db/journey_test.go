@@ -309,6 +309,22 @@ func TestBuildJourney(t *testing.T) {
 			},
 		},
 		{
+			name: "a contact-first journey whose history starts at saved keeps saved after inbound",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventMessageReceived, journeyAt(2, 8)),
+					event(2, model.EventInterview, firstInterview),
+				},
+				Changes: []model.StateChange{
+					change(3, model.AppSaved, model.AppInterview, firstInterview, model.StateSourceManual, nil),
+				}},
+			want: []string{
+				"2026-11-03T09:00|inbound",
+				"2026-11-03T09:00|saved",
+				"2026-11-03T09:00|interview|r1",
+			},
+		},
+		{
 			name: "inbound saved offer with two event rounds",
 			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
 				Events: []model.Event{

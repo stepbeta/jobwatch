@@ -1758,8 +1758,9 @@ and the ending stages are `Saved 0`, `Applied 6`, `Interview 1 5`,
 Offers 3191 and 4087 both end `Saved → Applied` instead of `Saved`.
 
 The four contact-first candidates stay inbound: 1609 and 1980 render
-`Inbound → Interview 1 → Negative`, 4628 renders `Inbound → Interview 1`,
-and 4754 renders `Inbound → Saved → Interview 1` at the Dec 13 cutoff.
+`Inbound → Interview 1 → Negative`, while 4628 and 4754 render
+`Inbound → Saved → Interview 1` at the Dec 13 cutoff (and reach
+`Interview 2` when the range includes rounds dated Dec 14–16).
 Offer 1609's detail payload records `message_received` contacts, an
 `interview` event on 2026-11-12 and a `rejected` event on 2026-11-18 with
 a `none → negative` history row; cutting at `to=2026-11-15` drops the
