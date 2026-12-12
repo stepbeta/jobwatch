@@ -70,6 +70,32 @@ preceding stage MUST be dropped.
 - **WHEN** the same stage is recorded twice in a row
 - **THEN** the journey holds it once
 
+### Requirement: A journey enters at its recorded origin
+
+Every journey SHALL begin with an entrance milestone for the origin state
+of its first recorded transition, in the full application-state
+vocabulary, defaulting to `None` when the offer has no state change. A
+contact-first journey enters at `Inbound` instead.
+
+#### Scenario: A journey that began from a rejection
+
+- **WHEN** the only recorded transition of an offer starts at `negative`
+- **THEN** the journey begins at `Negative` and continues from there
+
+### Requirement: Transitions that cannot connect are skipped
+
+A stage transition SHALL be accepted only when its starting state equals
+the stage the journey currently holds. A transition whose starting state
+does not match MUST be skipped as out of effective order, and its
+effective time MUST NOT be reused.
+
+#### Scenario: A backdated application after a save
+
+- **WHEN** an offer is saved at 14:57 and its `cv_sent` event is backdated
+  to 14:35 after the save was recorded
+- **THEN** the journey is `Saved` then `Applied`
+- **AND** the offer counts in `Applied`, not in `Saved`
+
 ### Requirement: Interview rounds come from interview events
 
 Round `k` SHALL be the `k`-th `interview` event of the offer. A transition
@@ -171,6 +197,22 @@ drawn greyed out as unreached.
 - **WHEN** a journey starts at `None`
 - **THEN** `None` is drawn as reached even though nothing points to it
 
+### Requirement: Each state has its own colour
+
+The map and the counts view SHALL give every state a distinct colour, in
+both themes. Interview rounds SHALL share the interview colour, and
+`Inbound` MUST NOT use a state colour.
+
+#### Scenario: Saved and interview are distinguishable
+
+- **WHEN** the map draws `Saved` and `Interview 1`
+- **THEN** their colours differ
+
+#### Scenario: Rounds share a colour
+
+- **WHEN** the map draws `Interview 1` and `Interview 2`
+- **THEN** both use the interview colour
+
 ### Requirement: Inbound is a smaller entry node
 
 The `Inbound` node SHALL represent contact-first applications: an offer is
@@ -202,19 +244,43 @@ The counts view SHALL show one bar per state node and interview round node
 in the current node set, whose length is the number of cohort offers in
 that stage at the cursor time. It MUST NOT include a bar for `None`. Bars
 SHALL always be present and greyed out until the stage first holds an
-offer within the range. Bars SHALL share one scale, and the view SHALL
-state how many cohort offers have started at the cursor time.
+offer within the range, and the view SHALL state how many cohort offers
+have started at the cursor time.
 
 #### Scenario: Terminal stage grows
 
 - **WHEN** an application is rejected during playback
 - **THEN** the `Negative` bar grows and the state it left shrinks
 
+#### Scenario: No bar for none
+
+- **WHEN** the counts view is rendered
+- **THEN** it lists `Saved`, the rounds, `Offer`, `Accepted`, `Turned down`
+  and `Negative`
+- **AND** it lists no `None` bar
+
 #### Scenario: Empty before the first application
 
 - **WHEN** the cursor is before the first milestone in the range
 - **THEN** every bar is empty and the caption reports no started
   applications
+
+### Requirement: Bars are scaled against the cohort
+
+Every bar SHALL be scaled against the cohort size of the selected range so
+its length is the share of the user's applications it holds. Scaling
+against the largest bar at the cursor MUST NOT be used.
+
+#### Scenario: Every bar uses the cohort as its scale
+
+- **WHEN** the cohort holds 23 applications and 12 are negative
+- **THEN** the `Negative` bar spans slightly more than half of its track
+- **AND** no bar is scaled to fill the track because it is the largest
+
+#### Scenario: Scales do not jump with the cursor
+
+- **WHEN** the largest bar at the cursor changes during playback
+- **THEN** the other bars keep their length
 
 ### Requirement: Playback steps one day at a time
 

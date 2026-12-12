@@ -562,16 +562,21 @@ in the applied-or-later set, or a `cv_sent`/`interview`/`offer`/`rejected`/
 `ghosted` event — and loads their events and state history in two grouped
 queries. Hidden offers stay in; incomplete offers are excluded.
 
-`db.BuildJourney` merges the rows by `(occurred_at, id)` and maps them to
+`db.BuildJourney` visits the rows by `(occurred_at, id)` and maps them to
 milestones: stages from `state_changes`, `cv_sent` → `applied`, `offer` →
 `offer`, `rejected`/`ghosted` → `negative`, `interview` events → round `k`,
-and contact events ignored. A transition into `interview` supplies round
-`k` only when no event defines that episode, so a hand-set interview is
-round 1 and reopening continues the count. Adjacent repeats collapse. A
-journey with no `applied` milestone and a `message_received` before its
-first application milestone is prefixed with `inbound`; a journey that
-already starts at `saved` keeps `saved` as its entrance, and any other
-first stage gets `none`. `from` keeps only offers whose first application
+and contact events ignored. The state chain, not the clock, decides which
+transitions connect: the entrance is the origin state of the earliest
+transition (any of the eight states, `none` with no history), and a
+transition is accepted only when its `from_state` equals the stage the
+journey currently holds; out-of-order rows are skipped. That keeps a
+`cv_sent` backdated before the save that recorded it from ending the
+journey on `saved`. A transition into `interview` supplies round `k` only
+when no event defines that episode, so a hand-set interview is round 1 and
+reopening continues the count. Adjacent repeats collapse. A journey with no
+`applied` milestone and a `message_received` before its first application
+milestone is prefixed with `inbound` instead of its origin entrance. `from`
+keeps only offers whose first application
 milestone is on or after the start of that local day, and `to` caps
 milestones at the end of its local day. Round numbers are assigned before
 the cap, so a range can show round 3 without round 2. A malformed date or
@@ -825,10 +830,14 @@ The journey page (`#/journey`) reads `GET /api/stats/journey` and keeps
 its range and selected view in the hash query (`view=flow|counts`, `from`,
 `to`). `pages/journey/graph.ts` folds the cohort's milestones into a fixed
 node set and aggregated hops; `JourneyFlow` draws it as inline SVG whose
-edge width follows the hop count, greying nodes that nothing reaches.
-`pages/journey/counts.ts` puts each offer in the stage it holds at the
-cursor and draws one bar per node (no None or Inbound bar) on a shared
-scale, with a caption reporting started applications. `JourneyPage` owns
+edge width follows the hop count, greying nodes that nothing reaches. Node
+strokes and labels, edge strokes and arrowheads consume one
+`--journey-<state>` custom property per state, defined for both themes;
+interview rounds share the interview property and Inbound keeps the muted
+dashed style. `pages/journey/counts.ts` puts each offer in the stage it
+holds at the cursor and draws one bar per node (no None or Inbound bar),
+each bar scaled against the cohort size of the range rather than the
+largest bar at the cursor, with a caption reporting started applications. `JourneyPage` owns
 the shared clock: it opens at `to`, never autoplays, advances one day per
 second at 1× (2×/4× faster), stops at `to`, and supports pause, replay and
 a scrubber. A range change stops playback at the new finished picture; a

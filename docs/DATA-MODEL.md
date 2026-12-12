@@ -590,7 +590,11 @@ milestone on the next read and nothing is written.
   `state_changes.to_state` in `applied`, `interview`, `offer`, `accepted`,
   `turned_down`, `negative`, or an event of type `cv_sent`, `interview`,
   `offer`, `rejected` or `ghosted`. Hidden offers stay in.
-- **Ordering**: `occurred_at`, then row id across both tables.
+- **Ordering**: rows are visited by `occurred_at`, then row id across both
+  tables, but the recorded state chain decides which transitions connect. A
+  transition is accepted only when its `from_state` equals the stage the
+  journey currently holds; an out-of-order row is skipped. This keeps a
+  backdated `cv_sent` from ending the journey on the save it left.
 - **Stages** come from `to_state`. Events add stages too: `cv_sent` →
   `applied`, `offer` → `offer`, `rejected`/`ghosted` → `negative` with a
   `cause`; `message_received` and `message_sent` add nothing.
@@ -598,12 +602,13 @@ milestone on the next read and nothing is written.
   A transition into `interview` supplies a round only when no event defines
   that episode, so a hand-set interview is round 1; reopening continues the
   count. A scheduled round dated after `to` is numbered first and then cut.
-- **Entrance**: two adjacent milestones with the same stage collapse into
-  the first. A journey is prefixed with `inbound` when it has no `applied`
-  milestone and a `message_received` precedes its first application
-  milestone; a journey that already starts at `saved` keeps that entrance;
-  any other first stage gets `none`. The entrance carries the first
-  milestone's effective time.
+- **Entrance**: the journey begins with the origin state of its earliest
+  recorded transition, in the full eight-state vocabulary, or `none` when
+  the offer has no state change. A contact-first journey is prefixed with
+  `inbound` instead when it has no `applied` milestone and a
+  `message_received` precedes its first application milestone. The entrance
+  carries the first milestone's effective time. Two adjacent milestones
+  with the same stage collapse into the first.
 - **Range**: `from` keeps offers whose first application milestone is on or
   after the start of that server-local calendar day; `to` caps the drawn
   milestones at the end of its local day. Omitting `from` disables cohort

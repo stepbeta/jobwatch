@@ -1683,7 +1683,7 @@ Done criteria (all met):
 ## Application journey insights — DONE
 
 OpenSpec change `application-journey-insights`, implemented through task
-group 8. No schema change, migration or data rewrite: milestones are
+group 9. No schema change, migration or data rewrite: milestones are
 derived on every read, so no database backup was needed for the change.
 It is not archived yet; archiving is the remaining workflow step.
 
@@ -1713,8 +1713,9 @@ Done criteria (all met):
   node set throughout playback. Each node exposes its label and reaching
   count and the map has a textual summary.
 - [x] The Counts view has one bar per state and round node (no `None` or
-  `Inbound` bar), shares one scale, keeps bars fixed and greyed until the
-  stage first holds an offer, and captions started applications.
+  `Inbound` bar), scales every bar against the cohort size of the range,
+  keeps bars fixed and greyed until the stage first holds an offer, and
+  captions started applications.
 - [x] One clock drives both views: finished picture on open, no autoplay,
   play/pause/replay, one day per second at 1× with 1×/2×/4×, a scrubber, a
   polite date announcement, a stop at `to`, a cursor-preserving stop on a
@@ -1722,24 +1723,55 @@ Done criteria (all met):
 - [x] Every sidebar entry shows a decorative `aria-hidden` icon; the link's
   accessible name stays its label and the Incomplete count is a
   description. The collapsed row keeps icons and labels on one line.
-- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `npm test` (290
+- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `npm test` (294
   tests) and `npm run build` pass; `openspec validate
   application-journey-insights --strict` is valid; docs and changelog are
   current.
 
+### Group 9 corrections
+
+The final review corrected three behaviours:
+
+- **Ordering.** The entrance is the origin of the earliest recorded
+  transition (any state, `None` with no history) and a transition is
+  accepted only when its `from_state` equals the journey's current stage.
+  A `cv_sent` backdated before the save that recorded it now leaves the
+  journey on `Applied`; the local offers 3191 and 4087 had ended on `Saved`
+  and now render `Saved → Applied`.
+- **Colours.** Every state has one CSS custom property per theme,
+  consumed by node strokes/labels, edge strokes/arrowheads and bar fills.
+  Rounds share the interview property; Inbound stays muted and dashed. The
+  stylesheet test asserts eight distinct values per theme and a per-kind
+  property for each view.
+- **Scale.** Counts bars use the range's cohort size as the denominator,
+  not the largest bar at the cursor; `Negative` at 12 of 23 spans about
+  52%, and a bar whose count does not change keeps its width during
+  playback.
+
 ### Verification against the local database
 
-The UI-embedded binary was run against a copy of the local database
-(`/tmp/opencode/jobwatch-check.db`, 23 applications). `GET
-/api/stats/journey?to=2026-12-12` returned all 23. The four contact-first
-candidates stay inbound: 1609 and 1980 render
+A fresh UI-embedded binary was run against a copy of the local database
+(23 applications). `GET /api/stats/journey?to=2026-12-13` returns all 23
+and the ending stages are `Saved 0`, `Applied 6`, `Interview 1 5`,
+`Negative 12`; a read-only SQL count of the cohort's
+`application_state` gives `applied 6`, `interview 5`, `negative 12`.
+Offers 3191 and 4087 both end `Saved → Applied` instead of `Saved`.
+
+The four contact-first candidates stay inbound: 1609 and 1980 render
 `Inbound → Interview 1 → Negative`, 4628 renders `Inbound → Interview 1`,
-and 4754 renders `Inbound → Saved → Interview 1`. Offer 1609's detail
-payload records `message_received` contacts, an `interview` event on
-2026-11-12 and a `rejected` event on 2026-11-18 with a `none → negative`
-history row; cutting at `to=2026-11-15` drops the negative milestone while
-keeping the interview, as designed. The SPA index is served from the
-embedded UI at the same address.
+and 4754 renders `Inbound → Saved → Interview 1` at the Dec 13 cutoff.
+Offer 1609's detail payload records `message_received` contacts, an
+`interview` event on 2026-11-12 and a `rejected` event on 2026-11-18 with
+a `none → negative` history row; cutting at `to=2026-11-15` drops the
+negative milestone while keeping the interview, as designed.
+
+The old "Saved 2" screenshot does not reproduce: the fixed projection
+shows `Saved 0`. "Missing Interview 2" is not a defect on a range that
+includes the scheduled rounds: with `to=2026-12-31` the ladder reaches
+round 2 and a Dec 13 cursor leaves the `Interview 2` node unreached. With
+the default `to=today` (Dec 13) the API cuts the rounds dated Dec 14–16
+by design, so no `Interview 2` node exists for that range. The SPA index
+is served from the embedded UI at the same address.
 
 ### Deviations and implementation choices
 

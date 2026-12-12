@@ -40,6 +40,17 @@ function bar(container: HTMLElement, stage: string): Element | null {
   return container.querySelector(`[data-stage="${stage}"]`)
 }
 
+function widthOf(container: HTMLElement, stage: string): number {
+  const style =
+    bar(container, stage)?.querySelector('.journey-bar-fill')?.getAttribute('style') ?? ''
+  const match = style.match(/width:\s*([\d.]+)%/)
+  return match ? Number(match[1]) : Number.NaN
+}
+
+function cohortOffer(id: number, milestones: JourneyOffer['milestones']): JourneyOffer {
+  return { id, title: `Offer ${id}`, company: 'Acme', milestones }
+}
+
 describe('JourneyCounts', () => {
   it('moves an offer from its stage to Negative through a rejection', () => {
     const before = render(<JourneyCounts offers={[rejected]} through={through('2026-11-02')} />)
@@ -85,6 +96,42 @@ describe('JourneyCounts', () => {
     }
   })
 
+  it('scales every bar against the cohort instead of the largest bar at the cursor', () => {
+    const offers: JourneyOffer[] = []
+    for (let i = 1; i <= 12; i++) {
+      offers.push(
+        cohortOffer(i, [
+          { at: '2026-11-01T09:00:00Z', kind: 'applied' },
+          { at: '2026-11-02T09:00:00Z', kind: 'negative', cause: 'rejected' },
+        ]),
+      )
+    }
+    for (let i = 13; i <= 22; i++) {
+      offers.push(cohortOffer(i, [{ at: '2026-11-01T09:00:00Z', kind: 'applied' }]))
+    }
+    // A second-round-free offer stays in Interview 1 throughout and acts as
+    // the constant bar whose width must not move with the cursor.
+    offers.push(
+      cohortOffer(23, [
+        { at: '2026-11-01T09:00:00Z', kind: 'applied' },
+        { at: '2026-11-01T10:00:00Z', kind: 'interview', round: 1 },
+      ]),
+    )
+
+    const early = render(<JourneyCounts offers={offers} through={through('2026-11-01')} />)
+    expect(widthOf(early.container, 'applied')).toBeCloseTo((22 / 23) * 100, 4)
+    expect(widthOf(early.container, 'negative')).toBe(0)
+    expect(widthOf(early.container, 'interview:1')).toBeCloseTo((1 / 23) * 100, 4)
+    early.unmount()
+
+    const late = render(<JourneyCounts offers={offers} through={through('2026-11-02')} />)
+    expect(widthOf(late.container, 'negative')).toBeCloseTo((12 / 23) * 100, 4)
+    expect(widthOf(late.container, 'applied')).toBeCloseTo((10 / 23) * 100, 4)
+    expect(widthOf(late.container, 'interview:1')).toBeCloseTo((1 / 23) * 100, 4)
+    // The largest bar is a share of the cohort, not a full track.
+    expect(widthOf(late.container, 'negative')).toBeLessThan(100)
+  })
+
   it('keeps the node set fixed, skips None and Inbound, and greys unseen stages', () => {
     const { container } = render(<JourneyCounts offers={[rejected, secondRound]} />)
 
@@ -103,6 +150,9 @@ describe('JourneyCounts', () => {
     expect(bar(container, 'none')).toBeNull()
     expect(bar(container, 'inbound')).toBeNull()
 
+    expect(bar(container, 'interview:1')?.getAttribute('class')).toContain('kind-interview')
+    expect(bar(container, 'interview:2')?.getAttribute('class')).toContain('kind-interview')
+    expect(bar(container, 'negative')?.getAttribute('class')).toContain('kind-negative')
     expect(bar(container, 'offer')?.getAttribute('class')).toContain('unfilled')
     expect(bar(container, 'accepted')?.getAttribute('class')).toContain('unfilled')
     expect(bar(container, 'negative')?.getAttribute('class')).not.toContain('unfilled')

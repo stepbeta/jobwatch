@@ -220,8 +220,12 @@ type journeyRow struct {
 }
 
 // BuildJourney reconstructs an offer's milestone sequence: stage entries
-// from state_changes, rounds from interview events, and the inbound or
-// none/saved entrance. It is a pure function over the loaded rows.
+// from state_changes, rounds from interview events, and an entrance from the
+// journey's recorded origin. Rows are visited in occurred_at order, but the
+// state chain decides which transitions connect: a transition is accepted
+// only when it starts at the stage the journey currently holds. This keeps a
+// backdated cv_sent (whose effective time precedes the save that recorded it)
+// from ending the journey on the stage it actually left.
 func BuildJourney(rows JourneyRows) []JourneyMilestone {
 	merged := make([]journeyRow, 0, len(rows.Events)+len(rows.Changes))
 	for i := range rows.Events {
@@ -242,6 +246,9 @@ func BuildJourney(rows JourneyRows) []JourneyMilestone {
 		eventByID[e.ID] = e
 	}
 
+	origin := earliestFrom(rows.Changes)
+	current := origin
+
 	out := make([]JourneyMilestone, 0, len(merged)+1)
 	nextRound := 1
 	// pending indexes an interview milestone written by a transition and not
@@ -252,6 +259,12 @@ func BuildJourney(rows JourneyRows) []JourneyMilestone {
 		row := &merged[i]
 		if row.change != nil {
 			c := row.change
+			// The chain decides the order; the clock only times the step. A
+			// row that cannot connect is out of effective order and is
+			// skipped, never merged into the latest stage.
+			if c.From != current {
+				continue
+			}
 			kind, ok := journeyStageKinds[c.To]
 			if !ok {
 				continue
@@ -260,12 +273,12 @@ func BuildJourney(rows JourneyRows) []JourneyMilestone {
 				// A transition into the interview stage is round k only when
 				// no interview event defines that episode; otherwise the
 				// event supplies the round.
-				if len(out) > 0 && out[len(out)-1].Kind == MilestoneInterview {
-					continue
+				if !(len(out) > 0 && out[len(out)-1].Kind == MilestoneInterview) {
+					out = append(out, JourneyMilestone{At: c.OccurredAt, Kind: MilestoneInterview, Round: nextRound})
+					nextRound++
+					pending = len(out) - 1
 				}
-				out = append(out, JourneyMilestone{At: c.OccurredAt, Kind: MilestoneInterview, Round: nextRound})
-				nextRound++
-				pending = len(out) - 1
+				current = model.AppInterview
 				continue
 			}
 			pending = -1
@@ -274,6 +287,7 @@ func BuildJourney(rows JourneyRows) []JourneyMilestone {
 				Kind:  kind,
 				Cause: changeCause(c, eventByID),
 			})
+			current = c.To
 			continue
 		}
 
@@ -281,35 +295,40 @@ func BuildJourney(rows JourneyRows) []JourneyMilestone {
 		switch e.Type {
 		case model.EventCVSent:
 			out = appendJourneyMilestone(out, JourneyMilestone{At: e.OccurredAt, Kind: MilestoneApplied})
+			current = model.AppApplied
 		case model.EventInterview:
 			if pending >= 0 {
 				out[pending].At = e.OccurredAt
 				pending = -1
-				continue
+			} else {
+				out = append(out, JourneyMilestone{At: e.OccurredAt, Kind: MilestoneInterview, Round: nextRound})
+				nextRound++
 			}
-			out = append(out, JourneyMilestone{At: e.OccurredAt, Kind: MilestoneInterview, Round: nextRound})
-			nextRound++
+			current = model.AppInterview
 		case model.EventOffer:
 			out = appendJourneyMilestone(out, JourneyMilestone{At: e.OccurredAt, Kind: MilestoneOffer})
+			current = model.AppOffer
 		case model.EventRejected:
 			out = appendJourneyMilestone(out, JourneyMilestone{At: e.OccurredAt, Kind: MilestoneNegative, Cause: string(e.Type)})
+			current = model.AppNegative
 		case model.EventGhosted:
 			out = appendJourneyMilestone(out, JourneyMilestone{At: e.OccurredAt, Kind: MilestoneNegative, Cause: string(e.Type)})
+			current = model.AppNegative
 		}
 	}
 	if len(out) == 0 {
 		return out
 	}
-	return addEntrance(out, earliestFrom(rows.Changes), rows.Events)
+	return addEntrance(out, origin, rows.Events)
 }
 
 // addEntrance prefixes the journey's entry milestone. A contact-first
 // application (no applied stage and a message_received event before the
 // first application milestone) enters at Inbound; every other journey
-// enters at None or, when the history explicitly starts after a save, at
-// Saved. Requiring the contact event keeps a hand-moved saved offer from
-// being labelled inbound.
-func addEntrance(ms []JourneyMilestone, from model.ApplicationState, events []model.Event) []JourneyMilestone {
+// begins at the origin state of its earliest recorded transition. Requiring
+// the contact event keeps a hand-moved saved offer from being labelled
+// inbound.
+func addEntrance(ms []JourneyMilestone, origin model.ApplicationState, events []model.Event) []JourneyMilestone {
 	hasApplied := false
 	for _, m := range ms {
 		if m.Kind == MilestoneApplied {
@@ -322,16 +341,12 @@ func addEntrance(ms []JourneyMilestone, from model.ApplicationState, events []mo
 		contactBefore(events, firstApp.At) {
 		return append([]JourneyMilestone{{At: first.At, Kind: MilestoneInbound}}, ms...)
 	}
-	// A journey that already starts at a stage keeps it as the entrance; any
-	// other first stage gets None, or Saved when the history says the offer
-	// was saved before its first recorded transition.
-	switch first.Kind {
-	case MilestoneNone, MilestoneSaved:
-		return ms
+	entrance, ok := journeyStageKinds[origin]
+	if !ok {
+		entrance = MilestoneNone
 	}
-	entrance := MilestoneNone
-	if from == model.AppSaved {
-		entrance = MilestoneSaved
+	if first.Kind == entrance {
+		return ms
 	}
 	return append([]JourneyMilestone{{At: first.At, Kind: entrance}}, ms...)
 }

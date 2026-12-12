@@ -51,6 +51,20 @@
   the tabs are hidden together with the panel while loading or when the
   cohort is empty (so `aria-controls` always resolves), and the URL always
   records the selected view, including the default `view=flow`.
+- Journeys now follow their recorded state chain instead of trusting
+  effective time alone: the entrance is the origin state of the earliest
+  transition (any of the eight states, `None` when there is no history) and
+  a transition is accepted only when it starts at the stage the journey
+  currently holds. A `cv_sent` backdated before the save that recorded it
+  therefore ends the journey on `Applied`, not `Saved`.
+- Every application state has its own colour, defined once per theme as a
+  CSS custom property and consumed by graph nodes, edge strokes and bar
+  fills. Interview rounds share the interview colour and `Inbound` keeps
+  the muted dashed style.
+- Counts bars are scaled against the cohort size of the range instead of
+  the largest bar at the cursor, so a bar's length is the share of
+  applications it holds and playback does not rescale every bar when the
+  largest stage changes.
 
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 

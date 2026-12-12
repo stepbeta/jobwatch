@@ -14,6 +14,14 @@
   --red: #b42318;
   --red-bg: #fde3e0;
   --blue-bg: #e3edff;
+  --journey-none: #5b6472;
+  --journey-saved: #7c3aed;
+  --journey-applied: #2563eb;
+  --journey-interview: #b26a00;
+  --journey-offer: #0e8f8f;
+  --journey-accepted: #2e7d32;
+  --journey-turned_down: #8a7358;
+  --journey-negative: #b42318;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --radius: 6px;
 }
@@ -35,6 +43,14 @@
   --red: #ff9a90;
   --red-bg: #44211d;
   --blue-bg: #1d2a44;
+  --journey-none: #8b93a1;
+  --journey-saved: #b79bff;
+  --journey-applied: #6b9bff;
+  --journey-interview: #ffcf70;
+  --journey-offer: #55d6d6;
+  --journey-accepted: #86e08b;
+  --journey-turned_down: #c9ab8e;
+  --journey-negative: #ff9a90;
 }
 
 /* System mode follows the OS, but an explicit light choice opts out. */
@@ -55,6 +71,14 @@
     --red: #ff9a90;
     --red-bg: #44211d;
     --blue-bg: #1d2a44;
+    --journey-none: #8b93a1;
+    --journey-saved: #b79bff;
+    --journey-applied: #6b9bff;
+    --journey-interview: #ffcf70;
+    --journey-offer: #55d6d6;
+    --journey-accepted: #86e08b;
+    --journey-turned_down: #c9ab8e;
+    --journey-negative: #ff9a90;
   }
 }
 
@@ -2755,15 +2779,79 @@ details.panel > summary > .section-head {
 }
 
 .journey-edge {
-  stroke: var(--border);
   stroke-linecap: round;
+}
+
+.journey-edge.kind-none {
+  stroke: var(--journey-none);
+}
+
+.journey-edge.kind-saved {
+  stroke: var(--journey-saved);
+}
+
+.journey-edge.kind-applied {
+  stroke: var(--journey-applied);
+}
+
+.journey-edge.kind-interview {
+  stroke: var(--journey-interview);
+}
+
+.journey-edge.kind-offer {
+  stroke: var(--journey-offer);
+}
+
+.journey-edge.kind-accepted {
+  stroke: var(--journey-accepted);
+}
+
+.journey-edge.kind-turned_down {
+  stroke: var(--journey-turned_down);
+}
+
+.journey-edge.kind-negative {
+  stroke: var(--journey-negative);
 }
 
 .journey-arrow {
   fill: var(--border);
 }
 
+.journey-arrow.kind-none {
+  fill: var(--journey-none);
+}
+
+.journey-arrow.kind-saved {
+  fill: var(--journey-saved);
+}
+
+.journey-arrow.kind-applied {
+  fill: var(--journey-applied);
+}
+
+.journey-arrow.kind-interview {
+  fill: var(--journey-interview);
+}
+
+.journey-arrow.kind-offer {
+  fill: var(--journey-offer);
+}
+
+.journey-arrow.kind-accepted {
+  fill: var(--journey-accepted);
+}
+
+.journey-arrow.kind-turned_down {
+  fill: var(--journey-turned_down);
+}
+
+.journey-arrow.kind-negative {
+  fill: var(--journey-negative);
+}
+
 .journey-node circle {
+  fill: var(--panel);
   stroke-width: 2;
 }
 
@@ -2778,61 +2866,75 @@ details.panel > summary > .section-head {
 }
 
 .kind-none circle {
-  fill: var(--panel-alt);
-  stroke: var(--muted);
+  stroke: var(--journey-none);
 }
 
-.kind-none .journey-node-count {
-  fill: var(--muted);
+.kind-none .journey-node-count,
+.kind-none .journey-node-label {
+  fill: var(--journey-none);
 }
 
-.kind-saved circle,
-.kind-interview circle {
-  fill: var(--amber-bg);
-  stroke: var(--amber);
+.kind-saved circle {
+  stroke: var(--journey-saved);
 }
 
 .kind-saved .journey-node-count,
-.kind-interview .journey-node-count {
-  fill: var(--amber);
+.kind-saved .journey-node-label {
+  fill: var(--journey-saved);
 }
 
 .kind-applied circle {
-  fill: var(--blue-bg);
-  stroke: var(--accent);
+  stroke: var(--journey-applied);
 }
 
-.kind-applied .journey-node-count {
-  fill: var(--accent);
+.kind-applied .journey-node-count,
+.kind-applied .journey-node-label {
+  fill: var(--journey-applied);
 }
 
-.kind-offer circle,
-.kind-accepted circle {
-  fill: var(--green-bg);
-  stroke: var(--green);
+.kind-interview circle {
+  stroke: var(--journey-interview);
+}
+
+.kind-interview .journey-node-count,
+.kind-interview .journey-node-label {
+  fill: var(--journey-interview);
+}
+
+.kind-offer circle {
+  stroke: var(--journey-offer);
 }
 
 .kind-offer .journey-node-count,
-.kind-accepted .journey-node-count {
-  fill: var(--green);
+.kind-offer .journey-node-label {
+  fill: var(--journey-offer);
+}
+
+.kind-accepted circle {
+  stroke: var(--journey-accepted);
+}
+
+.kind-accepted .journey-node-count,
+.kind-accepted .journey-node-label {
+  fill: var(--journey-accepted);
 }
 
 .kind-turned_down circle {
-  fill: var(--panel-alt);
-  stroke: var(--border);
+  stroke: var(--journey-turned_down);
 }
 
-.kind-turned_down .journey-node-count {
-  fill: var(--text);
+.kind-turned_down .journey-node-count,
+.kind-turned_down .journey-node-label {
+  fill: var(--journey-turned_down);
 }
 
 .kind-negative circle {
-  fill: var(--red-bg);
-  stroke: var(--red);
+  stroke: var(--journey-negative);
 }
 
-.kind-negative .journey-node-count {
-  fill: var(--red);
+.kind-negative .journey-node-count,
+.kind-negative .journey-node-label {
+  fill: var(--journey-negative);
 }
 
 .kind-inbound circle {
@@ -2904,26 +3006,32 @@ details.panel > summary > .section-head {
   text-align: right;
 }
 
-.journey-bar.kind-saved .journey-bar-fill,
-.journey-bar.kind-interview .journey-bar-fill {
-  background: var(--amber);
+.journey-bar.kind-saved .journey-bar-fill {
+  background: var(--journey-saved);
 }
 
 .journey-bar.kind-applied .journey-bar-fill {
-  background: var(--accent);
+  background: var(--journey-applied);
 }
 
-.journey-bar.kind-offer .journey-bar-fill,
+.journey-bar.kind-interview .journey-bar-fill {
+  background: var(--journey-interview);
+}
+
+.journey-bar.kind-offer .journey-bar-fill {
+  background: var(--journey-offer);
+}
+
 .journey-bar.kind-accepted .journey-bar-fill {
-  background: var(--green);
+  background: var(--journey-accepted);
 }
 
 .journey-bar.kind-turned_down .journey-bar-fill {
-  background: var(--muted);
+  background: var(--journey-turned_down);
 }
 
 .journey-bar.kind-negative .journey-bar-fill {
-  background: var(--red);
+  background: var(--journey-negative);
 }
 
 .journey-bar.unfilled {

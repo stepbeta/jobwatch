@@ -79,6 +79,24 @@ This is why the mockup's "Interview 1..4" ladder is achievable at all,
 and why an offer moved to interview by hand appears in round 1 instead
 of disappearing.
 
+**The chain decides the order, the clock only decorates it.** A backdated
+`cv_sent` recorded after a save produces rows whose effective times are
+inverted relative to the state chain (both live cases: `none → saved` at
+14:57 then `saved → applied` backdated to 14:35). Sorting blindly by
+`occurred_at` then ends such a journey on the stage it left, and the
+counts view files an applied offer under `Saved`. Rules:
+
+- the entrance is the origin state of the journey's first transition
+  (any of the eight states, `None` when nothing was recorded), so the
+  first step always connects;
+- a stage transition is accepted only when its starting state equals the
+  stage the journey currently holds; otherwise it is skipped as out of
+  effective order.
+
+The effective time of every accepted milestone is still the stored
+`occurred_at`, so backdating keeps working; only the sequence is taken
+from the chain.
+
 Two consequences of the `to` cutoff belong here so they are not later
 "fixed":
 
@@ -170,19 +188,49 @@ derived from the range's maximum round, so no layout engine is needed.
 - Edge width `2 + 6 * sqrt(count / maxCount)` so a single hop is visible
   and a heavy edge does not swamp the panel.
 - Greyed = CSS class with the muted colour and reduced opacity; reached =
-  normal themed colors from the existing state pill variables.
+  normal themed colors from the per-state variables below.
 - Bars in the counts view are HTML, not SVG, so labels wrap and the
   layout reflows on narrow screens.
 
-### 8. Navigation and URL
+Every state gets its own colour, defined once as a CSS custom property
+per theme and consumed by nodes, edge strokes, bar fills and labels. The
+rounds share the interview colour; `Inbound` keeps the muted dashed
+style. Distinct hues, not a lightness ramp, so the two pairs the old
+rules conflated (`saved`/`interview`, `offer`/`accepted`) separate.
 
+| state | light | dark | note |
+|---|---|---|---|
+| none | `#5b6472` | `#8b93a1` | cool slate, the quiet entrance |
+| saved | `#7c3aed` | `#b79bff` | violet |
+| applied | `#2563eb` | `#6b9bff` | the existing accent |
+| interview | `#b26a00` | `#ffcf70` | amber, shared by every round |
+| offer | `#0e8f8f` | `#55d6d6` | teal, clearly away from green |
+| accepted | `#2e7d32` | `#86e08b` | leaf green |
+| turned_down | `#8a7358` | `#c9ab8e` | warm stone |
+| negative | `#b42318` | `#ff9a90` | red |
+
+The state pills keep their current classes in this change; unifying them
+on the same variables is a separate follow-up.
+
+### 8. Bars are measured against the cohort, not the current maximum
+
+The counts view scales every bar by the cohort size of the selected
+range, not by the largest bar at the cursor. Normalizing to the current
+maximum made `Negative` stretch to full width and flattened everything
+else, so the chart could not show growth. With a fixed denominator a
+bar's length is the share of the user's applications it holds, every bar
+fills progressively during playback, and the denominator is the same
+number the caption prints (`started of cohort`). Bars still share one
+scale and every track keeps its full width.
+
+### 9. Navigation and URL
 Route `#/journey`, sidebar label `Your journey` placed between
 `Interview prep` and `Settings`, title `Your journey — JobWatch`. Page
 state is `?view=flow|counts&from=YYYY-MM-DD&to=YYYY-MM-DD`. Icons for
 every sidebar entry are added to `icons.tsx` as decorative SVGs
 (`aria-hidden`), so the accessible name stays the label text.
 
-### 9. Accessible reading of both views
+### 10. Accessible reading of both views
 
 The segmented control is a `tablist` with `aria-selected`. During
 playback the current date is announced through a polite live region. A

@@ -44,6 +44,7 @@ export interface JourneyGraphEdge {
   id: string
   from: string
   to: string
+  toKind: JourneyMilestoneKind
   count: number
   width: number
   x1: number
@@ -238,6 +239,7 @@ export function buildJourneyGraph(offers: JourneyOffer[], through?: Date): Journ
       id: key,
       from: fromID,
       to: toID,
+      toKind: to.kind,
       count,
       width: 2 + 6 * Math.sqrt(count / maxCount),
       x1: from.x + ux * (from.radius + gap),

@@ -78,6 +78,12 @@ describe('JourneyFlow', () => {
     const second = render(<JourneyFlow offers={[secondRound, inbound]} />)
     expect(node(second.container, 'interview:1')).toBeTruthy()
     expect(node(second.container, 'interview:2')).toBeTruthy()
+    expect(node(second.container, 'interview:1')?.getAttribute('class')).toContain(
+      'kind-interview',
+    )
+    expect(node(second.container, 'interview:2')?.getAttribute('class')).toContain(
+      'kind-interview',
+    )
     const inboundNode = node(second.container, 'inbound')
     expect(inboundNode).toBeTruthy()
     expect(inboundNode?.getAttribute('class')).toContain('kind-inbound')

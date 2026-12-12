@@ -16,7 +16,6 @@ export interface StageCounts {
   cohort: number
   started: number
   bars: StageCountBar[]
-  max: number
 }
 
 // buildStageCounts is the counts view's projection: each offer contributes
@@ -80,6 +79,5 @@ export function buildStageCounts(offers: JourneyOffer[], through?: Date): StageC
     cohort: offers.length,
     started,
     bars,
-    max: Math.max(0, ...bars.map((bar) => bar.count)),
   }
 }

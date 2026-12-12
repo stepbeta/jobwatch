@@ -125,6 +125,8 @@ func TestBuildJourney(t *testing.T) {
 	secondInterview := journeyAt(4, 9)
 	rejectedAt := journeyAt(5, 9)
 	backdatedAt := journeyAt(1, 9)
+	backdatedApplication := time.Date(2026, 12, 1, 14, 35, 0, 0, time.UTC)
+	savedAfter := time.Date(2026, 12, 1, 14, 57, 45, 0, time.UTC)
 
 	change := func(id int64, from, to model.ApplicationState, at time.Time, source model.StateChangeSource, eventID *int64) model.StateChange {
 		return model.StateChange{ID: id, OfferID: 1, From: from, To: to, OccurredAt: at, Source: source, EventID: eventID}
@@ -155,6 +157,7 @@ func TestBuildJourney(t *testing.T) {
 				change(2, model.AppSaved, model.AppApplied, cvAt, model.StateSourceManual, nil),
 			}},
 			want: []string{
+				"2026-11-02T08:00|none",
 				"2026-11-02T08:00|saved",
 				"2026-11-02T09:00|applied",
 			},
@@ -169,6 +172,29 @@ func TestBuildJourney(t *testing.T) {
 			want: []string{
 				"2026-11-01T09:00|none",
 				"2026-11-01T09:00|applied",
+			},
+		},
+		{
+			name: "a backdated application recorded after a save still ends applied",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{event(1, model.EventCVSent, backdatedApplication)},
+				Changes: []model.StateChange{
+					change(2, model.AppSaved, model.AppApplied, backdatedApplication, model.StateSourceEvent, eventIDPtr(1)),
+					change(3, model.AppNone, model.AppSaved, savedAfter, model.StateSourceManual, nil),
+				}},
+			want: []string{
+				"2026-12-01T14:35|saved",
+				"2026-12-01T14:35|applied",
+			},
+		},
+		{
+			name: "a journey whose first transition starts at negative enters there",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company, Changes: []model.StateChange{
+				change(1, model.AppNegative, model.AppApplied, firstInterview, model.StateSourceManual, nil),
+			}},
+			want: []string{
+				"2026-11-03T09:00|negative",
+				"2026-11-03T09:00|applied",
 			},
 		},
 		{
@@ -226,13 +252,12 @@ func TestBuildJourney(t *testing.T) {
 			},
 		},
 		{
-			name: "hand-moved saved offer without contact keeps a saved entrance",
+			name: "hand-moved saved offer whose history starts at saved keeps a saved entrance",
 			rows: JourneyRows{ID: 1, Title: "SRE", Company: company, Changes: []model.StateChange{
-				change(1, model.AppNone, model.AppSaved, journeyAt(2, 9), model.StateSourceManual, nil),
-				change(2, model.AppSaved, model.AppInterview, firstInterview, model.StateSourceManual, nil),
+				change(1, model.AppSaved, model.AppInterview, firstInterview, model.StateSourceManual, nil),
 			}},
 			want: []string{
-				"2026-11-02T09:00|saved",
+				"2026-11-03T09:00|saved",
 				"2026-11-03T09:00|interview|r1",
 			},
 		},

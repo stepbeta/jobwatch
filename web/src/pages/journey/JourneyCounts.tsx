@@ -16,7 +16,10 @@ export function JourneyCounts({ offers, through }: { offers: JourneyOffer[]; thr
       </p>
       <div className="journey-bars">
         {counts.bars.map((bar) => {
-          const width = counts.max === 0 ? 0 : (bar.count / counts.max) * 100
+          // The cohort of the range is the fixed denominator, so a bar is the
+          // share of the user's applications it holds and never stretches to
+          // fill the track just because it is the largest at the cursor.
+          const width = counts.cohort === 0 ? 0 : (bar.count / counts.cohort) * 100
           return (
             <div
               key={bar.id}
