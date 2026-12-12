@@ -579,6 +579,36 @@ activity, `offer` 5/10 in state; `none`, `saved`, `accepted`,
 never reported stale even if a row is enabled. `staleness` in offer JSON
 is computed at read time, not stored.
 
+### Derived application journeys (no table)
+The Your journey page and `GET /api/stats/journey` reconstruct milestones
+at read time; there is no `journey_milestones` table, migration, cached
+column or backfill. `internal/db/journey.go` loads the cohort's `events`
+and `state_changes` and folds them in memory, so editing an event moves a
+milestone on the next read and nothing is written.
+
+- **Cohort**: complete offers (`incomplete_reason IS NULL`) with a
+  `state_changes.to_state` in `applied`, `interview`, `offer`, `accepted`,
+  `turned_down`, `negative`, or an event of type `cv_sent`, `interview`,
+  `offer`, `rejected` or `ghosted`. Hidden offers stay in.
+- **Ordering**: `occurred_at`, then row id across both tables.
+- **Stages** come from `to_state`. Events add stages too: `cv_sent` →
+  `applied`, `offer` → `offer`, `rejected`/`ghosted` → `negative` with a
+  `cause`; `message_received` and `message_sent` add nothing.
+- **Rounds**: interview round `k` is the offer's `k`-th `interview` event.
+  A transition into `interview` supplies a round only when no event defines
+  that episode, so a hand-set interview is round 1; reopening continues the
+  count. A scheduled round dated after `to` is numbered first and then cut.
+- **Entrance**: two adjacent milestones with the same stage collapse into
+  the first. A journey is prefixed with `inbound` when it has no `applied`
+  milestone and a `message_received` precedes its first application
+  milestone; a journey that already starts at `saved` keeps that entrance;
+  any other first stage gets `none`. The entrance carries the first
+  milestone's effective time.
+- **Range**: `from` keeps offers whose first application milestone is on or
+  after the start of that server-local calendar day; `to` caps the drawn
+  milestones at the end of its local day. Omitting `from` disables cohort
+  filtering; omitting `to` means now.
+
 ### notes
 | Column | Type | Notes |
 |---|---|---|

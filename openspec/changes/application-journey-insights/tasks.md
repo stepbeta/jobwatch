@@ -41,8 +41,8 @@
 
 ## 8. Integration check
 
-- [ ] 8.1 Run the full gate (`go build ./...`, `go vet ./...`, `go test ./...`, frontend tests and build) and open `#/journey` against the local database to confirm the map matches the recorded applications
-- [ ] 8.2 Update `docs/ARCHITECTURE.md` (projection and page), `docs/DATA-MODEL.md` (milestones are derived, no schema change), `README.md` if commands changed and `docs/MILESTONES.md` status; verify no doc still describes the page as absent
+- [x] 8.1 Run the full gate (`go build ./...`, `go vet ./...`, `go test ./...`, frontend tests and build) and open `#/journey` against the local database to confirm the map matches the recorded applications
+- [x] 8.2 Update `docs/ARCHITECTURE.md` (projection and page), `docs/DATA-MODEL.md` (milestones are derived, no schema change), `README.md` if commands changed and `docs/MILESTONES.md` status; verify no doc still describes the page as absent
 
 ## Workflow follow-up
 

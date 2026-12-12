@@ -414,6 +414,7 @@ Before routing, `requestPolicy` enforces the local-request rules:
 | sources | `GET/POST /api/sources`, `GET/PATCH/DELETE /api/sources/{id}`, `POST /api/sources/{id}/scan` |
 | offers | `GET /api/offers`, `POST /api/offers/import`, `GET/PATCH /api/offers/{id}`, `POST /api/offers/{id}/attachments`, `DELETE /api/offers/{id}/attachments/{attachmentID}`, `GET /api/offers/{id}/attachments/{attachmentID}/file`, `GET/POST /api/offers/{id}/contacts`, `PATCH/DELETE /api/offers/{id}/contacts/{contactID}`, `GET /api/offers/{id}/snapshot-diff`, `POST /api/offers/{id}/merge`, `POST /api/offers/{id}/split` |
 | documents | `GET /api/documents`, `GET /api/documents/{sha256}/file` |
+| statistics | `GET /api/stats/journey` |
 | events | `GET/POST /api/offers/{id}/events`, `PATCH/DELETE /api/offers/{id}/events/{eventID}` |
 | notes | `GET/POST /api/notes`, `GET/PATCH/DELETE /api/notes/{id}` |
 | companies | `GET/POST /api/companies`, `GET/PATCH/DELETE /api/companies/{id}`, `POST /api/companies/{id}/merge` |
@@ -552,6 +553,31 @@ disabled rules report `ok`. The offers list loads the rules once per
 request and computes each row; the detail and single-offer responses use
 the same helper.
 
+### Application journey projection (`internal/db`, `internal/api`)
+
+`GET /api/stats/journey?from=&to=` returns the application cohort and each
+offer's ordered milestones. Nothing is stored: `db.LoadJourneyCohort`
+picks complete offers with application evidence — a `state_changes.to_state`
+in the applied-or-later set, or a `cv_sent`/`interview`/`offer`/`rejected`/
+`ghosted` event — and loads their events and state history in two grouped
+queries. Hidden offers stay in; incomplete offers are excluded.
+
+`db.BuildJourney` merges the rows by `(occurred_at, id)` and maps them to
+milestones: stages from `state_changes`, `cv_sent` → `applied`, `offer` →
+`offer`, `rejected`/`ghosted` → `negative`, `interview` events → round `k`,
+and contact events ignored. A transition into `interview` supplies round
+`k` only when no event defines that episode, so a hand-set interview is
+round 1 and reopening continues the count. Adjacent repeats collapse. A
+journey with no `applied` milestone and a `message_received` before its
+first application milestone is prefixed with `inbound`; a journey that
+already starts at `saved` keeps `saved` as its entrance, and any other
+first stage gets `none`. `from` keeps only offers whose first application
+milestone is on or after the start of that local day, and `to` caps
+milestones at the end of its local day. Round numbers are assigned before
+the cap, so a range can show round 3 without round 2. A malformed date or
+`from > to` is `400 validation_failed`. The projection is pure and writes
+nothing.
+
 ## Offer merge and split (`internal/db`)
 
 An explicit offer merge (`POST /api/offers/{id}/merge`) moves every
@@ -623,11 +649,11 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 |---|---|
 | `App.tsx` | application shell wiring, document title for list routes, source loading, sequential scan helpers (single source and batch), auto-dismissing toast stack with an optional inline action (Undo), routing, connection banner |
 | `health.ts` | `useConnectionIssue` probes `GET /api/health` on start, on `pageshow` and when the tab becomes visible; `connectionMessage` turns a refused host into the address to open plus the `--allow-host` hint, and any other failure into a "not responding" notice |
-| `components/Shell.tsx` | persistent full-width header (brand mark and right-aligned controls: a source-repository icon link and the theme control) plus left sidebar navigation in a full-height column with a sticky inner nav; maps the current route to the active section and renders the Incomplete pending count |
+| `components/Shell.tsx` | persistent full-width header (brand mark and right-aligned controls: a source-repository icon link and the theme control) plus left sidebar navigation in a full-height column with a sticky inner nav; every entry shows a decorative icon beside its label, maps the current route to the active section, and renders the Incomplete pending count |
 | `brand.ts`, `components/BrandMark.tsx` | shared radar-mark geometry; the header mark follows the active palette through CSS variables |
 | `title.ts` | route labels and `useDocumentTitle`; detail pages own their entity title |
 | `favicon.ts` | runtime SVG favicon with the application-state badges, plus the link writer and `useOfferFavicon` |
-| `router.ts` | hash routing (`#/`, `#/offers`, `#/incomplete`, `#/sources`, `#/interview-prep`, `#/settings`, `#/offers/:id`, `#/companies/:id`) plus helpers to read and `replaceState` the current route's query string. `useRoute` re-reads the hash when it subscribes and on `pageshow`, so a change that lands during startup or a back/forward-cache restore is applied without another click; a query rewrite alone does not remount the page |
+| `router.ts` | hash routing (`#/`, `#/offers`, `#/incomplete`, `#/sources`, `#/documents`, `#/interview-prep`, `#/journey`, `#/settings`, `#/offers/:id`, `#/companies/:id`) plus helpers to read and `replaceState` the current route's query string. `useRoute` re-reads the hash when it subscribes and on `pageshow`, so a change that lands during startup or a back/forward-cache restore is applied without another click; a query rewrite alone does not remount the page |
 | `api.ts` | typed fetch wrapper and API error mapping |
 | `pages/Dashboard.tsx` | Applications section (`has_application`, `sort=recent_event`) with one default-off `Hide closed applications` toggle (`closed=1`; sends the explicit non-negative state set when on) whose label reports the closed/total count from two `limit=1` count-only requests, a staleness badge and an interview tally badge per row, a Refresh button that fans out over the enabled sources behind the visible applications, and a Saved section (`application_state=saved`, `sort=saved`) with no filter |
 | `pages/OffersPage.tsx` | full offers table: one compact toolbar with a search input (leading icon, inline clear button, visually hidden label), an inline "Include descriptions" checkbox, a compact company combobox, a `Filters (N)` toggle, a text `Reset filters` action and the columns icon at the far right, a collapsed advanced panel grouped as Status (application, offer, hidden), Remote (policy, acceptance) and Affinity (minimum title/location), removable active-filter chips derived from the view, row hide with optimistic removal and toast Undo, header-click server sorting (including `title_affinity`/`location_affinity`), per-page selector and pagination, and a header "Add offer" button that opens the manual import dialog (URL fetch-and-prefill plus manual fields). There is no Sort select: the column headers are the only sort control, and `Reset filters` keeps the sort |
@@ -637,7 +663,9 @@ React 19 + TypeScript built by Vite. Source in `web/src`:
 | `pages/OfferPage.tsx` | orchestrator of the offer detail: loads the detail, owns every editor/dialog/form state and passes data and callbacks to the section components in `pages/offer/`. It composes a full-width identity header (editable states/location, title, title/location affinity badges with grouped reasons, remote policy and staleness badges in one wrapping row, location/remote/first-seen/version metadata on a secondary line, hide/unhide action with toast Undo, a hidden marker, merge/split actions), a collapsed description panel directly below it (version count, last update and one-line preview in the summary; version navigation, on-demand diff and Add/Edit manual save through the shared Edit/View editor inside), a collapsed Links & duplicates panel (provenance cards, duplicate suggestions dismissed per candidate or all at once into `localStorage`, split controls, and a merge picker that marks candidates with their sources and preselects the first), then the timeline with backdating, inline event editing and message event labels, a second compact state-history timeline (from → to pills, source, effective/recorded date, previous-stage duration, current-stage age), notes with event pin, bidirectional note↔event cues (pinned-note badge scrolls to and highlights the event; an event's note-count marker expands its pinned notes inline), a collapsed documents panel (file count in the summary) that lists each attached PDF with kind, size, pages and the three labelled dates, filters the list by kind when more than one kind is attached, downloads a file, detaches it after confirmation, and reveals a one-row upload control (kind select, styled picker that becomes a removable filename chip, upload disabled until a file is chosen) through `+ Add another` or by default when the offer has no document, and a contacts panel that lists each person with role and a safe link, adds a contact, edits it inline and deletes it after confirmation. The sections sit on a 12-column `.section-grid`: the page reads the saved Offer page template from `layout/offerTemplate.ts`, keeps the identity header first, and maps each visible template section to its component in the stored order with its span, initial collapse and visibility; every section stacks at 900px and collapse/visibility continue to apply. The location badge tooltip groups reasons by alternative, marks the winner with its value and policy, lists unmapped text and names whether the score came from the location or the description fallback |
 | `pages/offer/` | presentational sections of the offer detail, each a plain props-in component with an `id` matching the layout registry and a `collapsed` initial state: `OfferHeader` (identity, state form, header actions), `OfferDescription` (`description`), `OfferLinks` (`links`, provenance, duplicate suggestions and split controls), `OfferTimeline` (`timeline`), `OfferStateHistory` (`state-history`), `OfferNotes` (`notes`), `OfferContacts` (`contacts`), `OfferDocuments` (`documents`, a collapsed panel with the file count in the summary); `ClampedText` renders a four-line note preview with a measured `Show more`/`Show less` toggle (character-count fallback when no layout is available); `utils.ts` holds the shared hostname/source-summary helpers and the per-offer duplicate dismissal storage |
 | `pages/DocumentsPage.tsx` | read-only Documents aggregate: one card per stored file with its intrinsic PDF metadata, first upload time, download link and every referencing offer (title link, company, kind, attach time); kind filters count distinct files by the kinds their references carry, so a file used with two kinds appears under both; no upload, rename or delete action |
-| `components/icons.tsx` | dependency-free inline SVG event-type, action and theme icons (system, light, dark) |
+| `pages/JourneyPage.tsx` | the Your journey page: range control (`from`, `to`, explicit All), explanatory note while a start date narrows the cohort, Flow/Counts tablist and URL persistence of `view`/`from`/`to`; owns the shared day cursor (`day`, `playing`, `speed`) with play/pause/replay, a scrubber, 1×/2×/4× speeds, a polite date announcement, no autoplay, a stopped clock and finished picture on a range change, and a cursor-preserving stop on a view switch |
+| `pages/journey/` | pure journey projections and views: `graph.ts` builds the fixed node ladder (None, Saved, Applied, `Interview 1..N`, Negative, Offer, Accepted, Turned down, plus Inbound only when used) and aggregated hops with reachability and reach counts; `counts.ts` projects each offer's current stage at the cursor into one bar per node without None/Inbound; `clock.ts` adds/diffs local calendar days and builds the inclusive end-of-day cursor; `JourneyFlow.tsx` renders the SVG map with edge width from hop count and greyed unreached nodes; `JourneyCounts.tsx` renders the shared-scale HTML bars and started-applications caption |
+| `components/icons.tsx` | dependency-free inline SVG event-type, action, sidebar-section and theme icons (system, light, dark) |
 | `pages/CompanyPage.tsx` | one two-column header block: company identity (including its attested keys), actions and possible-duplicate banner on the left, company notes (list, new-note form, add/delete) on the right; a separate offers panel below with URL-restored substring search, server-side sorting, per-page selector and pagination. The grid collapses at 900px (same breakpoint as `.detail-columns`) |
 | `pages/SettingsPage.tsx` | edits the default search profile in six tabs (Profile, Title terms, Places, Remote, Tracking, Layout) with one shared form state and one Save, plus a Tracking tab with its own Save for per-state age clocks and warning/stale thresholds (client-side non-negative/integer/warn≤stale validation) and a Layout tab that edits the Offer page template (drag or Move up/down, width span, collapse and visibility, immediate `localStorage` persistence, Reset to default with confirmation); the active tab lives in `tab=<id>` in the hash query and the old `location`/`description` ids open Places. Name/labels and the 3/5 bucket scale are on Profile, title terms on Title terms (bucket plus numeric weight), the shared place tree on Places with one `fit` value column, inherited values shown muted with their ancestor, explicit values editable and clearable through icon buttons, add/rename/delete controls and per-place alias editing (aliases save immediately), a confirmation for leaf deletes and a children refusal, a caret that collapses a subtree and persists the collapsed ids in `localStorage`, an `Add under` menu limited to parents whose kind accepts a child, a non-blocking hint when a child is weaker than its parent, and the plain-language explanation of employment fit, inheritance, deeper-is-stronger, the affinity-only effect and the eligibility caveat; remote policy checkboxes on Remote, and the eight age rules on Tracking. Validation switches to the first offending tab and marks every invalid tab. It is a display/edit layer: the API computes affinity and staleness |
 | `pages/InterviewPrepPage.tsx` | personal interview FAQ grouped into category sections, with an empty-answer cue, native HTML5 drag-and-drop for entries and sections (persisting `display_order`/`category` through PATCH; section order in `localStorage`), per-entry Edit/Delete, and an Add/Edit modal with a category dropdown and the shared Edit/View answer editor |
@@ -659,8 +687,11 @@ hold a source-repository icon link (`GithubIcon` in
 `rel="noreferrer"`. The sidebar
 column paints the full page height; its inner nav is sticky under the
 header and scrolls on its own when the viewport is short. Offer and
-company detail routes highlight Offers, and the Documents route highlights
-Documents. At `max-width: 900px` the sidebar
+company detail routes highlight Offers, the Documents route highlights
+Documents, and the journey route highlights Your journey. Every entry
+renders a `NavIcon` beside its label; the icon is `aria-hidden`, the link's
+accessible name is the label, and the Incomplete count stays a description
+so it does not change that name. At `max-width: 900px` the sidebar
 becomes a horizontal scrollable nav row below the header while the header
 controls stay visible. `App.tsx` keeps data and scan state and passes the
 current route and incomplete count to the shell.
@@ -789,6 +820,20 @@ supports only headings, bold, italic, inline code, fenced code blocks and
 lists, and returns React text nodes instead of HTML, so raw HTML in an
 answer is shown literally and never executed. Delete goes through the
 shared `ConfirmDialog`.
+
+The journey page (`#/journey`) reads `GET /api/stats/journey` and keeps
+its range and selected view in the hash query (`view=flow|counts`, `from`,
+`to`). `pages/journey/graph.ts` folds the cohort's milestones into a fixed
+node set and aggregated hops; `JourneyFlow` draws it as inline SVG whose
+edge width follows the hop count, greying nodes that nothing reaches.
+`pages/journey/counts.ts` puts each offer in the stage it holds at the
+cursor and draws one bar per node (no None or Inbound bar) on a shared
+scale, with a caption reporting started applications. `JourneyPage` owns
+the shared clock: it opens at `to`, never autoplays, advances one day per
+second at 1× (2×/4× faster), stops at `to`, and supports pause, replay and
+a scrubber. A range change stops playback at the new finished picture; a
+view switch keeps the cursor and stops playback. Milestones are bucketed by
+their local calendar day, matching the endpoint's local-day range bounds.
 
 The Sources header owns "Refresh all"; the sidebar only navigates and the
 application header carries the brand and its controls. The

@@ -83,6 +83,11 @@ This replaces the earlier "no `LICENSE`" deviation. The OpenSpec change
 `add-license-and-agent-skill` is implemented through task group 5 and
 archived; its `agent-skill` and `licensing` capabilities live under
 `openspec/specs/`, and the `docs/SPEC.md` section 12 pointers resolve.
+The OpenSpec change `application-journey-insights` is implemented through
+task group 8: `GET /api/stats/journey` derives per-offer milestones from
+state history and events at read time, and the `#/journey` page renders a
+flow map and current-stage counts from one shared day clock. It is not
+archived yet; archiving is the remaining workflow step.
 Open items and deliberate limitations remain in the known-gaps table
 below.
 
@@ -1675,6 +1680,76 @@ Done criteria (all met):
 | The count counts events, not interview rounds | a loop logged as three events shows three bars; the event description carries the label and no round entity is introduced |
 | Existing offers are not backfilled | a stored state is user data; the transition applies on the next event the user records |
 
+## Application journey insights — DONE
+
+OpenSpec change `application-journey-insights`, implemented through task
+group 8. No schema change, migration or data rewrite: milestones are
+derived on every read, so no database backup was needed for the change.
+It is not archived yet; archiving is the remaining workflow step.
+
+Done criteria (all met):
+- [x] `internal/db/journey.go` loads the complete offers with application
+  evidence (applied-or-later state history or a `cv_sent`/`interview`/
+  `offer`/`rejected`/`ghosted` event), keeps hidden offers, and groups the
+  cohort's events and state history in two queries with table-driven
+  coverage for cohort membership, ordering, rounds, reopening, manual
+  interviews and the inbound rule.
+- [x] `GET /api/stats/journey?from=&to=` returns `{cohort, offers}` with
+  `id`, `title`, `company` and ordered `{at, kind, round?, cause?}`
+  milestones. Dates are `YYYY-MM-DD` in the server's local zone (`from` is
+  the start, `to` the end of its day), `to` defaults to now, a malformed
+  date or `from > to` is `400 validation_failed`, and an empty cohort is
+  `200` with `[]`.
+- [x] `#/journey` exists with a `Your journey` sidebar entry between
+  Interview prep and Settings, a route title, a range control with an
+  explicit All option, a note shown only while `from` is set, a Flow/Counts
+  tablist and URL persistence of `view`/`from`/`to`.
+- [x] The Flow view is a fixed-layout SVG map with every state node,
+  `Interview 1..N` from the range's highest round, a smaller dashed
+  `Inbound` node only when used, hop aggregation with width from volume,
+  bypass edges, no edge for an unseen transition, and greyed unreached
+  nodes. Each node exposes its label and reaching count and the map has a
+  textual summary.
+- [x] The Counts view has one bar per state and round node (no `None` or
+  `Inbound` bar), shares one scale, keeps bars fixed and greyed until the
+  stage first holds an offer, and captions started applications.
+- [x] One clock drives both views: finished picture on open, no autoplay,
+  play/pause/replay, one day per second at 1× with 1×/2×/4×, a scrubber, a
+  polite date announcement, a stop at `to`, a cursor-preserving stop on a
+  view switch, and a reset to the new finished picture on a range change.
+- [x] Every sidebar entry shows a decorative `aria-hidden` icon; the link's
+  accessible name stays its label and the Incomplete count is a
+  description. The collapsed row keeps icons and labels on one line.
+- [x] `go build ./...`, `go vet ./...`, `go test ./...`, `npm test` (289
+  tests) and `npm run build` pass; `openspec validate
+  application-journey-insights --strict` is valid; docs and changelog are
+  current.
+
+### Verification against the local database
+
+The UI-embedded binary was run against a copy of the local database
+(`/tmp/opencode/jobwatch-check.db`, 23 applications). `GET
+/api/stats/journey?to=2026-12-12` returned all 23. The four contact-first
+candidates stay inbound: 1609 and 1980 render
+`Inbound → Interview 1 → Negative`, 4628 renders `Inbound → Interview 1`,
+and 4754 renders `Inbound → Saved → Interview 1`. Offer 1609's detail
+payload records `message_received` contacts, an `interview` event on
+2026-11-12 and a `rejected` event on 2026-11-18 with a `none → negative`
+history row; cutting at `to=2026-11-15` drops the negative milestone while
+keeping the interview, as designed. The SPA index is served from the
+embedded UI at the same address.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| The entrance milestone carries the first milestone's time | every API milestone reports an effective time; `Inbound` has no event of its own, and playback needs a day for it |
+| Inbound requires a `message_received` before the first application milestone | inferring it from "no applied stage" would label a hand-moved saved offer inbound; the contact keeps the label honest |
+| Counts bars hold the current stage at the cursor, not cumulative reach | the spec compares them while the cursor moves; a rejection must shrink the state it left and grow Negative |
+| The node set is fixed at the range's `Interview 1..N` throughout playback | a growing ladder would make the map jump every round; unreached rungs stay greyed instead |
+| Empty-before-start uses the earliest milestone day when `from` is unset | the whole cohort's history is the range; only an explicit `from` starts playback earlier |
+| The whole map and counts projections run client-side | the cohort is small, the views need per-day distribution and hover drill-down, and a cached server aggregate would go stale on event edits |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1726,4 +1801,6 @@ Done criteria (all met):
 | PDF metadata can be unknown | §9 | Open, by design. `/Info` values inside a compressed object stream are not decompressed, so title/author/dates/page count may be null while the file itself is stored and downloadable. The UI shows "Unknown" rather than guessing |
 | No document re-tagging, renaming or version history | §9 | By design. A document's kind/filename belong to one attachment; detaching and re-uploading is the way to change them. Two exports with different bytes are separate documents, which is the point of keeping the exact file sent |
 | Stored documents are not scanned for malware | §9 | By design for a local single-user tool. Downloads are always forced attachments with `nosniff` and never rendered inline |
+| Journey coverage depends on recorded evidence | §9 | By design after OpenSpec change `application-journey-insights`: the cohort and milestones come from `state_changes` and application events; an offer with neither is excluded, and nothing is backfilled. A manual interview without events is round 1 |
+| No duration statistics on the journey page | §9 | By design for the initial change: the map and counts show volume and per-day movement, not median days per stage. The derived milestones would support a later duration view without a schema change |
 | CI has no linter, coverage gate or dependency bot | — | Open by design after OpenSpec change `ci-and-hooks`, which fixed F-03's build/vet/test/type-check/vulnerability/secret gap. `golangci-lint`, a coverage threshold and Dependabot/Renovate remain deferred to a later change; the workflow uses major-tag action pins until then |

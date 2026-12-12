@@ -26,6 +26,8 @@ Everything runs on your machine:
   remote-policy terms; affinity is computed whenever an offer is read.
 - **Applications** — offer and application states, timeline, notes, state
   history and staleness badges.
+- **Your journey** — a derived flow map and current-stage counts of every
+  application, filtered by date and replayable day by day.
 - **Documents** — attach the CV, cover letter or other PDF to an offer.
 - **Interview prep** — a personal FAQ with markdown answers.
 - **Single file** — embedded UI, one SQLite database, no Docker and no
