@@ -99,7 +99,12 @@ describe('JourneyPage', () => {
     const { container } = render(<JourneyPage />)
 
     expect(await screen.findByText('No applications in this range.')).toBeTruthy()
+    // The tablist is hidden with its panel, so aria-controls never dangles;
+    // the range controls stay available to widen the cohort.
+    expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.queryByRole('tabpanel')).toBeNull()
+    expect(screen.getByLabelText('From')).toBeTruthy()
+    expect(screen.getByLabelText('To')).toBeTruthy()
     expect(container.querySelector('svg')).toBeNull()
     expect(container.querySelector('.journey-bars')).toBeNull()
   })

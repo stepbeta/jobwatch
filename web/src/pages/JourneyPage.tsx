@@ -138,6 +138,9 @@ export function JourneyPage() {
 
   const cohort = data?.cohort ?? 0
   const empty = data !== null && cohort === 0
+  // The tablist and its panel appear together: a tab never points at a
+  // missing panel while loading or when the range has no applications.
+  const hasPanel = data !== null && !empty
 
   return (
     <div className="page">
@@ -184,30 +187,32 @@ export function JourneyPage() {
             to include earlier applications.
           </p>
         )}
-        <div className="segmented journey-view-tabs" role="tablist" aria-label="Journey view">
-          <button
-            type="button"
-            role="tab"
-            id={FLOW_TAB_ID}
-            aria-controls={PANEL_ID}
-            className={view === 'flow' ? 'active' : undefined}
-            aria-selected={view === 'flow'}
-            onClick={() => changeView('flow')}
-          >
-            Flow
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id={COUNTS_TAB_ID}
-            aria-controls={PANEL_ID}
-            className={view === 'counts' ? 'active' : undefined}
-            aria-selected={view === 'counts'}
-            onClick={() => changeView('counts')}
-          >
-            Counts
-          </button>
-        </div>
+        {hasPanel && (
+          <div className="segmented journey-view-tabs" role="tablist" aria-label="Journey view">
+            <button
+              type="button"
+              role="tab"
+              id={FLOW_TAB_ID}
+              aria-controls={PANEL_ID}
+              className={view === 'flow' ? 'active' : undefined}
+              aria-selected={view === 'flow'}
+              onClick={() => changeView('flow')}
+            >
+              Flow
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id={COUNTS_TAB_ID}
+              aria-controls={PANEL_ID}
+              className={view === 'counts' ? 'active' : undefined}
+              aria-selected={view === 'counts'}
+              onClick={() => changeView('counts')}
+            >
+              Counts
+            </button>
+          </div>
+        )}
       </section>
 
       {error && <div className="error-box">{error}</div>}
@@ -256,7 +261,7 @@ export function JourneyPage() {
         </section>
       )}
 
-      {data && !empty && (
+      {hasPanel && (
         <section
           className="journey-view"
           data-view={view}
