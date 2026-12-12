@@ -21,6 +21,13 @@
   (`to`), with an explicit All option; Flow/Counts tabs and the range
   persist in the URL, and a range with no applications shows an
   explanatory empty state.
+- The Flow view draws the cohort as a fixed SVG map: every state node is
+  present, interview rounds stack upward (`Interview 1..N` from the range's
+  highest round), and the smaller dashed `Inbound` node appears only for
+  contact-first applications. Hops are aggregated across offers, edge width
+  grows with the number of hops, bypasses such as `None → Applied` are
+  drawn, and unreached nodes are greyed. Each node carries its label and
+  reaching count, and a textual summary lists reached and unreached nodes.
 
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 

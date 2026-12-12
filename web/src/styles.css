@@ -2718,6 +2718,130 @@ details.panel > summary > .section-head {
   gap: 10px;
 }
 
-.journey-summary {
+.journey-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-map-summary {
   margin: 0;
+}
+
+.journey-map-scroll {
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.journey-map-svg {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+}
+
+.journey-edge {
+  stroke: var(--border);
+  stroke-linecap: round;
+}
+
+.journey-arrow {
+  fill: var(--border);
+}
+
+.journey-node circle {
+  stroke-width: 2;
+}
+
+.journey-node-count {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.journey-node-label {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.kind-none circle {
+  fill: var(--panel-alt);
+  stroke: var(--muted);
+}
+
+.kind-none .journey-node-count {
+  fill: var(--muted);
+}
+
+.kind-saved circle,
+.kind-interview circle {
+  fill: var(--amber-bg);
+  stroke: var(--amber);
+}
+
+.kind-saved .journey-node-count,
+.kind-interview .journey-node-count {
+  fill: var(--amber);
+}
+
+.kind-applied circle {
+  fill: var(--blue-bg);
+  stroke: var(--accent);
+}
+
+.kind-applied .journey-node-count {
+  fill: var(--accent);
+}
+
+.kind-offer circle,
+.kind-accepted circle {
+  fill: var(--green-bg);
+  stroke: var(--green);
+}
+
+.kind-offer .journey-node-count,
+.kind-accepted .journey-node-count {
+  fill: var(--green);
+}
+
+.kind-turned_down circle {
+  fill: var(--panel-alt);
+  stroke: var(--border);
+}
+
+.kind-turned_down .journey-node-count {
+  fill: var(--text);
+}
+
+.kind-negative circle {
+  fill: var(--red-bg);
+  stroke: var(--red);
+}
+
+.kind-negative .journey-node-count {
+  fill: var(--red);
+}
+
+.kind-inbound circle {
+  fill: var(--panel);
+  stroke: var(--muted);
+  stroke-dasharray: 4 3;
+}
+
+.kind-inbound .journey-node-count {
+  fill: var(--muted);
+}
+
+.journey-node.unreached circle {
+  fill: transparent;
+  stroke: var(--border);
+  stroke-dasharray: 4 3;
+}
+
+.journey-node.unreached .journey-node-count,
+.journey-node.unreached .journey-node-label {
+  fill: var(--muted);
+  opacity: 0.55;
 }

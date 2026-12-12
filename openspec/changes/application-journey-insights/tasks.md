@@ -20,9 +20,9 @@
 
 ## 4. Flow map
 
-- [ ] 4.1 Implement the fixed-layout SVG map: node coordinates derived from the range's round count, every state node always present, `Interview 1..N` per reached round, `Negative` sink, `Offer`/`Accepted`/`Turned down` on the right and the smaller dashed `Inbound` node only when the cohort has an inbound offer
-- [ ] 4.2 Implement hop aggregation and edge rendering with width from hop count, including bypass edges (for example `None` to `Applied`) and no edge for an unseen transition; verify with component tests over a fixture cohort that assert the drawn edges and the greyed set
-- [ ] 4.3 Verify accessibility: each node exposes its label and reaching count as text, and the map has a textual summary; test with the component test library
+- [x] 4.1 Implement the fixed-layout SVG map: node coordinates derived from the range's round count, every state node always present, `Interview 1..N` per reached round, `Negative` sink, `Offer`/`Accepted`/`Turned down` on the right and the smaller dashed `Inbound` node only when the cohort has an inbound offer
+- [x] 4.2 Implement hop aggregation and edge rendering with width from hop count, including bypass edges (for example `None` to `Applied`) and no edge for an unseen transition; verify with component tests over a fixture cohort that assert the drawn edges and the greyed set
+- [x] 4.3 Verify accessibility: each node exposes its label and reaching count as text, and the map has a textual summary; test with the component test library
 
 ## 5. Counts view
 
