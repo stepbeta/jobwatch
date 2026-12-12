@@ -220,13 +220,23 @@ textarea {
 .sidebar a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 6px 10px;
   border-left: 3px solid transparent;
   border-radius: var(--radius);
   color: var(--muted);
   font-weight: 500;
+}
+
+.nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nav-icon {
+  flex: none;
 }
 
 .sidebar a:hover {
@@ -243,6 +253,7 @@ textarea {
 }
 
 .nav-count {
+  margin-left: auto;
   min-width: 20px;
   padding: 0 6px;
   border-radius: 999px;

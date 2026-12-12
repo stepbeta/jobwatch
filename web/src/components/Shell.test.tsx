@@ -59,6 +59,38 @@ describe('Shell', () => {
     }
   })
 
+  it('shows a decorative icon beside every label and keeps the label as the accessible name', () => {
+    renderShell({ name: 'dashboard' }, 2)
+    const nav = screen.getByRole('navigation', { name: 'Sections' })
+
+    for (const label of [
+      'Dashboard',
+      'Offers',
+      'Incomplete',
+      'Sources',
+      'Documents',
+      'Interview prep',
+      'Your journey',
+      'Settings',
+    ]) {
+      const link = within(nav).getByRole('link', { name: label })
+      const icon = link.querySelector('svg.nav-icon')
+      expect(icon).toBeTruthy()
+      expect(icon?.getAttribute('aria-hidden')).toBe('true')
+      expect(icon?.getAttribute('focusable')).toBe('false')
+    }
+  })
+
+  it('places Your journey between Interview prep and Settings', () => {
+    renderShell({ name: 'journey' })
+    const nav = screen.getByRole('navigation', { name: 'Sections' })
+    const labels = within(nav)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('aria-label'))
+    expect(labels.indexOf('Your journey')).toBe(labels.indexOf('Interview prep') + 1)
+    expect(labels.indexOf('Settings')).toBe(labels.indexOf('Your journey') + 1)
+  })
+
   it('links every section to its route', () => {
     renderShell({ name: 'dashboard' })
     const nav = screen.getByRole('navigation', { name: 'Sections' })

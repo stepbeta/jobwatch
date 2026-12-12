@@ -36,8 +36,8 @@
 
 ## 7. Sidebar icons
 
-- [ ] 7.1 Add one decorative inline SVG per sidebar entry in `icons.tsx` (`aria-hidden`, `currentColor`), render it beside each label with the count badge after the label, and adjust the sidebar CSS so the collapsed row layout still fits
-- [ ] 7.2 Verify with `Shell.test.tsx` that every entry shows an icon, that the accessible name is the label alone and that `Your journey` sits between Interview prep and Settings
+- [x] 7.1 Add one decorative inline SVG per sidebar entry in `icons.tsx` (`aria-hidden`, `currentColor`), render it beside each label with the count badge after the label, and adjust the sidebar CSS so the collapsed row layout still fits
+- [x] 7.2 Verify with `Shell.test.tsx` that every entry shows an icon, that the accessible name is the label alone and that `Your journey` sits between Interview prep and Settings
 
 ## 8. Integration check
 

@@ -38,6 +38,11 @@
   pause, replay and a scrubber work in either view. The cursor stops at
   `to`, switching views keeps the day but stops playback, changing the
   range resets to the new finished picture, and nothing autoplays.
+- Every sidebar entry now shows a decorative inline icon beside its label
+  (`currentColor`, hidden from assistive technology), so each link's
+  accessible name stays its label; the pending Incomplete count is exposed
+  as a description. The collapsed horizontal sidebar keeps the icons and
+  labels on one line.
 
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 
