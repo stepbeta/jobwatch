@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { JourneyPage } from './JourneyPage'
 import { api } from '../api'
-import type { JourneyOffer } from '../types'
+import { fmtLocalDay } from '../format'
+import { journeyOffer, localNoon as at } from '../test/journey'
 
 vi.mock('../api', () => ({
   api: {
@@ -11,16 +12,15 @@ vi.mock('../api', () => ({
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }))
 
-const offer: JourneyOffer = {
-  id: 1,
-  title: 'Site Reliability Engineer',
-  company: 'Acme',
-  milestones: [
-    { at: '2026-11-01T10:00:00Z', kind: 'applied' },
-    { at: '2026-11-02T10:00:00Z', kind: 'interview', round: 1 },
-    { at: '2026-11-03T10:00:00Z', kind: 'negative', cause: 'rejected' },
-  ],
-}
+// One application that dies after round 1 and one that waits, applied on a
+// later day, so the picture grows across the range and its last two days
+// carry no milestone.
+const rejected = journeyOffer(1, [
+  { at: at('2026-11-01'), kind: 'applied' },
+  { at: at('2026-11-02'), kind: 'interview', round: 1 },
+  { at: at('2026-11-03'), kind: 'negative', cause: 'rejected' },
+])
+const waiting = journeyOffer(2, [{ at: at('2026-11-04'), kind: 'applied' }])
 
 async function flush(): Promise<void> {
   await act(async () => {
@@ -38,11 +38,29 @@ function slider(): HTMLInputElement {
   return screen.getByLabelText('Journey day') as HTMLInputElement
 }
 
+function storySVG(container: HTMLElement): Element | null {
+  return container.querySelector('.journey-story-svg')
+}
+
+function segments(container: HTMLElement): number {
+  return container.querySelectorAll('.journey-ribbon').length
+}
+
+function progress(container: HTMLElement): string | null {
+  return container.querySelector('.journey-story-progress')?.textContent ?? null
+}
+
+function tick(milliseconds: number): void {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds)
+  })
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
-  vi.mocked(api.getJourney).mockResolvedValue({ cohort: 1, offers: [offer] })
-  window.location.hash = '#/journey?from=2026-11-01&to=2026-11-03'
+  vi.mocked(api.getJourney).mockResolvedValue({ cohort: 2, offers: [rejected, waiting] })
+  window.location.hash = '#/journey?from=2026-11-01&to=2026-11-05'
 })
 
 afterEach(() => {
@@ -53,47 +71,73 @@ describe('JourneyPage playback', () => {
   it('opens on the finished picture and never autoplays', async () => {
     const { container } = await renderPage()
 
-    expect(container.querySelector('.journey-story-svg')).toBeTruthy()
-    expect(slider().value).toBe('2')
+    expect(storySVG(container)).toBeTruthy()
+    expect(slider().value).toBe('4')
     expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy()
+    expect(segments(container)).toBe(3)
+    // The progress line belongs to a partial picture only.
+    expect(progress(container)).toBeNull()
   })
 
-  it('replays from the first day and stops at the range end', async () => {
-    await renderPage()
+  it('replays from the first day and ends on the static picture', async () => {
+    const { container } = await renderPage()
+    const finished = storySVG(container)?.innerHTML
 
     fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
     expect(slider().value).toBe('0')
     expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
+    expect(segments(container)).toBe(0)
+    expect(progress(container)).toBe(
+      `1 of 2 applications drawn by ${fmtLocalDay('2026-11-01')}`,
+    )
 
-    act(() => {
-      vi.advanceTimersByTime(1000)
+    const drawn = [1, 2, 3, 3]
+    drawn.forEach((expected, index) => {
+      tick(1000)
+      expect(slider().value).toBe(String(index + 1))
+      expect(segments(container)).toBe(expected)
     })
-    expect(slider().value).toBe('1')
 
-    act(() => {
-      vi.advanceTimersByTime(1000)
-    })
-    expect(slider().value).toBe('2')
     expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy()
+    expect(progress(container)).toBeNull()
+    expect(storySVG(container)?.innerHTML).toBe(finished)
   })
 
-  it('stops playback and moves to the new finished picture on a range change', async () => {
-    await renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
-    act(() => {
-      vi.advanceTimersByTime(1000)
-    })
-    expect(slider().value).toBe('1')
+  it('leaves a day with no milestone unchanged and unskipped', async () => {
+    const { container } = await renderPage()
 
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-04' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    tick(3000)
+    expect(slider().value).toBe('3')
+    const withEveryMilestone = storySVG(container)?.innerHTML
+    expect(progress(container)).toBe(`2 of 2 applications drawn by ${fmtLocalDay('2026-11-04')}`)
+
+    // 5 November carries no milestone: the cursor moves, the drawing does not.
+    tick(1000)
+    expect(slider().value).toBe('4')
+    expect(storySVG(container)?.innerHTML).toBe(withEveryMilestone)
+    expect(progress(container)).toBeNull()
+  })
+
+  it('stops playback and resets to the new finished picture on a range change', async () => {
+    const { container } = await renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    tick(1000)
+    expect(slider().value).toBe('1')
+    expect(progress(container)).not.toBeNull()
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-06' } })
     await flush()
 
-    expect(slider().value).toBe('3')
+    expect(slider().value).toBe('5')
     expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy()
-    act(() => {
-      vi.advanceTimersByTime(3000)
-    })
-    expect(slider().value).toBe('3')
+    expect(progress(container)).toBeNull()
+    expect(segments(container)).toBe(3)
+
+    tick(3000)
+    expect(slider().value).toBe('5')
+    expect(segments(container)).toBe(3)
   })
 
   it('advances one day per tick at the chosen speed and supports scrubbing', async () => {
@@ -102,9 +146,7 @@ describe('JourneyPage playback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
     fireEvent.click(screen.getByRole('button', { name: '4×' }))
 
-    act(() => {
-      vi.advanceTimersByTime(250)
-    })
+    tick(250)
     expect(slider().value).toBe('1')
 
     fireEvent.change(slider(), { target: { value: '0' } })

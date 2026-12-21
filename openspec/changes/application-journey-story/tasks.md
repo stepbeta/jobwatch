@@ -18,7 +18,7 @@
 
 ## 4. Playback reveal
 
-- [ ] 4.1 Wire the existing day cursor to the reveal: draw each ribbon's prefix up to the cursor, keep the static picture as the finished picture, add the progress line only before the range end, keep band counts fixed, and leave a day with no milestones unchanged and unskipped; verify with updated `JourneyPage.playback.test.tsx` tests for replay from the finished picture, an empty day, the final step matching the static SVG, and a range change resetting to the new finished picture
+- [x] 4.1 Wire the existing day cursor to the reveal: draw each ribbon's prefix up to the cursor, keep the static picture as the finished picture, add the progress line only before the range end, keep band counts fixed, and leave a day with no milestones unchanged and unskipped; verify with updated `JourneyPage.playback.test.tsx` tests for replay from the finished picture, an empty day, the final step matching the static SVG, and a range change resetting to the new finished picture
 
 ## 5. Remove the abandoned views
 

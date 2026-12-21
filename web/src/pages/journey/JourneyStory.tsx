@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { fmtLocalDay } from '../../format'
+import { fmtLocalDay, localDay } from '../../format'
 import type { JourneyOffer } from '../../types'
 import { milestoneDay } from './clock'
 import {
   STORY_UNIT,
   buildStory,
   outcomeLabel,
+  revealStops,
   type JourneyStory,
   type StoryBand,
   type StoryBandKind,
@@ -15,7 +16,9 @@ import {
 
 // The figure is drawn from buildStory alone: this component only paints the
 // bands, the fixed slots and the ribbons it is given. Hover and focus share
-// one selection, so the detail panel and the dimming always agree.
+// one selection, so the detail panel and the dimming always agree. The
+// optional cursor truncates each ribbon's stop list; it never moves a
+// coordinate or a band count, so the finished picture is the static one.
 const HIT_STROKE = 12
 
 const OUTCOME_KINDS: StoryBandKind[] = [
@@ -76,8 +79,8 @@ function polyline(points: Point[]): string {
   return parts.join(' ')
 }
 
-function ribbonPoints(ribbon: StoryRibbon): Point[] {
-  return ribbon.inlet === null ? ribbon.stops : [ribbon.inlet, ...ribbon.stops]
+function ribbonPoints(ribbon: StoryRibbon, stops: StoryStop[]): Point[] {
+  return ribbon.inlet === null ? stops : [ribbon.inlet, ...stops]
 }
 
 function bandBaseline(band: StoryBand): number {
@@ -139,7 +142,17 @@ function linkState(active: number | null, id: number): string {
   return active === id ? ' active' : ' dimmed'
 }
 
-export function JourneyStory({ offers, endDay }: { offers: JourneyOffer[]; endDay: string }) {
+export function JourneyStory({
+  offers,
+  endDay,
+  through,
+}: {
+  offers: JourneyOffer[]
+  endDay: string
+  // through is the inclusive playback cursor: a ribbon is drawn up to the
+  // last stop dated on or before it. Omitted, the whole story is drawn.
+  through?: Date
+}) {
   const story = useMemo(() => buildStory(offers, endDay), [offers, endDay])
   const [active, setActive] = useState<number | null>(null)
   const selected = useMemo(
@@ -148,12 +161,28 @@ export function JourneyStory({ offers, endDay }: { offers: JourneyOffer[]; endDa
   )
   const bottom = useMemo(() => bandBottom(story), [story])
 
+  const cursorDay = through === undefined ? null : localDay(through)
+  // drawn counts the ribbons that already have a dated stop, so the progress
+  // line describes the picture without re-laying it out.
+  const drawn = useMemo(() => {
+    if (through === undefined) return story.cohort
+    return story.ribbons.filter((ribbon) => revealStops(ribbon, through).length > 0).length
+  }, [story, through])
+  const partial = cursorDay !== null && cursorDay < story.endDay
+
   const select = (id: number) => setActive(id)
   const clear = () => setActive(null)
 
   return (
     <div className="journey-story">
       <p className="sr-only journey-story-summary">{storySummary(story)}</p>
+      {partial && (
+        <p className="muted journey-story-progress" aria-live="polite">
+          {drawn} of {story.cohort}{' '}
+          {story.cohort === 1 ? 'application' : 'applications'} drawn by{' '}
+          {fmtLocalDay(cursorDay)}
+        </p>
+      )}
       <div className="journey-story-scroll">
         <svg
           className="journey-story-svg"
@@ -214,57 +243,64 @@ export function JourneyStory({ offers, endDay }: { offers: JourneyOffer[]; endDa
           </g>
 
           <g className="journey-story-ribbons">
-            {story.ribbons.map((ribbon) => (
-              <a
-                key={ribbon.id}
-                className={`journey-ribbon-link${linkState(active, ribbon.id)}`}
-                href={`#/offers/${ribbon.id}`}
-                data-ribbon={ribbon.id}
-                aria-label={ribbonLabel(ribbon)}
-                tabIndex={0}
-                onMouseEnter={() => select(ribbon.id)}
-                onMouseLeave={clear}
-                onFocus={() => select(ribbon.id)}
-                onBlur={clear}
-                onClick={(event) => {
-                  // The page routes on the hash; setting it here keeps
-                  // activation working for an SVG link.
-                  event.preventDefault()
-                  window.location.hash = `#/offers/${ribbon.id}`
-                }}
-              >
-                {ribbon.inlet !== null && (
-                  <path
-                    className="journey-ribbon-inlet"
-                    d={polyline([ribbon.inlet, ribbon.stops[0]])}
-                    fill="none"
-                  />
-                )}
-                {ribbon.stops.slice(1).map((stop, index) => {
-                  const from = ribbon.stops[index]
-                  return (
+            {story.ribbons.map((ribbon) => {
+              // The reveal is a prefix of the fixed stop list: a ribbon with
+              // no dated stop yet is not drawn, but its column keeps its
+              // skeleton, label and count.
+              const stops = through === undefined ? ribbon.stops : revealStops(ribbon, through)
+              if (stops.length === 0) return null
+              return (
+                <a
+                  key={ribbon.id}
+                  className={`journey-ribbon-link${linkState(active, ribbon.id)}`}
+                  href={`#/offers/${ribbon.id}`}
+                  data-ribbon={ribbon.id}
+                  aria-label={ribbonLabel(ribbon)}
+                  tabIndex={0}
+                  onMouseEnter={() => select(ribbon.id)}
+                  onMouseLeave={clear}
+                  onFocus={() => select(ribbon.id)}
+                  onBlur={clear}
+                  onClick={(event) => {
+                    // The page routes on the hash; setting it here keeps
+                    // activation working for an SVG link.
+                    event.preventDefault()
+                    window.location.hash = `#/offers/${ribbon.id}`
+                  }}
+                >
+                  {ribbon.inlet !== null && (
                     <path
-                      key={`${from.column}-${stop.column}`}
-                      className={`journey-ribbon kind-${paletteFor(ribbon, stop)}${outcomeClass(
-                        stop.kind,
-                      )}`}
-                      d={polyline([from, stop])}
+                      className="journey-ribbon-inlet"
+                      d={polyline([ribbon.inlet, stops[0]])}
                       fill="none"
-                      strokeWidth={STORY_UNIT}
-                      strokeLinecap="butt"
                     />
-                  )
-                })}
-                <path
-                  className="journey-ribbon-hit"
-                  d={polyline(ribbonPoints(ribbon))}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={HIT_STROKE}
-                  strokeLinecap="butt"
-                />
-              </a>
-            ))}
+                  )}
+                  {stops.slice(1).map((stop, index) => {
+                    const from = stops[index]
+                    return (
+                      <path
+                        key={`${from.column}-${stop.column}`}
+                        className={`journey-ribbon kind-${paletteFor(ribbon, stop)}${outcomeClass(
+                          stop.kind,
+                        )}`}
+                        d={polyline([from, stop])}
+                        fill="none"
+                        strokeWidth={STORY_UNIT}
+                        strokeLinecap="butt"
+                      />
+                    )
+                  })}
+                  <path
+                    className="journey-ribbon-hit"
+                    d={polyline(ribbonPoints(ribbon, stops))}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={HIT_STROKE}
+                    strokeLinecap="butt"
+                  />
+                </a>
+              )
+            })}
           </g>
 
           <g className="journey-story-labels">

@@ -3,7 +3,7 @@ import { api, errorMessage } from '../api'
 import { fmtLocalDay, localDay } from '../format'
 import { currentRouteQuery, replaceRouteQuery } from '../router'
 import type { JourneyResponse } from '../types'
-import { addDays, daysBetween, milestoneDay } from './journey/clock'
+import { addDays, daysBetween, endOfDay, milestoneDay } from './journey/clock'
 import { JourneyStory } from './journey/JourneyStory'
 
 const SPEEDS = [1, 2, 4] as const
@@ -77,6 +77,9 @@ export function JourneyPage() {
   const span = Math.max(0, daysBetween(firstDay, lastDay))
   const dayIndex = Math.min(span, Math.max(0, daysBetween(firstDay, day)))
   const cursorDay = addDays(firstDay, dayIndex)
+  // The cursor is an inclusive end-of-day instant, so the finished picture
+  // and the static render are the same code path.
+  const through = useMemo(() => endOfDay(cursorDay), [cursorDay])
 
   // A new range stops playback and shows the new range's finished picture.
   useEffect(() => {
@@ -219,7 +222,7 @@ export function JourneyPage() {
 
       {hasPanel && (
         <section className="panel journey-view" aria-label="Journey story">
-          <JourneyStory offers={data.offers} endDay={endDay} />
+          <JourneyStory offers={data.offers} endDay={endDay} through={through} />
         </section>
       )}
     </div>

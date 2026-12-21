@@ -9,6 +9,7 @@ import {
   localNoon as at,
   referenceCohort,
 } from '../../test/journey'
+import { endOfDay } from './clock'
 import { JourneyStory } from './JourneyStory'
 
 const reference = referenceCohort()
@@ -264,5 +265,38 @@ describe('JourneyStory interaction', () => {
     expect(summary?.textContent).toContain('Waiting (6)')
     expect(summary?.textContent).toContain('Rejected (12)')
     expect(summary?.textContent).toContain('Unrecorded (3)')
+  })
+})
+
+describe('JourneyStory reveal', () => {
+  it('draws the prefix dated on or before the cursor and reports progress', () => {
+    const { container } = render(
+      <JourneyStory
+        offers={reference}
+        endDay={JOURNEY_END_DAY}
+        through={endOfDay('2026-11-09')}
+      />,
+    )
+
+    // Applications whose first stop is still in the future are not drawn.
+    expect(container.querySelector('[data-ribbon="10"]')).toBeNull()
+    expect(segmentClasses(container, 8)).toHaveLength(1)
+    // The counts stay the range's counts while the picture is partial.
+    expect(texts(container, '.journey-gate-count')).toEqual(['19', '9', '4', '0'])
+    expect(texts(container, '.journey-band-count')).toEqual(['0', '0', '6', '12', '2', '3'])
+
+    const progress = container.querySelector('.journey-story-progress')
+    expect(progress?.getAttribute('aria-live')).toBe('polite')
+    expect(progress?.textContent).toBe(
+      `9 of 23 applications drawn by ${fmtLocalDay('2026-11-09')}`,
+    )
+  })
+
+  it('shows no progress line on the finished picture', () => {
+    const { container } = renderStory()
+
+    expect(container.querySelector('.journey-story-progress')).toBeNull()
+    expect(segmentClasses(container, 8)).toHaveLength(3)
+    expect(segmentClasses(container, 10).at(-1)).toContain('journey-outcome-rejected')
   })
 })
