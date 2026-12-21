@@ -166,6 +166,8 @@ export interface JourneyStory {
   ribbons: StoryRibbon[]
   width: number
   height: number
+  // Top edge of the band area; the space above it holds the column labels.
+  top: number
   // Left edge of the band labels, in the gutter after the today line.
   labelX: number
 }
@@ -309,8 +311,13 @@ function bandLabel(kind: StoryBandKind, round: number | null): string {
     case 'offer':
       return STAGE_LABELS.offer
     default:
-      return OUTCOME_LABELS[kind]
+      return outcomeLabel(kind)
   }
+}
+
+// outcomeLabel is the printed name of a journey's terminal outcome.
+export function outcomeLabel(outcome: JourneyOutcome): string {
+  return OUTCOME_LABELS[outcome]
 }
 
 // buildStory lays the cohort out once. endDay is the range end the page
@@ -441,6 +448,7 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
     ribbons,
     width: todayX + LABEL_GUTTER,
     height: Math.max(spineHeight, outcomeHeight) + TOP_MARGIN + BOTTOM_MARGIN,
+    top: TOP_MARGIN,
     labelX: todayX + LABEL_OFFSET,
   }
 }

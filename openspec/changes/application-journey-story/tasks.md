@@ -8,9 +8,9 @@
 
 ## 2. Story rendering
 
-- [ ] 2.1 Render the SVG figure: spine gates with their labels and counts, the zero `Offer`/`Accepted`/`Turned down` lanes, the today line labelled with the range end, and the outcome bands with their labels; verify with a component test that every band prints its count with nothing focused and that the zero tail is present and greyed
-- [ ] 2.2 Render one stroked ribbon per application with the palette class of the stage it enters, a 12px transparent hit stroke, and the dashed inbound inlet only when the cohort has an inbound application; verify with a component test that 23 applications produce 23 ribbon links, that the inlet is absent without inbound, and that each stage and sink class consumes its `--journey-*` variable
-- [ ] 2.3 Add hover and keyboard focus: highlight one ribbon, dim the rest, fill the detail panel (company, title, applied or inbound date, each round date, outcome date or silent days), restore on leave/blur, and open `#/offers/:id` on activation; verify with a component test for hover, focus, blur and link activation, and that the detail is announced through a polite live region while a visually hidden summary lists the cohort and band counts
+- [x] 2.1 Render the SVG figure: spine gates with their labels and counts, the zero `Offer`/`Accepted`/`Turned down` lanes, the today line labelled with the range end, and the outcome bands with their labels; verify with a component test that every band prints its count with nothing focused and that the zero tail is present and greyed
+- [x] 2.2 Render one stroked ribbon per application with the palette class of the stage it enters, a 12px transparent hit stroke, and the dashed inbound inlet only when the cohort has an inbound application; verify with a component test that 23 applications produce 23 ribbon links, that the inlet is absent without inbound, and that each stage and sink class consumes its `--journey-*` variable
+- [x] 2.3 Add hover and keyboard focus: highlight one ribbon, dim the rest, fill the detail panel (company, title, applied or inbound date, each round date, outcome date or silent days), restore on leave/blur, and open `#/offers/:id` on activation; verify with a component test for hover, focus, blur and link activation, and that the detail is announced through a polite live region while a visually hidden summary lists the cohort and band counts
 
 ## 3. Page integration
 

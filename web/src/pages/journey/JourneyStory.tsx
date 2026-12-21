@@ -1,0 +1,341 @@
+import { useMemo, useState } from 'react'
+import { fmtLocalDay } from '../../format'
+import type { JourneyOffer } from '../../types'
+import { milestoneDay } from './clock'
+import {
+  STORY_UNIT,
+  buildStory,
+  outcomeLabel,
+  type JourneyStory,
+  type StoryBand,
+  type StoryBandKind,
+  type StoryRibbon,
+  type StoryStop,
+} from './story'
+
+// The figure is drawn from buildStory alone: this component only paints the
+// bands, the fixed slots and the ribbons it is given. Hover and focus share
+// one selection, so the detail panel and the dimming always agree.
+const HIT_STROKE = 12
+
+const OUTCOME_KINDS: StoryBandKind[] = [
+  'accepted',
+  'turned_down',
+  'waiting',
+  'rejected',
+  'ghosted',
+  'unrecorded',
+]
+
+interface Point {
+  x: number
+  y: number
+}
+
+// paletteFor is the per-state colour token of the band a segment enters: the
+// stage it moves into, the sink it dies in, or — for a waiting tail — the
+// stage it waits in.
+function paletteFor(ribbon: StoryRibbon, stop: StoryStop): string {
+  switch (stop.kind) {
+    case 'applied':
+    case 'interview':
+    case 'offer':
+    case 'accepted':
+    case 'turned_down':
+      return stop.kind
+    case 'rejected':
+    case 'ghosted':
+      return 'negative'
+    case 'unrecorded':
+      return 'none'
+    case 'waiting':
+      if (ribbon.lastStageID === 'applied') return 'applied'
+      if (ribbon.lastStageID === 'offer') return 'offer'
+      if (ribbon.lastStageID !== null) return 'interview'
+      return 'none'
+  }
+}
+
+// outcomeClass marks the segment that enters an outcome band, so a sink's
+// texture and the waiting tail can be styled without relying on colour.
+function outcomeClass(kind: StoryBandKind): string {
+  return OUTCOME_KINDS.includes(kind) ? ` journey-outcome-${kind}` : ''
+}
+
+// polyline joins two points with a cubic that leaves and arrives
+// horizontally, so stacked ribbons read as one alluvial.
+function polyline(points: Point[]): string {
+  if (points.length === 0) return ''
+  const parts = [`M ${points[0].x} ${points[0].y}`]
+  for (let index = 1; index < points.length; index++) {
+    const from = points[index - 1]
+    const to = points[index]
+    const midX = (from.x + to.x) / 2
+    parts.push(`C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`)
+  }
+  return parts.join(' ')
+}
+
+function ribbonPoints(ribbon: StoryRibbon): Point[] {
+  return ribbon.inlet === null ? ribbon.stops : [ribbon.inlet, ...ribbon.stops]
+}
+
+function bandBaseline(band: StoryBand): number {
+  return band.y + band.height / 2 + 4
+}
+
+// bandBottom is the lowest edge any band reaches, so the today line spans the
+// picture without guessing at the bottom margin.
+function bandBottom(story: JourneyStory): number {
+  const spine = story.columns.map((column) => column.band.y + column.band.height)
+  const outcomes = story.outcome.bands.map((band) => band.y + band.height)
+  return Math.max(...spine, ...outcomes)
+}
+
+// entranceFact is the date the detail prints first: the applied date, the
+// inbound entrance, or the first dated stop of a hand-moved journey.
+function entranceFact(ribbon: StoryRibbon): string {
+  if (ribbon.appliedDay !== null) return `Applied ${fmtLocalDay(ribbon.appliedDay)}`
+  if (ribbon.inboundDay !== null) return `Inbound ${fmtLocalDay(ribbon.inboundDay)}`
+  const first = ribbon.stops[0]
+  return first.at === null ? 'No dated entrance' : `Entered ${fmtLocalDay(milestoneDay(first.at))}`
+}
+
+function outcomeFact(ribbon: StoryRibbon): string {
+  if (ribbon.outcome === 'waiting') {
+    const days = ribbon.silentDays === 1 ? '1 silent day' : `${ribbon.silentDays} silent days`
+    return `${outcomeLabel('waiting')} · ${days}`
+  }
+  const label = outcomeLabel(ribbon.outcome)
+  return ribbon.outcomeDay === null ? label : `${label} ${fmtLocalDay(ribbon.outcomeDay)}`
+}
+
+function roundFact(round: StoryRibbon['rounds'][number]): string {
+  return `Interview ${round.round} · ${fmtLocalDay(round.day)}`
+}
+
+// ribbonLabel is the accessible name: every fact the detail panel prints.
+function ribbonLabel(ribbon: StoryRibbon): string {
+  const facts = [
+    entranceFact(ribbon),
+    ...ribbon.rounds.map((round) => `Interview ${round.round} on ${fmtLocalDay(round.day)}`),
+    outcomeFact(ribbon),
+  ]
+  return `${ribbon.company}, ${ribbon.title}: ${facts.join(', ')}`
+}
+
+// storySummary is the textual picture assistive technology gets instead of
+// reading the SVG labels: the cohort and the count of every band.
+function storySummary(story: JourneyStory): string {
+  const applications = story.cohort === 1 ? 'application' : 'applications'
+  const bands = [...story.columns.map((column) => column.band), ...story.outcome.bands]
+  return `${story.cohort} ${applications}. ${bands
+    .map((band) => `${band.label} (${band.count})`)
+    .join(', ')}.`
+}
+
+function linkState(active: number | null, id: number): string {
+  if (active === null) return ''
+  return active === id ? ' active' : ' dimmed'
+}
+
+export function JourneyStory({ offers, endDay }: { offers: JourneyOffer[]; endDay: string }) {
+  const story = useMemo(() => buildStory(offers, endDay), [offers, endDay])
+  const [active, setActive] = useState<number | null>(null)
+  const selected = useMemo(
+    () => (active === null ? null : (story.ribbons.find((ribbon) => ribbon.id === active) ?? null)),
+    [active, story],
+  )
+  const bottom = useMemo(() => bandBottom(story), [story])
+
+  const select = (id: number) => setActive(id)
+  const clear = () => setActive(null)
+
+  return (
+    <div className="journey-story">
+      <p className="sr-only journey-story-summary">{storySummary(story)}</p>
+      <div className="journey-story-scroll">
+        <svg
+          className="journey-story-svg"
+          role="group"
+          aria-label="Application journey story"
+          viewBox={`0 0 ${story.width} ${story.height}`}
+        >
+          <g className="journey-story-bands">
+            {story.columns.map((column) => (
+              <g
+                key={column.id}
+                className={`journey-gate${column.band.zero ? ' zero' : ''}`}
+                data-gate={column.id}
+                data-count={column.count}
+              >
+                <line
+                  className="journey-gate-line"
+                  x1={column.x}
+                  y1={column.band.y}
+                  x2={column.x}
+                  y2={column.band.y + column.band.height}
+                />
+              </g>
+            ))}
+            {story.outcome.bands.map((band) => (
+              <g
+                key={band.id}
+                className={`journey-band${band.zero ? ' zero' : ''}`}
+                data-band={band.id}
+                data-count={band.count}
+              >
+                {band.zero ? (
+                  <line
+                    className="journey-band-lane"
+                    x1={story.outcome.x}
+                    y1={band.y + band.height / 2}
+                    x2={story.outcome.todayX}
+                    y2={band.y + band.height / 2}
+                  />
+                ) : (
+                  <rect
+                    className="journey-band-fill"
+                    x={story.outcome.x}
+                    y={band.y}
+                    width={story.outcome.todayX - story.outcome.x}
+                    height={band.height}
+                  />
+                )}
+              </g>
+            ))}
+            <line
+              className="journey-today-line"
+              x1={story.outcome.todayX}
+              y1={story.top}
+              x2={story.outcome.todayX}
+              y2={bottom}
+            />
+          </g>
+
+          <g className="journey-story-ribbons">
+            {story.ribbons.map((ribbon) => (
+              <a
+                key={ribbon.id}
+                className={`journey-ribbon-link${linkState(active, ribbon.id)}`}
+                href={`#/offers/${ribbon.id}`}
+                data-ribbon={ribbon.id}
+                aria-label={ribbonLabel(ribbon)}
+                tabIndex={0}
+                onMouseEnter={() => select(ribbon.id)}
+                onMouseLeave={clear}
+                onFocus={() => select(ribbon.id)}
+                onBlur={clear}
+                onClick={(event) => {
+                  // The page routes on the hash; setting it here keeps
+                  // activation working for an SVG link.
+                  event.preventDefault()
+                  window.location.hash = `#/offers/${ribbon.id}`
+                }}
+              >
+                {ribbon.inlet !== null && (
+                  <path
+                    className="journey-ribbon-inlet"
+                    d={polyline([ribbon.inlet, ribbon.stops[0]])}
+                    fill="none"
+                  />
+                )}
+                {ribbon.stops.slice(1).map((stop, index) => {
+                  const from = ribbon.stops[index]
+                  return (
+                    <path
+                      key={`${from.column}-${stop.column}`}
+                      className={`journey-ribbon kind-${paletteFor(ribbon, stop)}${outcomeClass(
+                        stop.kind,
+                      )}`}
+                      d={polyline([from, stop])}
+                      fill="none"
+                      strokeWidth={STORY_UNIT}
+                      strokeLinecap="butt"
+                    />
+                  )
+                })}
+                <path
+                  className="journey-ribbon-hit"
+                  d={polyline(ribbonPoints(ribbon))}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth={HIT_STROKE}
+                  strokeLinecap="butt"
+                />
+              </a>
+            ))}
+          </g>
+
+          <g className="journey-story-labels">
+            {story.columns.map((column) => (
+              <g key={column.id} className="journey-gate-labels">
+                <text
+                  className="journey-gate-label"
+                  x={column.x}
+                  y={story.top - 26}
+                  textAnchor="middle"
+                >
+                  {column.label}
+                </text>
+                <text
+                  className="journey-gate-count"
+                  x={column.x}
+                  y={story.top - 10}
+                  textAnchor="middle"
+                >
+                  {column.count}
+                </text>
+              </g>
+            ))}
+            <text
+              className="journey-today-label"
+              x={story.outcome.todayX + 4}
+              y={story.top - 26}
+              textAnchor="start"
+            >
+              {fmtLocalDay(story.endDay)}
+            </text>
+            {story.outcome.bands.map((band) => (
+              <g key={band.id} className="journey-band-labels">
+                <text
+                  className="journey-band-label"
+                  x={story.labelX}
+                  y={bandBaseline(band)}
+                >
+                  {band.label}
+                </text>
+                <text
+                  className="journey-band-count"
+                  x={story.width - 12}
+                  y={bandBaseline(band)}
+                  textAnchor="end"
+                >
+                  {band.count}
+                </text>
+              </g>
+            ))}
+          </g>
+        </svg>
+      </div>
+
+      <div className="journey-story-detail" role="status" aria-live="polite">
+        {selected === null ? (
+          <p className="muted">Hover or focus a ribbon to see the application.</p>
+        ) : (
+          <>
+            <p className="journey-story-company muted">{selected.company}</p>
+            <p className="journey-story-title">{selected.title}</p>
+            <ul className="journey-story-facts">
+              <li>{entranceFact(selected)}</li>
+              {selected.rounds.map((round) => (
+                <li key={round.round}>{roundFact(round)}</li>
+              ))}
+              <li>{outcomeFact(selected)}</li>
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

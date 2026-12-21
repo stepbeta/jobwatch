@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { JourneyMilestone, JourneyOffer } from '../../types'
-import { addDays, endOfDay } from './clock'
+import type { JourneyMilestone } from '../../types'
+import {
+  JOURNEY_END_DAY as END_DAY,
+  journeyOffer,
+  localNoon as at,
+  referenceCohort,
+} from '../../test/journey'
+import { endOfDay } from './clock'
 import {
   STORY_GROUP_GAP,
   STORY_INLET,
@@ -14,23 +20,11 @@ import {
   type StoryRibbon,
 } from './story'
 
-// Fixtures use local noon so every milestone lands on the same calendar day
-// whatever the test machine's zone is; milestoneDay buckets local days.
-function at(day: string): string {
-  return `${day}T12:00:00`
-}
-
-function journey(id: number, milestones: JourneyMilestone[]): JourneyOffer {
-  return { id, title: `Role ${id}`, company: `Company ${id}`, milestones }
-}
-
 function ribbonByID(story: JourneyStory, id: number): StoryRibbon {
   const ribbon = story.ribbons.find((entry) => entry.id === id)
   if (!ribbon) throw new Error(`no ribbon ${id}`)
   return ribbon
 }
-
-const END_DAY = '2026-12-13'
 
 interface DerivationCase {
   name: string
@@ -185,76 +179,19 @@ const derivationCases: DerivationCase[] = [
 
 describe('deriveApplication', () => {
   it('has nothing to draw for a journey with no milestone', () => {
-    expect(deriveApplication(journey(99, []), END_DAY)).toBeNull()
+    expect(deriveApplication(journeyOffer(99, []), END_DAY)).toBeNull()
   })
 
   for (const testCase of derivationCases) {
     it(testCase.name, () => {
-      const got = deriveApplication(journey(1, testCase.milestones), END_DAY)
+      const got = deriveApplication(journeyOffer(1, testCase.milestones), END_DAY)
       expect(got).not.toBeNull()
       expect(got).toMatchObject(testCase.want)
     })
   }
 })
 
-// Reference picture of a synthetic cohort shaped like the local database:
-// 23 applications, 19 applied, 9 at round 1 (5 applied + 4 inbound), 4 at
-// round 2, none at offer; 12 rejected, 2 ghosted, 3 unrecorded, 6 waiting.
-type ReferenceOutcome = 'rejected' | 'ghosted' | 'unrecorded' | 'waiting'
-
-interface ReferenceRow {
-  id: number
-  inbound?: boolean
-  rounds: number
-  outcome: ReferenceOutcome
-  cause?: string
-}
-
-const REFERENCE_ROWS: ReferenceRow[] = [
-  { id: 1, inbound: true, rounds: 1, outcome: 'rejected' },
-  { id: 2, inbound: true, rounds: 1, outcome: 'ghosted' },
-  { id: 3, inbound: true, rounds: 1, outcome: 'waiting' },
-  { id: 4, inbound: true, rounds: 1, outcome: 'unrecorded', cause: 'migration' },
-  { id: 5, rounds: 2, outcome: 'rejected' },
-  { id: 6, rounds: 2, outcome: 'rejected' },
-  { id: 7, rounds: 2, outcome: 'ghosted' },
-  { id: 8, rounds: 2, outcome: 'waiting' },
-  { id: 9, rounds: 1, outcome: 'waiting' },
-  { id: 10, rounds: 0, outcome: 'rejected' },
-  { id: 11, rounds: 0, outcome: 'rejected' },
-  { id: 12, rounds: 0, outcome: 'rejected' },
-  { id: 13, rounds: 0, outcome: 'rejected' },
-  { id: 14, rounds: 0, outcome: 'rejected' },
-  { id: 15, rounds: 0, outcome: 'rejected' },
-  { id: 16, rounds: 0, outcome: 'rejected' },
-  { id: 17, rounds: 0, outcome: 'rejected' },
-  { id: 18, rounds: 0, outcome: 'rejected' },
-  { id: 19, rounds: 0, outcome: 'unrecorded', cause: 'manual' },
-  { id: 20, rounds: 0, outcome: 'unrecorded', cause: 'scan' },
-  { id: 21, rounds: 0, outcome: 'waiting' },
-  { id: 22, rounds: 0, outcome: 'waiting' },
-  { id: 23, rounds: 0, outcome: 'waiting' },
-]
-
-function referenceJourney(row: ReferenceRow): JourneyOffer {
-  const start = addDays('2026-11-01', row.id - 1)
-  const milestones: JourneyMilestone[] = row.inbound
-    ? [{ at: at(start), kind: 'inbound' }]
-    : [
-        { at: at(start), kind: 'none' },
-        { at: at(start), kind: 'applied' },
-      ]
-  for (let round = 1; round <= row.rounds; round++) {
-    milestones.push({ at: at(addDays(start, round)), kind: 'interview', round })
-  }
-  if (row.outcome !== 'waiting') {
-    const cause = row.outcome === 'unrecorded' ? (row.cause ?? 'manual') : row.outcome
-    milestones.push({ at: at(addDays(start, row.rounds + 1)), kind: 'negative', cause })
-  }
-  return journey(row.id, milestones)
-}
-
-const referenceOffers = REFERENCE_ROWS.map(referenceJourney)
+const referenceOffers = referenceCohort()
 const reference = buildStory(referenceOffers, END_DAY)
 
 describe('buildStory bands', () => {
@@ -302,7 +239,7 @@ describe('buildStory bands', () => {
 
   it('adds one interview band per round the range reaches and no more', () => {
     const oneRound = buildStory(
-      [journey(1, [{ at: at('2026-11-02'), kind: 'applied' }])],
+      [journeyOffer(1, [{ at: at('2026-11-02'), kind: 'applied' }])],
       END_DAY,
     )
     expect(oneRound.columns.map((column) => column.id)).toEqual(['applied', 'offer'])
@@ -310,7 +247,7 @@ describe('buildStory bands', () => {
 
     const twoRounds = buildStory(
       [
-        journey(1, [
+        journeyOffer(1, [
           { at: at('2026-11-02'), kind: 'applied' },
           { at: at('2026-11-03'), kind: 'interview', round: 2 },
         ]),
@@ -465,12 +402,12 @@ describe('revealStops', () => {
 describe('the inbound entrance', () => {
   const story = buildStory(
     [
-      journey(1, [
+      journeyOffer(1, [
         { at: at('2026-11-02'), kind: 'inbound' },
         { at: at('2026-11-03'), kind: 'interview', round: 1 },
         { at: at('2026-11-09'), kind: 'negative', cause: 'rejected' },
       ]),
-      journey(2, [
+      journeyOffer(2, [
         { at: at('2026-11-04'), kind: 'inbound' },
         { at: at('2026-11-05'), kind: 'negative', cause: 'rejected' },
       ]),
