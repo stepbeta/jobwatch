@@ -45,7 +45,7 @@ describe('JourneyPage', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Only offers whose journey started on or after/)).toBeNull(),
     )
-    expect(window.location.hash).toBe('#/journey?view=flow')
+    expect(window.location.hash).toBe('#/journey')
     await waitFor(() => expect(api.getJourney).toHaveBeenLastCalledWith({ from: '', to: '' }))
   })
 
@@ -57,55 +57,47 @@ describe('JourneyPage', () => {
     expect(screen.queryByText(/Only offers whose journey started/)).toBeNull()
   })
 
-  it('persists the range in the URL', async () => {
+  it('persists the range in the URL and nothing else', async () => {
     respond()
     render(<JourneyPage />)
 
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-10' } })
-    await waitFor(() =>
-      expect(window.location.hash).toBe('#/journey?view=flow&from=2026-11-10'),
-    )
+    await waitFor(() => expect(window.location.hash).toBe('#/journey?from=2026-11-10'))
 
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-20' } })
     await waitFor(() =>
-      expect(window.location.hash).toBe('#/journey?view=flow&from=2026-11-10&to=2026-11-20'),
+      expect(window.location.hash).toBe('#/journey?from=2026-11-10&to=2026-11-20'),
     )
   })
 
-  it('opens the counts view from a deep link and persists a view switch', async () => {
+  it('renders the story as its only view and ignores a stale view parameter', async () => {
     window.location.hash = '#/journey?view=counts'
     respond()
     render(<JourneyPage />)
 
-    const counts = await screen.findByRole('tab', { name: 'Counts' })
-    const flow = screen.getByRole('tab', { name: 'Flow' })
-    expect(counts.getAttribute('aria-selected')).toBe('true')
-    expect(flow.getAttribute('aria-selected')).toBe('false')
-    expect(window.location.hash).toBe('#/journey?view=counts')
-
-    const panel = screen.getByRole('tabpanel')
-    expect(counts.getAttribute('aria-controls')).toBe(panel.id)
-    expect(flow.getAttribute('aria-controls')).toBe(panel.id)
-    expect(panel.getAttribute('aria-labelledby')).toBe(counts.id)
-
-    await userEvent.click(flow)
-    await waitFor(() => expect(window.location.hash).toBe('#/journey?view=flow'))
-    expect(flow.getAttribute('aria-selected')).toBe('true')
-    expect(panel.getAttribute('aria-labelledby')).toBe(flow.id)
+    expect(await screen.findByRole('group', { name: 'Application journey story' })).toBeTruthy()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('tabpanel')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByText('Counts')).toBeNull()
+    expect(screen.queryByText('Flow')).toBeNull()
+    // The stale parameter is dropped instead of being carried forward.
+    await waitFor(() => expect(window.location.hash).toBe('#/journey'))
   })
 
-  it('renders an empty state without a graph or bars', async () => {
+  it('renders an empty state without a chart', async () => {
     respond({ cohort: 0, offers: [] })
     const { container } = render(<JourneyPage />)
 
     expect(await screen.findByText('No applications in this range.')).toBeTruthy()
-    // The tablist is hidden with its panel, so aria-controls never dangles;
-    // the range controls stay available to widen the cohort.
+    // Nothing points at a missing panel: the range controls stay available
+    // to widen the cohort and no picture is drawn.
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.queryByRole('tabpanel')).toBeNull()
     expect(screen.getByLabelText('From')).toBeTruthy()
     expect(screen.getByLabelText('To')).toBeTruthy()
     expect(container.querySelector('svg')).toBeNull()
-    expect(container.querySelector('.journey-bars')).toBeNull()
+    expect(container.querySelector('.journey-story')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

@@ -1,23 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, errorMessage } from '../api'
 import { fmtLocalDay, localDay } from '../format'
-import { currentRouteQuery, enumParam, replaceRouteQuery } from '../router'
+import { currentRouteQuery, replaceRouteQuery } from '../router'
 import type { JourneyResponse } from '../types'
-import { addDays, daysBetween, endOfDay, milestoneDay } from './journey/clock'
-import { JourneyCounts } from './journey/JourneyCounts'
-import { JourneyFlow } from './journey/JourneyFlow'
+import { addDays, daysBetween, milestoneDay } from './journey/clock'
+import { JourneyStory } from './journey/JourneyStory'
 
-const JOURNEY_VIEWS = ['flow', 'counts'] as const
-type JourneyView = (typeof JOURNEY_VIEWS)[number]
 const SPEEDS = [1, 2, 4] as const
 type Speed = (typeof SPEEDS)[number]
-const FLOW_TAB_ID = 'journey-tab-flow'
-const COUNTS_TAB_ID = 'journey-tab-counts'
-const PANEL_ID = 'journey-tabpanel'
-
-function readView(): JourneyView {
-  return enumParam(currentRouteQuery(), 'view', JOURNEY_VIEWS) ?? 'flow'
-}
 
 function readDay(key: string): string {
   const value = currentRouteQuery().get(key) ?? ''
@@ -25,12 +15,11 @@ function readDay(key: string): string {
 }
 
 // JourneyPage is the read-only view of the application cohort. The range
-// selects the cohort (from) and caps the drawing (to); the view chooses
-// between the flow map and the stage counts. One clock drives both: it opens
-// on the finished picture, never autoplays, and only moves when the user
-// presses Play or scrubs.
+// selects the cohort (from) and caps the drawing (to); the only visualisation
+// is the story. One clock drives its reveal: it opens on the finished
+// picture, never autoplays, and only moves when the user presses Play or
+// scrubs.
 export function JourneyPage() {
-  const [view, setView] = useState<JourneyView>(readView)
   const [from, setFrom] = useState(() => readDay('from'))
   const [to, setTo] = useState(() => readDay('to'))
   const [day, setDay] = useState(() => readDay('to') || localDay())
@@ -40,14 +29,14 @@ export function JourneyPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
-  // Keep the page state in the URL without flooding the history.
+  // Keep the range in the URL without flooding the history. A stale `view`
+  // parameter from the branch's interim state is dropped, not redirected.
   useEffect(() => {
     const params = new URLSearchParams()
-    params.set('view', view)
     if (from) params.set('from', from)
     if (to) params.set('to', to)
     replaceRouteQuery(params)
-  }, [view, from, to])
+  }, [from, to])
 
   useEffect(() => {
     let cancelled = false
@@ -88,7 +77,6 @@ export function JourneyPage() {
   const span = Math.max(0, daysBetween(firstDay, lastDay))
   const dayIndex = Math.min(span, Math.max(0, daysBetween(firstDay, day)))
   const cursorDay = addDays(firstDay, dayIndex)
-  const through = useMemo(() => endOfDay(cursorDay), [cursorDay])
 
   // A new range stops playback and shows the new range's finished picture.
   useEffect(() => {
@@ -119,7 +107,7 @@ export function JourneyPage() {
       setPlaying(false)
       return
     }
-    // Play from the finished map replays from the range's first day; a
+    // Play from the finished picture replays from the range's first day; a
     // pause mid-way resumes where it stopped.
     if (day >= endDay) setDay(firstDay)
     setPlaying(true)
@@ -130,16 +118,10 @@ export function JourneyPage() {
     setDay(addDays(firstDay, index))
   }
 
-  // Switching views stops playback but keeps the cursor.
-  const changeView = (next: JourneyView) => {
-    setPlaying(false)
-    setView(next)
-  }
-
   const cohort = data?.cohort ?? 0
   const empty = data !== null && cohort === 0
-  // The tablist and its panel appear together: a tab never points at a
-  // missing panel while loading or when the range has no applications.
+  // The story appears only once the range has applications, so the panel is
+  // never a frame around an empty picture.
   const hasPanel = data !== null && !empty
 
   return (
@@ -157,7 +139,7 @@ export function JourneyPage() {
         history.
       </p>
 
-      <section className="panel journey-controls" aria-label="Journey range and view">
+      <section className="panel journey-controls" aria-label="Journey range">
         <div className="journey-range">
           <label>
             From
@@ -187,32 +169,6 @@ export function JourneyPage() {
             to include earlier applications.
           </p>
         )}
-        {hasPanel && (
-          <div className="segmented journey-view-tabs" role="tablist" aria-label="Journey view">
-            <button
-              type="button"
-              role="tab"
-              id={FLOW_TAB_ID}
-              aria-controls={PANEL_ID}
-              className={view === 'flow' ? 'active' : undefined}
-              aria-selected={view === 'flow'}
-              onClick={() => changeView('flow')}
-            >
-              Flow
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id={COUNTS_TAB_ID}
-              aria-controls={PANEL_ID}
-              className={view === 'counts' ? 'active' : undefined}
-              aria-selected={view === 'counts'}
-              onClick={() => changeView('counts')}
-            >
-              Counts
-            </button>
-          </div>
-        )}
       </section>
 
       {error && <div className="error-box">{error}</div>}
@@ -229,7 +185,7 @@ export function JourneyPage() {
         </div>
       )}
 
-      {data && !empty && (
+      {hasPanel && (
         <section className="panel journey-playback" aria-label="Playback">
           <button type="button" className="journey-play" onClick={togglePlay}>
             {playing ? 'Pause' : day >= endDay ? 'Replay' : 'Play'}
@@ -262,15 +218,8 @@ export function JourneyPage() {
       )}
 
       {hasPanel && (
-        <section
-          className="journey-view"
-          data-view={view}
-          id={PANEL_ID}
-          role="tabpanel"
-          aria-labelledby={view === 'flow' ? FLOW_TAB_ID : COUNTS_TAB_ID}
-        >
-          {view === 'flow' && <JourneyFlow offers={data.offers} through={through} />}
-          {view === 'counts' && <JourneyCounts offers={data.offers} through={through} />}
+        <section className="panel journey-view" aria-label="Journey story">
+          <JourneyStory offers={data.offers} endDay={endDay} />
         </section>
       )}
     </div>

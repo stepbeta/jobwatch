@@ -14,7 +14,7 @@
 
 ## 3. Page integration
 
-- [ ] 3.1 Rewrite `JourneyPage.tsx` to render the story as its only view: drop the Flow/Counts tablist, the `view` state and the `enumParam` import, keep the range control with `All`, the explanatory note, the cohort count, the empty state and the clock, and persist only `from`/`to` in the URL; verify with updated `JourneyPage.test.tsx` tests for the note, the URL without `view`, a stale `view` parameter being ignored, and the empty state without an SVG
+- [x] 3.1 Rewrite `JourneyPage.tsx` to render the story as its only view: drop the Flow/Counts tablist, the `view` state and the `enumParam` import, keep the range control with `All`, the explanatory note, the cohort count, the empty state and the clock, and persist only `from`/`to` in the URL; verify with updated `JourneyPage.test.tsx` tests for the note, the URL without `view`, a stale `view` parameter being ignored, and the empty state without an SVG
 
 ## 4. Playback reveal
 

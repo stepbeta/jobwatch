@@ -50,57 +50,34 @@ afterEach(() => {
 })
 
 describe('JourneyPage playback', () => {
-  it('opens on the finished picture and plays back to the same picture', async () => {
+  it('opens on the finished picture and never autoplays', async () => {
     const { container } = await renderPage()
-    const staticMap = container.querySelector('.journey-map-svg')?.innerHTML
 
-    // No autoplay: the cursor is already at the end of the range.
+    expect(container.querySelector('.journey-story-svg')).toBeTruthy()
     expect(slider().value).toBe('2')
     expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy()
+  })
+
+  it('replays from the first day and stops at the range end', async () => {
+    await renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
     expect(slider().value).toBe('0')
     expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'Interview 1: 0 applications reached' })).toBeTruthy()
 
     act(() => {
       vi.advanceTimersByTime(1000)
     })
     expect(slider().value).toBe('1')
-    expect(screen.getByRole('img', { name: 'Interview 1: 1 application reached' })).toBeTruthy()
 
     act(() => {
       vi.advanceTimersByTime(1000)
     })
     expect(slider().value).toBe('2')
     expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy()
-    expect(container.querySelector('.journey-map-svg')?.innerHTML).toBe(staticMap)
   })
 
-  it('keeps the cursor but stops playback when the view switches', async () => {
-    const { container } = await renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
-    act(() => {
-      vi.advanceTimersByTime(1000)
-    })
-    expect(slider().value).toBe('1')
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Counts' }))
-
-    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
-    expect(slider().value).toBe('1')
-    const interview = container.querySelector('[data-stage="interview:1"]')
-    expect(interview?.getAttribute('data-count')).toBe('1')
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Flow' }))
-    expect(slider().value).toBe('1')
-    act(() => {
-      vi.advanceTimersByTime(3000)
-    })
-    expect(slider().value).toBe('1')
-  })
-
-  it('stops playback and shows the new finished picture on a range change', async () => {
+  it('stops playback and moves to the new finished picture on a range change', async () => {
     await renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
     act(() => {
@@ -121,6 +98,7 @@ describe('JourneyPage playback', () => {
 
   it('advances one day per tick at the chosen speed and supports scrubbing', async () => {
     await renderPage()
+
     fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
     fireEvent.click(screen.getByRole('button', { name: '4×' }))
 
