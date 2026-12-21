@@ -2743,309 +2743,254 @@ details.panel > summary > .section-head {
   font-weight: 600;
 }
 
-.journey-view-tabs {
-  align-self: flex-start;
-}
-
 .journey-view {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.journey-map {
+/* The story: a fixed alluvial of stage gates, one ribbon per application and
+   the outcome bands at the right edge. Counts are always the range's counts,
+   and the class hooks below are what the palette, the playback and the focus
+   state rely on. */
+.journey-story {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.journey-map-summary {
+.journey-story-summary,
+.journey-story-progress {
   margin: 0;
 }
 
-.journey-map-scroll {
+.journey-story-progress {
+  font-size: 12px;
+}
+
+.journey-story-scroll {
   overflow: auto;
+  max-height: 70vh;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
 }
 
-.journey-map-svg {
+/* The picture keeps its intrinsic size, so one ribbon stays exactly one unit
+   thick and a tall cohort scrolls instead of shrinking. */
+.journey-story-svg {
   display: block;
-  width: 100%;
-  min-width: 720px;
-  height: auto;
 }
 
-.journey-edge {
-  stroke-linecap: round;
+/* Spine gates: the stage column, its label and its count. A gate nobody
+   reached stays as a short dashed lane. */
+.journey-gate-line {
+  stroke: var(--border);
+  stroke-width: 1;
 }
 
-.journey-edge.kind-none {
-  stroke: var(--journey-none);
+.journey-gate.zero .journey-gate-line {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
 }
 
-.journey-edge.kind-saved {
-  stroke: var(--journey-saved);
-}
-
-.journey-edge.kind-applied {
-  stroke: var(--journey-applied);
-}
-
-.journey-edge.kind-interview {
-  stroke: var(--journey-interview);
-}
-
-.journey-edge.kind-offer {
-  stroke: var(--journey-offer);
-}
-
-.journey-edge.kind-accepted {
-  stroke: var(--journey-accepted);
-}
-
-.journey-edge.kind-turned_down {
-  stroke: var(--journey-turned_down);
-}
-
-.journey-edge.kind-negative {
-  stroke: var(--journey-negative);
-}
-
-.journey-arrow {
-  fill: var(--border);
-}
-
-.journey-arrow.kind-none {
-  fill: var(--journey-none);
-}
-
-.journey-arrow.kind-saved {
-  fill: var(--journey-saved);
-}
-
-.journey-arrow.kind-applied {
-  fill: var(--journey-applied);
-}
-
-.journey-arrow.kind-interview {
-  fill: var(--journey-interview);
-}
-
-.journey-arrow.kind-offer {
-  fill: var(--journey-offer);
-}
-
-.journey-arrow.kind-accepted {
-  fill: var(--journey-accepted);
-}
-
-.journey-arrow.kind-turned_down {
-  fill: var(--journey-turned_down);
-}
-
-.journey-arrow.kind-negative {
-  fill: var(--journey-negative);
-}
-
-.journey-node circle {
-  fill: var(--panel);
-  stroke-width: 2;
-}
-
-.journey-node-count {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.journey-node-label {
+.journey-gate-label {
   font-size: 11px;
   fill: var(--muted);
 }
 
-.kind-none circle {
-  stroke: var(--journey-none);
+.journey-gate-count {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text);
 }
 
-.kind-none .journey-node-count,
-.kind-none .journey-node-label {
-  fill: var(--journey-none);
+.journey-gate.zero .journey-gate-count {
+  fill: var(--muted);
 }
 
-.kind-saved circle {
-  stroke: var(--journey-saved);
+/* The range end cuts the picture: a dashed rule at the right edge. */
+.journey-today-line {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
 }
 
-.kind-saved .journey-node-count,
-.kind-saved .journey-node-label {
-  fill: var(--journey-saved);
+.journey-today-label {
+  font-size: 11px;
+  fill: var(--muted);
 }
 
-.kind-applied circle {
-  stroke: var(--journey-applied);
+/* Outcome bands: a tinted lane behind the ribbons. A closed sink ends on a
+   solid 3px cap; the open waiting band has none. */
+.journey-band-fill {
+  fill-opacity: 0.18;
 }
 
-.kind-applied .journey-node-count,
-.kind-applied .journey-node-label {
-  fill: var(--journey-applied);
-}
-
-.kind-interview circle {
-  stroke: var(--journey-interview);
-}
-
-.kind-interview .journey-node-count,
-.kind-interview .journey-node-label {
-  fill: var(--journey-interview);
-}
-
-.kind-offer circle {
-  stroke: var(--journey-offer);
-}
-
-.kind-offer .journey-node-count,
-.kind-offer .journey-node-label {
-  fill: var(--journey-offer);
-}
-
-.kind-accepted circle {
-  stroke: var(--journey-accepted);
-}
-
-.kind-accepted .journey-node-count,
-.kind-accepted .journey-node-label {
+.journey-band.kind-accepted .journey-band-fill {
   fill: var(--journey-accepted);
 }
 
-.kind-turned_down circle {
-  stroke: var(--journey-turned_down);
-}
-
-.kind-turned_down .journey-node-count,
-.kind-turned_down .journey-node-label {
+.journey-band.kind-turned_down .journey-band-fill {
   fill: var(--journey-turned_down);
 }
 
-.kind-negative circle {
-  stroke: var(--journey-negative);
-}
-
-.kind-negative .journey-node-count,
-.kind-negative .journey-node-label {
+.journey-band.kind-negative .journey-band-fill {
   fill: var(--journey-negative);
 }
 
-.kind-inbound circle {
-  fill: var(--panel);
+.journey-band.kind-none .journey-band-fill {
+  fill: var(--journey-none);
+}
+
+.journey-band.kind-waiting .journey-band-fill {
+  fill: var(--muted);
+  fill-opacity: 0.1;
+}
+
+.journey-band-cap {
+  fill: var(--muted);
+}
+
+.journey-band-lane {
   stroke: var(--muted);
-  stroke-dasharray: 4 3;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
 }
 
-.kind-inbound .journey-node-count {
+.journey-band-label {
+  font-size: 11px;
   fill: var(--muted);
 }
 
-.journey-node.unreached circle {
-  fill: transparent;
-  stroke: var(--border);
+.journey-band-count {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+/* Counts take the colour of the band they label. */
+.kind-applied .journey-gate-count,
+.kind-applied .journey-band-count {
+  fill: var(--journey-applied);
+}
+
+.kind-interview .journey-gate-count,
+.kind-interview .journey-band-count {
+  fill: var(--journey-interview);
+}
+
+.kind-offer .journey-gate-count,
+.kind-offer .journey-band-count {
+  fill: var(--journey-offer);
+}
+
+.kind-accepted .journey-gate-count,
+.kind-accepted .journey-band-count {
+  fill: var(--journey-accepted);
+}
+
+.kind-turned_down .journey-gate-count,
+.kind-turned_down .journey-band-count {
+  fill: var(--journey-turned_down);
+}
+
+.kind-negative .journey-gate-count,
+.kind-negative .journey-band-count {
+  fill: var(--journey-negative);
+}
+
+.kind-none .journey-gate-count,
+.kind-none .journey-band-count {
+  fill: var(--journey-none);
+}
+
+/* Ribbons take the colour of the stage they enter. The sink textures are a
+   second cue, so colour is never the only one. */
+.journey-ribbon.kind-applied {
+  stroke: var(--journey-applied);
+}
+
+.journey-ribbon.kind-interview {
+  stroke: var(--journey-interview);
+}
+
+.journey-ribbon.kind-offer {
+  stroke: var(--journey-offer);
+}
+
+.journey-ribbon.kind-accepted {
+  stroke: var(--journey-accepted);
+}
+
+.journey-ribbon.kind-turned_down {
+  stroke: var(--journey-turned_down);
+}
+
+.journey-ribbon.kind-negative {
+  stroke: var(--journey-negative);
+}
+
+.journey-ribbon.kind-none {
+  stroke: var(--journey-none);
+}
+
+.journey-ribbon.journey-outcome-ghosted {
   stroke-dasharray: 4 3;
 }
 
-.journey-node.unreached .journey-node-count,
-.journey-node.unreached .journey-node-label {
-  fill: var(--muted);
-  opacity: 0.55;
+.journey-ribbon.journey-outcome-unrecorded {
+  stroke-dasharray: 1 3;
 }
 
-.journey-counts {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.journey-ribbon-inlet {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
 }
 
-.journey-counts-caption {
-  margin: 0;
+.journey-ribbon-link {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 120ms ease;
 }
 
-.journey-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.journey-ribbon-link.dimmed {
+  opacity: 0.15;
 }
 
-.journey-bar {
-  display: grid;
-  grid-template-columns: 130px 1fr 36px;
-  align-items: center;
-  gap: 10px;
+.journey-ribbon-hit {
+  pointer-events: stroke;
 }
 
-.journey-bar-label {
+.journey-ribbon-link:focus-visible .journey-ribbon-hit {
+  stroke: var(--accent);
+  stroke-opacity: 0.35;
+}
+
+/* The focused application, below the figure. */
+.journey-story-detail {
   font-size: 13px;
 }
 
-.journey-bar-track {
-  height: 16px;
-  border-radius: 999px;
-  background: var(--panel-alt);
-  overflow: hidden;
+.journey-story-detail p {
+  margin: 0;
 }
 
-.journey-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
+.journey-story-title {
+  font-weight: 600;
 }
 
-.journey-bar-count {
+.journey-story-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
   font-size: 12px;
   color: var(--muted);
-  text-align: right;
-}
-
-.journey-bar.kind-saved .journey-bar-fill {
-  background: var(--journey-saved);
-}
-
-.journey-bar.kind-applied .journey-bar-fill {
-  background: var(--journey-applied);
-}
-
-.journey-bar.kind-interview .journey-bar-fill {
-  background: var(--journey-interview);
-}
-
-.journey-bar.kind-offer .journey-bar-fill {
-  background: var(--journey-offer);
-}
-
-.journey-bar.kind-accepted .journey-bar-fill {
-  background: var(--journey-accepted);
-}
-
-.journey-bar.kind-turned_down .journey-bar-fill {
-  background: var(--journey-turned_down);
-}
-
-.journey-bar.kind-negative .journey-bar-fill {
-  background: var(--journey-negative);
-}
-
-.journey-bar.unfilled {
-  opacity: 0.45;
-}
-
-.journey-bar.unfilled .journey-bar-fill {
-  background: var(--border);
-}
-
-@media (max-width: 640px) {
-  .journey-bar {
-    grid-template-columns: 90px 1fr 32px;
-  }
 }
 
 .journey-playback {

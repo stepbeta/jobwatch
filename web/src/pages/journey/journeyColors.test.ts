@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import styles from '../../styles.css?raw'
 
+// Every state keeps a colour of its own in both themes. `saved` stays defined
+// even though the spine has no Saved stage to paint.
 const KINDS = [
   'none',
   'saved',
@@ -10,6 +12,17 @@ const KINDS = [
   'accepted',
   'turned_down',
   'negative',
+] as const
+
+// The story paints a stage, a sink or the waiting tail with these tokens.
+const STORY_KINDS = [
+  'applied',
+  'interview',
+  'offer',
+  'accepted',
+  'turned_down',
+  'negative',
+  'none',
 ] as const
 
 const THEME_BLOCKS = [
@@ -43,33 +56,44 @@ describe('journey state colours', () => {
     }
   })
 
-  it('maps each state kind to its own property in nodes, edges and bars', () => {
-    for (const kind of KINDS) {
-      expect(styles).toMatch(
-        new RegExp(`\\.kind-${kind} circle \\{[^}]*stroke:\\s*var\\(--journey-${kind}\\)`),
-      )
+  it('paints every story ribbon with the variable of the stage it enters', () => {
+    for (const kind of STORY_KINDS) {
       expect(styles).toMatch(
         new RegExp(
-          `\\.kind-${kind} \\.journey-node-count[^{]*\\{[^}]*fill:\\s*var\\(--journey-${kind}\\)`,
+          `\\.journey-ribbon\\.kind-${kind} \\{[^}]*stroke:\\s*var\\(--journey-${kind}\\)`,
         ),
       )
-      expect(styles).toMatch(
-        new RegExp(`\\.journey-edge\\.kind-${kind} \\{[^}]*stroke:\\s*var\\(--journey-${kind}\\)`),
-      )
-    }
-    // There is deliberately no None bar; every other state paints its fill.
-    for (const kind of KINDS.filter((kind) => kind !== 'none')) {
+      // The counts printed on the gates and the outcome bands take the same
+      // variables, so the picture reads without hover or focus.
       expect(styles).toMatch(
         new RegExp(
-          `\\.journey-bar\\.kind-${kind} \\.journey-bar-fill \\{[^}]*background:\\s*var\\(--journey-${kind}\\)`,
+          `\\.kind-${kind} \\.journey-band-count[^{]*\\{[^}]*fill:\\s*var\\(--journey-${kind}\\)`,
+        ),
+      )
+    }
+    // A stage nobody drew is never painted: the spine has no Saved band.
+    expect(styles).not.toContain('.kind-saved')
+  })
+
+  it('gives both negative sinks a texture as well as the colour', () => {
+    for (const [outcome, dash] of [
+      ['ghosted', '4 3'],
+      ['unrecorded', '1 3'],
+    ] as const) {
+      expect(styles).toMatch(
+        new RegExp(
+          `\\.journey-ribbon\\.journey-outcome-${outcome} \\{[^}]*stroke-dasharray:\\s*${dash}`,
         ),
       )
     }
   })
 
   it('leaves Inbound outside the state palette', () => {
-    const inbound = block('.kind-inbound circle {')
-    expect(inbound).not.toContain('--journey-')
-    expect(inbound).toContain('stroke-dasharray')
+    // No inbound colour variable: the inlet is a dashed muted tether.
+    expect(styles).not.toContain('--journey-inbound')
+    const inlet = block('.journey-ribbon-inlet {')
+    expect(inlet).not.toContain('--journey-')
+    expect(inlet).toContain('var(--muted)')
+    expect(inlet).toContain('stroke-dasharray')
   })
 })

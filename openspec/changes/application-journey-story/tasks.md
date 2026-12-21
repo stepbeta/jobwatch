@@ -22,9 +22,9 @@
 
 ## 5. Remove the abandoned views
 
-- [ ] 5.1 Delete `JourneyFlow.tsx`, `JourneyFlow.test.tsx`, `JourneyCounts.tsx`, `JourneyCounts.test.tsx`, `graph.ts` and `counts.ts`; verify no remaining import or reference to them
-- [ ] 5.2 Prune the map and bar rules from `styles.css` (`.journey-map*`, `.journey-edge`, `.journey-arrow`, `.journey-node*`, `.journey-counts*`, `.journey-bar*`, `.journey-view-tabs`) and add the story rules; verify the page still renders and `npm run build` passes
-- [ ] 5.3 Rewrite `journeyColors.test.ts` for the story: one distinct `--journey-*` value per state in both themes, the story classes consuming the applied/interview/offer/accepted/turned_down/negative/none variables, and Inbound still outside the palette; verify `npm test` passes
+- [x] 5.1 Delete `JourneyFlow.tsx`, `JourneyFlow.test.tsx`, `JourneyCounts.tsx`, `JourneyCounts.test.tsx`, `graph.ts` and `counts.ts`; verify no remaining import or reference to them
+- [x] 5.2 Prune the map and bar rules from `styles.css` (`.journey-map*`, `.journey-edge`, `.journey-arrow`, `.journey-node*`, `.journey-counts*`, `.journey-bar*`, `.journey-view-tabs`) and add the story rules; verify the page still renders and `npm run build` passes
+- [x] 5.3 Rewrite `journeyColors.test.ts` for the story: one distinct `--journey-*` value per state in both themes, the story classes consuming the applied/interview/offer/accepted/turned_down/negative/none variables, and Inbound still outside the palette; verify `npm test` passes
 
 ## 6. Documentation
 

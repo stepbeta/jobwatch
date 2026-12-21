@@ -82,6 +82,12 @@ describe('JourneyStory bands', () => {
     const { container } = renderStory()
 
     expect(screen.getByRole('group', { name: 'Application journey story' })).toBeTruthy()
+    // The picture is drawn at its intrinsic size, so one ribbon stays one
+    // unit thick and a tall cohort scrolls instead of shrinking.
+    const svg = container.querySelector('.journey-story-svg')
+    expect(svg?.getAttribute('viewBox')).toBe(
+      `0 0 ${svg?.getAttribute('width')} ${svg?.getAttribute('height')}`,
+    )
     expect(texts(container, '.journey-gate-label')).toEqual([
       'Applied',
       'Interview 1',
@@ -169,6 +175,32 @@ describe('JourneyStory ribbons', () => {
     expect(segmentClasses(container, 5).at(-1)).toContain('journey-outcome-unrecorded')
     // A waiting tail keeps the colour of the stage it waits in.
     expect(segmentClasses(container, 6)).toEqual(['journey-ribbon kind-applied journey-outcome-waiting'])
+    // Gates and outcome bands carry the same tokens for their counts and fills.
+    expect(container.querySelector('[data-gate="interview:1"]')?.getAttribute('class')).toContain(
+      'kind-interview',
+    )
+    expect(container.querySelector('[data-band="ghosted"]')?.getAttribute('class')).toContain(
+      'kind-negative',
+    )
+    expect(container.querySelector('[data-band="unrecorded"]')?.getAttribute('class')).toContain(
+      'kind-none',
+    )
+    expect(container.querySelector('[data-band="waiting"]')?.getAttribute('class')).toContain(
+      'kind-waiting',
+    )
+  })
+
+  it('closes each sink with a cap and leaves the waiting band open', () => {
+    const { container } = renderStory()
+
+    for (const id of ['rejected', 'ghosted', 'unrecorded']) {
+      expect(container.querySelector(`[data-band="${id}"] .journey-band-cap`)).toBeTruthy()
+    }
+    // The open waiting band has no cap, and a zero band has no fill to close.
+    expect(container.querySelector('[data-band="waiting"] .journey-band-cap')).toBeNull()
+    for (const id of ['accepted', 'turned_down']) {
+      expect(container.querySelector(`[data-band="${id}"] .journey-band-cap`)).toBeNull()
+    }
   })
 
   it('lays a 12px transparent hit stroke over every ribbon', () => {

@@ -65,6 +65,27 @@ function outcomeClass(kind: StoryBandKind): string {
   return OUTCOME_KINDS.includes(kind) ? ` journey-outcome-${kind}` : ''
 }
 
+// bandPalette is the state token an outcome band paints with. The waiting
+// band has no state of its own: each waiting ribbon keeps the colour of the
+// stage it waits in.
+function bandPalette(band: StoryBand): string {
+  switch (band.kind) {
+    case 'applied':
+    case 'interview':
+    case 'offer':
+    case 'accepted':
+    case 'turned_down':
+      return band.kind
+    case 'rejected':
+    case 'ghosted':
+      return 'negative'
+    case 'unrecorded':
+      return 'none'
+    case 'waiting':
+      return 'waiting'
+  }
+}
+
 // polyline joins two points with a cubic that leaves and arrives
 // horizontally, so stacked ribbons read as one alluvial.
 function polyline(points: Point[]): string {
@@ -188,13 +209,15 @@ export function JourneyStory({
           className="journey-story-svg"
           role="group"
           aria-label="Application journey story"
+          width={story.width}
+          height={story.height}
           viewBox={`0 0 ${story.width} ${story.height}`}
         >
           <g className="journey-story-bands">
             {story.columns.map((column) => (
               <g
                 key={column.id}
-                className={`journey-gate${column.band.zero ? ' zero' : ''}`}
+                className={`journey-gate kind-${column.kind}${column.band.zero ? ' zero' : ''}`}
                 data-gate={column.id}
                 data-count={column.count}
               >
@@ -210,7 +233,7 @@ export function JourneyStory({
             {story.outcome.bands.map((band) => (
               <g
                 key={band.id}
-                className={`journey-band${band.zero ? ' zero' : ''}`}
+                className={`journey-band kind-${bandPalette(band)}${band.zero ? ' zero' : ''}`}
                 data-band={band.id}
                 data-count={band.count}
               >
@@ -228,6 +251,15 @@ export function JourneyStory({
                     x={story.outcome.x}
                     y={band.y}
                     width={story.outcome.todayX - story.outcome.x}
+                    height={band.height}
+                  />
+                )}
+                {!band.zero && band.kind !== 'waiting' && (
+                  <rect
+                    className="journey-band-cap"
+                    x={story.outcome.todayX - 3}
+                    y={band.y}
+                    width={3}
                     height={band.height}
                   />
                 )}
