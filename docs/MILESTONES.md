@@ -85,9 +85,11 @@ archived; its `agent-skill` and `licensing` capabilities live under
 `openspec/specs/`, and the `docs/SPEC.md` section 12 pointers resolve.
 The OpenSpec change `application-journey-insights` is implemented through
 task group 8: `GET /api/stats/journey` derives per-offer milestones from
-state history and events at read time, and the `#/journey` page renders a
-flow map and current-stage counts from one shared day clock. It is not
-archived yet; archiving is the remaining workflow step.
+state history and events at read time. Its Flow map and Counts views were
+never released and have been replaced by the story view of the OpenSpec
+change `application-journey-story`, which is implemented through task group 6
+with the final verification (group 7) still to run. The insights change is
+therefore superseded before archive; both milestone sections are below.
 Open items and deliberate limitations remain in the known-gaps table
 below.
 
@@ -1680,12 +1682,14 @@ Done criteria (all met):
 | The count counts events, not interview rounds | a loop logged as three events shows three bars; the event description carries the label and no round entity is introduced |
 | Existing offers are not backfilled | a stored state is user data; the transition applies on the next event the user records |
 
-## Application journey insights — DONE
+## Application journey insights — SUPERSEDED BEFORE ARCHIVE
 
 OpenSpec change `application-journey-insights`, implemented through task
 group 9. No schema change, migration or data rewrite: milestones are
 derived on every read, so no database backup was needed for the change.
-It is not archived yet; archiving is the remaining workflow step.
+It was never archived: its backend projection and the `#/journey` route ship,
+but its Flow map and Counts views were replaced before release by the story
+view of `application-journey-story`, so the view criteria below are history.
 
 Done criteria (all met):
 - [x] `internal/db/journey.go` loads the complete offers with application
@@ -1785,6 +1789,64 @@ is served from the embedded UI at the same address.
 | Empty-before-start uses the earliest milestone day when `from` is unset | the whole cohort's history is the range; only an explicit `from` starts playback earlier |
 | The whole map and counts projections run client-side | the cohort is small, the views need per-day distribution and hover drill-down, and a cached server aggregate would go stale on event edits |
 
+## Application journey story — DONE
+
+OpenSpec change `application-journey-story`, implemented through task groups
+1-6; group 7 (final verification) is the remaining step, followed by archive.
+No schema, API or backend change: the page reads the existing
+`GET /api/stats/journey`, and no database backup was needed.
+
+Done criteria:
+- [x] `pages/journey/story.ts` derives, per application, the applied date, the
+  inbound entrance, the ordered rounds, the terminal outcome (`accepted`,
+  `turned_down`, `waiting`, or a sink from the terminal negative `cause`), the
+  last stage reached and the silent days against the range end. Table-driven
+  tests cover a rejected, a ghosted, a migration/manual negative, a waiting, an
+  accepted, a turned-down and an inbound application.
+- [x] The column and band model has one band per stage (`Applied`,
+  `Interview 1..N`, `Offer`) and the six outcome bands, every band carries a
+  count, the zero tail stays with count 0, and one global order (outcome group,
+  first stop, id) fixes every slot. The synthetic 23-offer reference picture
+  gives 19 applied, 9 at round 1 (5 applied + 4 inbound), 4 at round 2, 0 at
+  offer, 12 rejected, 2 ghosted, 3 unrecorded and 6 waiting.
+- [x] Coordinates and slot assignments are fixed and cursor-free; `revealStops`
+  returns the dated prefix, discloses the waiting tail with the last dated stop
+  and holds a dated sink segment back.
+- [x] `JourneyStory` renders the SVG: spine gates with labels and counts, the
+  zero lanes, the today rule with the range end, the outcome bands with their
+  labels, one stroked ribbon per application with the palette class of the
+  stage it enters, a 12px transparent hit stroke, the dashed inbound inlet only
+  when the cohort has one, hover and keyboard focus with a polite detail panel,
+  and a visually hidden summary of the cohort and band counts.
+- [x] `JourneyPage` renders the story as its only view: no tablist, `view`
+  state or `enumParam`; the range control with All, the note, the cohort count,
+  the empty state and the clock stay, and only `from`/`to` persist in the URL. A
+  stale `view` parameter is ignored.
+- [x] The clock discloses the fixed picture: each ribbon is drawn to its last
+  dated stop, band counts stay fixed, a day without milestones changes nothing
+  and is not skipped, the final step matches the static SVG, a polite progress
+  line appears only before the range end, and a range change resets to the new
+  finished picture.
+- [x] The abandoned views are gone: `JourneyFlow`, `JourneyCounts`, their tests
+  and projections are deleted, the map/bar CSS is pruned, the story rules are in
+  the stylesheet, and the palette test asserts the story classes consume the
+  state variables while Inbound stays outside the palette.
+- [ ] Final verification (task group 7): `go build ./...`, `go vet ./...`,
+  `go test ./...`, `npm test`, `npm run build` and
+  `openspec validate application-journey-story --strict`, plus a render against
+  a copy of the local database with the reference counts.
+
+### Deviations and implementation choices
+
+| Choice | Reason |
+|---|---|
+| Outcome bands are lanes from the outcome column to the today rule; ribbons stop at the column's left edge | keeps one visible total per sink and a single boundary at the range end; a sink ends on a solid cap and the waiting band has none |
+| The waiting lane itself is neutral | the applications in it wait at different stages, and design decision 4 gives each waiting ribbon the colour of the stage it waits in, so the lane cannot carry one stage colour |
+| The Offer-to-zero-tail guide is not drawn | the design left it open ("a dashed line or a pair of labels"); the zero lanes already read with their labels and counts |
+| The story is built inside `JourneyStory` from the offer list | one build serves both the reveal and the counts, so playback cannot drift from the static picture on a different layout |
+| The sink cap is markup, not CSS | SVG cannot express one border side; a 3px rect closes every sink and the waiting band gets none |
+| The chart keeps its intrinsic size and scrolls | one ribbon stays exactly one unit thick; scaling the SVG to the container would shrink ribbons below their minimum |
+
 ## Known gaps (current)
 
 | Gap | SPEC ref | Status / behavior |
@@ -1836,6 +1898,7 @@ is served from the embedded UI at the same address.
 | PDF metadata can be unknown | §9 | Open, by design. `/Info` values inside a compressed object stream are not decompressed, so title/author/dates/page count may be null while the file itself is stored and downloadable. The UI shows "Unknown" rather than guessing |
 | No document re-tagging, renaming or version history | §9 | By design. A document's kind/filename belong to one attachment; detaching and re-uploading is the way to change them. Two exports with different bytes are separate documents, which is the point of keeping the exact file sent |
 | Stored documents are not scanned for malware | §9 | By design for a local single-user tool. Downloads are always forced attachments with `nosniff` and never rendered inline |
-| Journey coverage depends on recorded evidence | §9 | By design after OpenSpec change `application-journey-insights`: the cohort and milestones come from `state_changes` and application events; an offer with neither is excluded, and nothing is backfilled. A manual interview without events is round 1 |
-| No duration statistics on the journey page | §9 | By design for the initial change: the map and counts show volume and per-day movement, not median days per stage. The derived milestones would support a later duration view without a schema change |
+| Journey coverage depends on recorded evidence | §9 | By design after OpenSpec change `application-journey-story`: the cohort and milestones come from `state_changes` and application events; an offer with neither is excluded, and nothing is backfilled. A manual interview without events is round 1 |
+| No duration statistics on the journey page | §9 | By design for the story: it shows conversion (how many entered, reached each round, died and still wait), not median days per stage. The derived milestones would support a later duration view without a schema change |
+| No condensed journey view for large cohorts | §9 | By design after OpenSpec change `application-journey-story`: one ribbon per application at a fixed unit keeps every application visible, so a few hundred make the chart tall and the panel scrolls. A condensed mode is a separate change |
 | CI has no linter, coverage gate or dependency bot | — | Open by design after OpenSpec change `ci-and-hooks`, which fixed F-03's build/vet/test/type-check/vulnerability/secret gap. `golangci-lint`, a coverage threshold and Dependabot/Renovate remain deferred to a later change; the workflow uses major-tag action pins until then |

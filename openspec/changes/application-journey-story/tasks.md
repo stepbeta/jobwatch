@@ -28,10 +28,10 @@
 
 ## 6. Documentation
 
-- [ ] 6.1 Update `docs/ARCHITECTURE.md`: replace the `pages/JourneyPage.tsx` and `pages/journey/` rows and the journey page paragraph with the story view, `story.ts`, `JourneyStory.tsx`, the fixed layout and the clip reveal; verify no sentence still describes the flow map, node ladder or stage bars
-- [ ] 6.2 Update `docs/MILESTONES.md`: mark the `application-journey-insights` section as superseded before archive, add the story milestone with its done criteria, and refresh the known-gaps rows that name the map and the counts (including the journey coverage row's change name); verify the table and the milestone sections agree with the shipped view
-- [ ] 6.3 Update `CHANGELOG.md`: add an Unreleased entry for `application-journey-story` (Added/Changed/Removed) and mark the earlier journey entry's Flow and Counts bullets as superseded so the unreleased section never presents two views; verify the entry names the removed views and the story
-- [ ] 6.4 Update the README feature line for **Your journey** to describe the story view; verify it no longer mentions a flow map or current-stage counts
+- [x] 6.1 Update `docs/ARCHITECTURE.md`: replace the `pages/JourneyPage.tsx` and `pages/journey/` rows and the journey page paragraph with the story view, `story.ts`, `JourneyStory.tsx`, the fixed layout and the clip reveal; verify no sentence still describes the flow map, node ladder or stage bars
+- [x] 6.2 Update `docs/MILESTONES.md`: mark the `application-journey-insights` section as superseded before archive, add the story milestone with its done criteria, and refresh the known-gaps rows that name the map and the counts (including the journey coverage row's change name); verify the table and the milestone sections agree with the shipped view
+- [x] 6.3 Update `CHANGELOG.md`: add an Unreleased entry for `application-journey-story` (Added/Changed/Removed) and mark the earlier journey entry's Flow and Counts bullets as superseded so the unreleased section never presents two views; verify the entry names the removed views and the story
+- [x] 6.4 Update the README feature line for **Your journey** to describe the story view; verify it no longer mentions a flow map or current-stage counts
 
 ## 7. Final verification
 

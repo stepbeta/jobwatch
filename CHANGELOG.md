@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+### Application journey story (OpenSpec change `application-journey-story`)
+
+#### Added
+- The journey page now draws one **story** view: a Sankey-like river with one
+  column per stage (`Applied`, `Interview 1..N` up to the range's highest
+  round, `Offer`), deaths peeling into `Rejected`, `Ghosted` and `Unrecorded`,
+  and `Accepted`, `Turned down` and the open `Waiting` band at the range end.
+  Every band prints its count, so the picture reads without hovering; the zero
+  tail (`Offer`, `Accepted`, `Turned down`) stays as a short greyed lane
+  labelled 0.
+- One ribbon per application, stroked in the colour of the stage it enters
+  (interview rounds share the interview colour) and with a distinct dash
+  texture for Ghosted and Unrecorded. A contact-first application enters
+  through a dashed inlet instead of a band, drawn only when the cohort has
+  one.
+- Hover or keyboard focus highlights one ribbon, dims the rest and fills a
+  polite detail panel with the company, title, applied (or inbound) date,
+  each round date and the outcome date or silent days; activating the ribbon
+  opens the offer. The figure also carries a visually hidden summary of the
+  cohort and every band's count.
+- The day clock now discloses the fixed picture instead of redrawing it: each
+  ribbon is drawn up to the milestone dated on or before the cursor, the
+  waiting tail with its last stop, band counts never change, a day without
+  milestones changes nothing, and the finished picture is the static one.
+  Before the range end a polite progress line reports how many applications
+  are drawn.
+
+#### Changed
+- A journey's terminal outcome is read from its last milestone: `accepted`
+  and `turned_down` close the story, a `negative` row splits by its recorded
+  `cause` (`rejected`, `ghosted`, anything else is Unrecorded), and an
+  application with no terminal milestone waits with its silent days measured
+  against the range end.
+- The chart keeps its intrinsic size, so one ribbon is always one unit thick
+  and a larger cohort scrolls instead of shrinking.
+
+#### Removed
+- The Flow map, the current-stage bars, their projections and tests, the
+  Flow/Counts tablist and the `view` URL parameter. A stale
+  `view=flow|counts` link now simply opens the story.
+
 ### Application journey insights (OpenSpec change `application-journey-insights`)
 
 #### Added
@@ -20,7 +61,8 @@
   Settings. Its date range selects the cohort (`from`) and caps the drawing
   (`to`), with an explicit All option; Flow/Counts tabs and the range
   persist in the URL, and a range with no applications shows an
-  explanatory empty state.
+  explanatory empty state. *Superseded by the story view; the page now
+  persists only the range.*
 - The Flow view draws the cohort as a fixed SVG map: every state node is
   present, interview rounds stack upward (`Interview 1..N` from the range's
   highest round), and the smaller dashed `Inbound` node appears only for
@@ -28,16 +70,19 @@
   grows with the number of hops, bypasses such as `None → Applied` are
   drawn, and unreached nodes are greyed. Each node carries its label and
   reaching count, and a textual summary lists reached and unreached nodes.
+  *Superseded by the story view.*
 - The Counts view shows one bar per state and interview round (no `None`
   bar), all on one shared scale. Each bar holds the number of offers at
   that stage at the cursor, stays greyed until the stage first holds an
   offer, and the caption reports how many of the cohort's applications have
-  started.
+  started. *Superseded by the story view.*
 - Both views share one day-stepped clock. Play from the finished picture
   restarts at the range's first day, 1×/2×/4× speeds change the tick, and
   pause, replay and a scrubber work in either view. The cursor stops at
   `to`, switching views keeps the day but stops playback, changing the
   range resets to the new finished picture, and nothing autoplays.
+  *Superseded: the clock now discloses the story instead of redrawing two
+  views.*
 - Every sidebar entry now shows a decorative inline icon beside its label
   (`currentColor`, hidden from assistive technology), so each link's
   accessible name stays its label; the pending Incomplete count is exposed
@@ -51,6 +96,7 @@
   the tabs are hidden together with the panel while loading or when the
   cohort is empty (so `aria-controls` always resolves), and the URL always
   records the selected view, including the default `view=flow`.
+  *Superseded by the story view.*
 - Journeys now follow their recorded state chain instead of trusting
   effective time alone: the entrance is the origin state of the earliest
   transition (any of the eight states, `None` when there is no history) and
@@ -60,11 +106,12 @@
 - Every application state has its own colour, defined once per theme as a
   CSS custom property and consumed by graph nodes, edge strokes and bar
   fills. Interview rounds share the interview colour and `Inbound` keeps
-  the muted dashed style.
+  the muted dashed style. *Superseded by the story view, which reuses the
+  same properties on its ribbons and band counts.*
 - Counts bars are scaled against the cohort size of the range instead of
   the largest bar at the cursor, so a bar's length is the share of
   applications it holds and playback does not rescale every bar when the
-  largest stage changes.
+  largest stage changes. *Superseded by the story view.*
 
 ### Apache-2.0 license and agent skill (OpenSpec change `add-license-and-agent-skill`)
 
