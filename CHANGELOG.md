@@ -37,6 +37,9 @@
   against the range end.
 - The chart keeps its intrinsic size, so one ribbon is always one unit thick
   and a larger cohort scrolls instead of shrinking.
+- The page chrome is compact: the range control sits in the page header and
+  the day clock sits under the chart, and the detail below the figure prints
+  the dates under labelled captions with the outcome as a state-coloured chip.
 
 #### Removed
 - The Flow map, the current-stage bars, their projections and tests, the

@@ -848,8 +848,9 @@ Inbound is a muted dashed inlet rather than a band. Hover and keyboard focus
 share one selection: the active ribbon stays opaque, the others dim to 0.15,
 and a polite detail panel prints the company, title, applied or inbound date,
 each round date and the outcome date or silent days, while a visually hidden
-summary lists the cohort and every band's count. `JourneyPage` owns the shared
-clock: it opens at `to`, never autoplays, advances one day per second at 1×
+summary lists the cohort and every band's count. `JourneyPage` keeps the range
+control in the page header and puts the shared clock under the figure: it
+opens at `to`, never autoplays, advances one day per second at 1×
 (2×/4× faster), stops at `to`, and supports pause, replay and a scrubber.
 Playback is a prefix of the fixed stop list: each ribbon is drawn up to its
 last stop dated on or before the cursor, the undated waiting tail is disclosed

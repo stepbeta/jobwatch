@@ -116,13 +116,24 @@ function bandBottom(story: JourneyStory): number {
   return Math.max(...spine, ...outcomes)
 }
 
-// entranceFact is the date the detail prints first: the applied date, the
-// inbound entrance, or the first dated stop of a hand-moved journey.
-function entranceFact(ribbon: StoryRibbon): string {
-  if (ribbon.appliedDay !== null) return `Applied ${fmtLocalDay(ribbon.appliedDay)}`
-  if (ribbon.inboundDay !== null) return `Inbound ${fmtLocalDay(ribbon.inboundDay)}`
+// entranceLabel and entranceDay split the entrance into the grid's caption
+// and value: the applied date, the inbound entrance, or the first dated stop
+// of a hand-moved journey.
+function entranceLabel(ribbon: StoryRibbon): string {
+  if (ribbon.appliedDay !== null) return 'Applied'
+  if (ribbon.inboundDay !== null) return 'Inbound'
+  return 'Entered'
+}
+
+function entranceDay(ribbon: StoryRibbon): string {
+  if (ribbon.appliedDay !== null) return fmtLocalDay(ribbon.appliedDay)
+  if (ribbon.inboundDay !== null) return fmtLocalDay(ribbon.inboundDay)
   const first = ribbon.stops[0]
-  return first.at === null ? 'No dated entrance' : `Entered ${fmtLocalDay(milestoneDay(first.at))}`
+  return first.at === null ? '—' : fmtLocalDay(milestoneDay(first.at))
+}
+
+function entranceFact(ribbon: StoryRibbon): string {
+  return `${entranceLabel(ribbon)} ${entranceDay(ribbon)}`
 }
 
 function outcomeFact(ribbon: StoryRibbon): string {
@@ -132,10 +143,6 @@ function outcomeFact(ribbon: StoryRibbon): string {
   }
   const label = outcomeLabel(ribbon.outcome)
   return ribbon.outcomeDay === null ? label : `${label} ${fmtLocalDay(ribbon.outcomeDay)}`
-}
-
-function roundFact(round: StoryRibbon['rounds'][number]): string {
-  return `Interview ${round.round} · ${fmtLocalDay(round.day)}`
 }
 
 // ribbonLabel is the accessible name: every fact the detail panel prints.
@@ -389,19 +396,36 @@ export function JourneyStory({
 
       <div className="journey-story-detail" role="status" aria-live="polite">
         {selected === null ? (
-          <p className="muted">Hover or focus a ribbon to see the application.</p>
+          <p className="muted journey-detail-hint">
+            Hover or focus a ribbon to see the application.
+          </p>
         ) : (
-          <>
-            <p className="journey-story-company muted">{selected.company}</p>
-            <p className="journey-story-title">{selected.title}</p>
-            <ul className="journey-story-facts">
-              <li>{entranceFact(selected)}</li>
+          <div className="journey-detail">
+            <div className="journey-detail-identity">
+              <p className="journey-detail-company muted">{selected.company}</p>
+              <p className="journey-detail-title">{selected.title}</p>
+            </div>
+            <dl className="journey-detail-facts">
+              <div>
+                <dt>{entranceLabel(selected)}</dt>
+                <dd>{entranceDay(selected)}</dd>
+              </div>
               {selected.rounds.map((round) => (
-                <li key={round.round}>{roundFact(round)}</li>
+                <div key={round.round}>
+                  <dt>Interview {round.round}</dt>
+                  <dd>{fmtLocalDay(round.day)}</dd>
+                </div>
               ))}
-              <li>{outcomeFact(selected)}</li>
-            </ul>
-          </>
+            </dl>
+            <span
+              className={`journey-detail-outcome kind-${paletteFor(
+                selected,
+                selected.stops[selected.stops.length - 1],
+              )}`}
+            >
+              {outcomeFact(selected)}
+            </span>
+          </div>
         )}
       </div>
     </div>

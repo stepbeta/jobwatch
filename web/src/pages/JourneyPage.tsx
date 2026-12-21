@@ -129,20 +129,15 @@ export function JourneyPage() {
 
   return (
     <div className="page">
-      <div className="section-head">
-        <h1>Your journey</h1>
-        {data && (
-          <span className="muted">
-            {cohort} application{cohort === 1 ? '' : 's'}
-          </span>
-        )}
-      </div>
-      <p className="muted">
-        How your applications moved through the pipeline, reconstructed from your events and state
-        history.
-      </p>
-
-      <section className="panel journey-controls" aria-label="Journey range">
+      <div className="section-head journey-head">
+        <div className="journey-heading">
+          <h1>Your journey</h1>
+          {data && (
+            <span className="muted">
+              {cohort} application{cohort === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
         <div className="journey-range">
           <label>
             From
@@ -166,13 +161,13 @@ export function JourneyPage() {
             All
           </button>
         </div>
-        {from && (
-          <p className="hint journey-range-note">
-            Only offers whose journey started on or after {fmtLocalDay(from)} are shown. Choose All
-            to include earlier applications.
-          </p>
-        )}
-      </section>
+      </div>
+      {from && (
+        <p className="hint journey-range-note">
+          Only offers whose journey started on or after {fmtLocalDay(from)} are shown. Choose All to
+          include earlier applications.
+        </p>
+      )}
 
       {error && <div className="error-box">{error}</div>}
       {loading && data === null && !error && (
@@ -186,6 +181,12 @@ export function JourneyPage() {
           <p>No applications in this range.</p>
           <p className="muted">Widen the dates or choose All to see earlier applications.</p>
         </div>
+      )}
+
+      {hasPanel && (
+        <section className="panel journey-view" aria-label="Journey story">
+          <JourneyStory offers={data.offers} endDay={endDay} through={through} />
+        </section>
       )}
 
       {hasPanel && (
@@ -217,12 +218,6 @@ export function JourneyPage() {
               </button>
             ))}
           </div>
-        </section>
-      )}
-
-      {hasPanel && (
-        <section className="panel journey-view" aria-label="Journey story">
-          <JourneyStory offers={data.offers} endDay={endDay} through={through} />
         </section>
       )}
     </div>

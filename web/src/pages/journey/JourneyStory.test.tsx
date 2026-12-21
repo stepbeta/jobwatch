@@ -245,6 +245,13 @@ describe('JourneyStory interaction', () => {
     expect(detail.textContent).toContain(fmtLocalDay('2026-11-09'))
     expect(detail.textContent).toContain(fmtLocalDay('2026-11-10'))
     expect(detail.textContent).toContain('33 silent days')
+    // The dates sit under labelled captions and the outcome is a chip.
+    expect(
+      Array.from(detail.querySelectorAll('dt')).map((node) => node.textContent),
+    ).toEqual(['Applied', 'Interview 1', 'Interview 2'])
+    const chip = detail.querySelector('.journey-detail-outcome')
+    expect(chip?.textContent).toBe('Waiting · 33 silent days')
+    expect(chip?.getAttribute('class')).toContain('kind-interview')
   })
 
   it('shows the same detail on focus and restores the picture on blur and leave', async () => {
