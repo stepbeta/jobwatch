@@ -2,9 +2,9 @@
 
 ## 1. Story projection
 
-- [ ] 1.1 Add `web/src/pages/journey/story.ts` with the per-application derivation: first `applied` date, inbound entrance, ordered rounds, terminal outcome (`accepted`, `turned_down`, `waiting`, or a sink from the terminal negative `cause`), last stage reached, and silent days against the range end; verify with table-driven unit tests covering a rejected application, a ghosted one, a migration/manual negative, a waiting application, an accepted and a turned-down one, and an inbound application
-- [ ] 1.2 Add the column and band model (`Applied`, `Interview 1..N`, `Offer`, and the outcome bands) with a count per band, zero-count tail bands, and the global ribbon order (outcome group, first stop, id); verify with a unit test asserting the local picture (19 applied, 9 first rounds, 4 second rounds, 0 offer, 12 rejected, 2 ghosted, 3 unrecorded, 6 waiting) and that every zero tail band is present with count 0
-- [ ] 1.3 Add the fixed slot and coordinate computation plus the reveal helper that returns a ribbon's stops up to the cursor; verify that coordinates are independent of the cursor, that two ribbons never swap vertical order, and that the waiting tail is disclosed with the last dated stop while a future sink segment is not
+- [x] 1.1 Add `web/src/pages/journey/story.ts` with the per-application derivation: first `applied` date, inbound entrance, ordered rounds, terminal outcome (`accepted`, `turned_down`, `waiting`, or a sink from the terminal negative `cause`), last stage reached, and silent days against the range end; verify with table-driven unit tests covering a rejected application, a ghosted one, a migration/manual negative, a waiting application, an accepted and a turned-down one, and an inbound application
+- [x] 1.2 Add the column and band model (`Applied`, `Interview 1..N`, `Offer`, and the outcome bands) with a count per band, zero-count tail bands, and the global ribbon order (outcome group, first stop, id); verify with a unit test asserting the local picture (19 applied, 9 first rounds, 4 second rounds, 0 offer, 12 rejected, 2 ghosted, 3 unrecorded, 6 waiting) and that every zero tail band is present with count 0
+- [x] 1.3 Add the fixed slot and coordinate computation plus the reveal helper that returns a ribbon's stops up to the cursor; verify that coordinates are independent of the cursor, that two ribbons never swap vertical order, and that the waiting tail is disclosed with the last dated stop while a future sink segment is not
 
 ## 2. Story rendering
 
