@@ -87,9 +87,10 @@ The OpenSpec change `application-journey-insights` is implemented through
 task group 8: `GET /api/stats/journey` derives per-offer milestones from
 state history and events at read time. Its Flow map and Counts views were
 never released and have been replaced by the story view of the OpenSpec
-change `application-journey-story`, which is implemented through task group 6
-with the final verification (group 7) still to run. The insights change is
-therefore superseded before archive; both milestone sections are below.
+change `application-journey-story`, which is implemented through task group 7:
+the final verification passed and archiving is the remaining workflow step.
+The insights change is therefore superseded before archive; both milestone
+sections are below.
 Open items and deliberate limitations remain in the known-gaps table
 below.
 
@@ -1791,8 +1792,7 @@ is served from the embedded UI at the same address.
 
 ## Application journey story — DONE
 
-OpenSpec change `application-journey-story`, implemented through task groups
-1-6; group 7 (final verification) is the remaining step, followed by archive.
+OpenSpec change `application-journey-story`, implemented through task group 7.
 No schema, API or backend change: the page reads the existing
 `GET /api/stats/journey`, and no database backup was needed.
 
@@ -1831,10 +1831,14 @@ Done criteria:
   and projections are deleted, the map/bar CSS is pruned, the story rules are in
   the stylesheet, and the palette test asserts the story classes consume the
   state variables while Inbound stays outside the palette.
-- [ ] Final verification (task group 7): `go build ./...`, `go vet ./...`,
-  `go test ./...`, `npm test`, `npm run build` and
-  `openspec validate application-journey-story --strict`, plus a render against
-  a copy of the local database with the reference counts.
+- [x] Final verification (task group 7): `go build ./...`, `go vet ./...`,
+  `go test ./...`, `npm test` (326 tests), `npm run build` and
+  `openspec validate application-journey-story --strict` pass. A render
+  against a copy of the local database reproduces the reference picture at
+  the current range (23 applications; gates 19 / 9 / 4 / 0, outcomes 0 / 0 /
+  6 / 12 / 2 / 3 and four inbound inlets) and, cut at `to=2026-12-13`, drops
+  the `Interview 2` column because the Dec 14-16 rounds are after the cutoff:
+  the picture describes realised milestones, as designed.
 
 ### Deviations and implementation choices
 

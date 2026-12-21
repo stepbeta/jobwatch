@@ -35,7 +35,7 @@
 
 ## 7. Final verification
 
-- [ ] 7.1 Run `go build ./...`, `go vet ./...`, `go test ./...`, `npm test`, `npm run build` and `openspec validate application-journey-story --strict`; verify all pass and the story renders against a copy of the local database with the reference counts
+- [x] 7.1 Run `go build ./...`, `go vet ./...`, `go test ./...`, `npm test`, `npm run build` and `openspec validate application-journey-story --strict`; verify all pass and the story renders against a copy of the local database with the reference counts
 
 ## Workflow follow-up
 
