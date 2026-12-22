@@ -267,7 +267,7 @@ describe('buildStory bands', () => {
 })
 
 describe('the global ribbon order', () => {
-  it('groups by outcome, then first stop, then id', () => {
+  it('groups by outcome, then deepest stage, then first stop, then id', () => {
     const bandOrder = reference.outcome.bands.map((band) => band.id)
     let current = -1
     for (const ribbon of reference.ribbons) {
@@ -275,10 +275,20 @@ describe('the global ribbon order', () => {
       expect(rank).toBeGreaterThanOrEqual(current)
       current = rank
     }
+    const depth = (stage: string | null): number => {
+      if (stage === null) return -1
+      if (stage === 'applied') return 0
+      if (stage === 'offer') return reference.columns.length
+      return Number(stage.split(':')[1])
+    }
     for (let index = 1; index < reference.ribbons.length; index++) {
       const left = reference.ribbons[index - 1]
       const right = reference.ribbons[index]
       if (left.outcome !== right.outcome) continue
+      // A deeper survivor sits above a shallower one, so deaths drop out of
+      // the bottom of their group instead of crossing the survivors.
+      expect(depth(left.lastStageID)).toBeGreaterThanOrEqual(depth(right.lastStageID))
+      if (depth(left.lastStageID) !== depth(right.lastStageID)) continue
       const leftAt = left.stops[0].time ?? 0
       const rightAt = right.stops[0].time ?? 0
       expect(leftAt).toBeLessThanOrEqual(rightAt)
@@ -341,7 +351,15 @@ describe('fixed coordinates', () => {
     expect(lastBand.y + lastBand.height).toBeLessThan(reference.height)
     for (const ribbon of reference.ribbons) {
       const sink = ribbon.stops[ribbon.stops.length - 1]
-      expect(sink.x).toBe(reference.outcome.x)
+      if (ribbon.outcome === 'waiting') {
+        expect(sink.x).toBe(reference.outcome.x)
+        continue
+      }
+      // A death ends just past the last stage it reached, in the sink's
+      // colour, instead of travelling to the right edge.
+      const lastStage = ribbon.stops[ribbon.stops.length - 2]
+      expect(sink.x).toBe(lastStage.x + 10)
+      expect(sink.y).toBe(lastStage.y)
     }
   })
 

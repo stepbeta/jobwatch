@@ -65,6 +65,13 @@ function outcomeClass(kind: StoryBandKind): string {
   return OUTCOME_KINDS.includes(kind) ? ` journey-outcome-${kind}` : ''
 }
 
+const SINK_KINDS: StoryBandKind[] = ['rejected', 'ghosted', 'unrecorded']
+
+// isSinkStop marks a ribbon that ends in a sink rather than waiting.
+function isSinkStop(stop: StoryStop): boolean {
+  return SINK_KINDS.includes(stop.kind)
+}
+
 // bandPalette is the state token an outcome band paints with. The waiting
 // band has no state of its own: each waiting ribbon keeps the colour of the
 // stage it waits in.
@@ -329,6 +336,18 @@ export function JourneyStory({
                       />
                     )
                   })}
+                  {isSinkStop(stops[stops.length - 1]) && (
+                    <rect
+                      className={`journey-ribbon-cap kind-${paletteFor(
+                        ribbon,
+                        stops[stops.length - 1],
+                      )}`}
+                      x={stops[stops.length - 1].x - 3}
+                      y={stops[stops.length - 1].y - STORY_UNIT / 2}
+                      width={3}
+                      height={STORY_UNIT}
+                    />
+                  )}
                   <path
                     className="journey-ribbon-hit"
                     d={polyline(ribbonPoints(ribbon, stops))}

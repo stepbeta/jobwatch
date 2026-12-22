@@ -101,7 +101,8 @@ export interface StoryApplication {
 // StoryStop is one point of a ribbon: a stage it entered or its outcome. The
 // waiting stop has no date, so it is disclosed with the last dated stop.
 export interface StoryStop {
-  // Column id: 'applied', 'interview:k', 'offer' or the outcome column.
+  // Column id: 'applied', 'interview:k', 'offer', 'outcome' for a waiting
+  // tail, or 'sink' for the nub where a death ends.
   column: string
   kind: StoryBandKind
   round: number | null
@@ -266,14 +267,22 @@ interface DraftRibbon {
   stops: StoryStop[]
 }
 
-// compareDrafts is the one global order: outcome group, then the first stop's
-// time, then the offer id. Every column stacks its ribbons in this order, so
-// two ribbons never cross and never swap.
-function compareDrafts(left: DraftRibbon, right: DraftRibbon): number {
+// compareDrafts is the one global order: outcome group, then the deepest
+// stage reached (so survivors sit above the deaths of their group), then the
+// first stop's time, then the offer id. Every column stacks its ribbons in
+// this order, so survivors rise and deaths drop out without crossing.
+function compareDrafts(
+  left: DraftRibbon,
+  right: DraftRibbon,
+  depthOf: (stageID: string | null) => number,
+): number {
   const rank =
     (OUTCOME_RANK.get(left.application.outcome) ?? 0) -
     (OUTCOME_RANK.get(right.application.outcome) ?? 0)
   if (rank !== 0) return rank
+  const depth =
+    depthOf(right.application.lastStageID) - depthOf(left.application.lastStageID)
+  if (depth !== 0) return depth
   const firstLeft = left.stops[0].time ?? 0
   const firstRight = right.stops[0].time ?? 0
   if (firstLeft !== firstRight) return firstLeft - firstRight
@@ -336,8 +345,6 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
     drafts.push({ application, stops: draftStops(offer.milestones, application) })
   }
 
-  drafts.sort(compareDrafts)
-
   // Column x is a fixed grid that only follows the range's highest round, so
   // the layout is independent of both the cursor and the cohort's arrival
   // order.
@@ -349,6 +356,13 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
   }
   specs.push({ id: 'offer', kind: 'offer', round: null })
 
+  // depthOf ranks the stage a journey last reached, so a deeper survivor is
+  // stacked above a shallower one inside its outcome group.
+  const depthOf = (stageID: string | null): number =>
+    stageID === null ? 0 : specs.findIndex((spec) => spec.id === stageID) + 1
+
+  drafts.sort((left, right) => compareDrafts(left, right, depthOf))
+
   const columnX = new Map(
     specs.map((spec, index) => [spec.id, FIRST_COLUMN_X + COLUMN_STEP * index]),
   )
@@ -356,7 +370,8 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
   const todayX = outcomeX + COLUMN_STEP
 
   // Each spine column stacks the ribbons present at it, in global order,
-  // with no gap: the river narrows and the survivors move upward.
+  // with no gap: the river narrows, the survivors move upward and the deaths
+  // end at the column where they stopped.
   const nextSlot = new Map<string, number>()
   for (const draft of drafts) {
     for (const stop of draft.stops) {
@@ -367,6 +382,13 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
       nextSlot.set(stop.column, slot + 1)
     }
   }
+
+  // A death ends where it died. Its last stop moves a short nub past the last
+  // stage it reached, in the sink's colour, so no ribbon crosses the chart to
+  // the right edge and the sink bands stay the totals they print.
+  const SINK_STUB = 10
+  const endsAtStage = (draft: DraftRibbon): boolean =>
+    draft.application.outcome !== 'waiting' && draft.stops.length >= 2
 
   const columns: StoryColumn[] = specs.map((spec) => {
     const count = nextSlot.get(spec.id) ?? 0
@@ -409,14 +431,28 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
       y: bandTop,
       height,
     })
-    for (let index = 0; index < group.length; index++) {
-      const stop = group[index].stops[group[index].stops.length - 1]
+    let arrivals = 0
+    for (const draft of group) {
+      // A death ended at its last stage; only a waiting tail, or a journey
+      // that never reached a stage, arrives at the band.
+      if (endsAtStage(draft)) continue
+      const stop = draft.stops[draft.stops.length - 1]
       stop.x = outcomeX
-      stop.y = bandTop + (index + 0.5) * STORY_UNIT
+      stop.y = bandTop + (arrivals + 0.5) * STORY_UNIT
+      arrivals++
     }
     bandTop += height + STORY_GROUP_GAP
   }
   const outcomeHeight = bandTop - STORY_GROUP_GAP - TOP_MARGIN
+
+  for (const draft of drafts) {
+    if (!endsAtStage(draft)) continue
+    const stop = draft.stops[draft.stops.length - 1]
+    const lastStage = draft.stops[draft.stops.length - 2]
+    stop.column = 'sink'
+    stop.x = lastStage.x + SINK_STUB
+    stop.y = lastStage.y
+  }
 
   const ribbons: StoryRibbon[] = drafts.map((draft) => ({
     ...draft.application,

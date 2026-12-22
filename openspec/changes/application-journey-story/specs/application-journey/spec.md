@@ -242,15 +242,19 @@ and `Turned down` MUST stay present and greyed at zero.
 ### Requirement: Deaths peel into three sinks
 
 A journey that ends `negative` SHALL leave the spine at the last stage it
-reached and enter a sink chosen by its terminal milestone's `cause`:
-`rejected` to Rejected, `ghosted` to Ghosted, any other cause to
-Unrecorded. Each sink SHALL be present with its count, greyed at zero, and
-MUST NOT be counted as waiting.
+reached and end in the sink chosen by its terminal milestone's `cause`
+(`rejected` to Rejected, `ghosted` to Ghosted, any other cause to
+Unrecorded), in that sink's colour and on a capped end. The ribbon MUST NOT
+travel to the right edge; the sink bands SHALL keep the counts as the
+cohort's totals. Each sink SHALL be present with its count, greyed at zero,
+and MUST NOT be counted as waiting.
 
 #### Scenario: Rejection after the second round
 
 - **WHEN** an application is rejected after reaching round 2
-- **THEN** its ribbon leaves the `Interview 2` band and joins Rejected
+- **THEN** its ribbon leaves the `Interview 2` band in the Rejected colour
+  and ends on a cap just past that band
+- **AND** the Rejected band still prints its count
 
 #### Scenario: A migration row is unrecorded
 

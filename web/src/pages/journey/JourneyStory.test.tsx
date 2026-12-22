@@ -201,6 +201,12 @@ describe('JourneyStory ribbons', () => {
     for (const id of ['accepted', 'turned_down']) {
       expect(container.querySelector(`[data-band="${id}"] .journey-band-cap`)).toBeNull()
     }
+
+    // A death ends on a capped nub where it died; a waiting tail stays open.
+    for (const id of [2, 4, 10]) {
+      expect(container.querySelector(`[data-ribbon="${id}"] .journey-ribbon-cap`)).toBeTruthy()
+    }
+    expect(container.querySelector('[data-ribbon="8"] .journey-ribbon-cap')).toBeNull()
   })
 
   it('lays a 12px transparent hit stroke over every ribbon', () => {

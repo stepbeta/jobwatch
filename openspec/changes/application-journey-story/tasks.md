@@ -37,6 +37,11 @@
 
 - [x] 7.1 Run `go build ./...`, `go vet ./...`, `go test ./...`, `npm test`, `npm run build` and `openspec validate application-journey-story --strict`; verify all pass and the story renders against a copy of the local database with the reference counts
 
+## 8. Sorted bands and local deaths
+
+- [x] 8.1 Order every column by outcome group, then the deepest stage reached, then first stop and id, so a group's survivors sit above its deaths and never cross one
+- [x] 8.2 End a death on a short nub in its sink's colour with a cap at the last stage it reached, and keep the sink bands as totals, so no ribbon travels across the chart
+
 ## Workflow follow-up
 
 - Archive the change after review; archiving creates `openspec/specs/application-journey/` from the delta and applies the carried `web-ui-shell` navigation delta.

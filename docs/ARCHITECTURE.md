@@ -835,11 +835,12 @@ one ribbon per application and a fixed coordinate for every stop. A journey's
 terminal outcome comes from its last milestone: `accepted` and `turned_down`
 close the story, a `negative` row splits by its recorded `cause` (`rejected`,
 `ghosted`, anything else is Unrecorded), and an application without a terminal
-milestone waits with its silent days measured against the range end. Ribbons
-are ordered by outcome group, first stop and id, so every column stacks in the
-same order and two ribbons never cross; a column's thickness is the number of
-ribbons present at it, and the zero tail (`Offer`, `Accepted`, `Turned down`)
-keeps a short dashed lane labelled 0. `JourneyStory` draws the fixed layout as
+milestone waits with its silent days measured against the range end. Ribbons are ordered by outcome group, the deepest stage reached, first stop
+and id, so a group's survivors stack above its deaths and no ribbon crosses
+another; a column's thickness is the number of ribbons present at it, a death
+ends on a cap in its sink's colour at the last stage it reached, and the zero
+tail (`Offer`, `Accepted`, `Turned down`) keeps a short dashed lane labelled
+0. `JourneyStory` draws the fixed layout as
 inline SVG at its intrinsic size (one ribbon is one unit thick, and the panel
 scrolls), prints every band's count, and strokes each ribbon segment with the
 `--journey-<state>` custom property of the band it enters; interview rounds

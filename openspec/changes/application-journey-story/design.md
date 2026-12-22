@@ -93,17 +93,15 @@ Each ribbon is assigned a slot from a single ordering:
 
 1. outcome group: `accepted`, `turned_down`, `waiting`, `rejected`,
    `ghosted`, `unrecorded`;
-2. first stop time, then offer id.
+2. the deepest stage the journey reached, deepest first;
+3. first stop time, then offer id.
 
 Every column stacks the ribbons present at it in that order, with no gap
-inside a column. The outcome column stacks the groups in the same order,
-with a 10px gap between groups. Because the relative order of two ribbons
-never changes, ribbons do not cross; as ribbons drop out, the survivors
-move upward and the river narrows.
-
-At a column, a ribbon is the unit-thick segment between the previous and
-next stops. A ribbon that skips a column (for example a cut round) simply
-has no stop there and is drawn across it; the column's count is unaffected.
+inside a column. Because a group's survivors sit above its deaths, a death
+drops out of the bottom of its group instead of crossing a survivor: as
+ribbons drop out, the survivors move upward and the river narrows. A ribbon
+that skips a column (for example a cut round) simply has no stop there and is
+drawn across it; the column's count is unaffected.
 
 ### 3. Sinks are chosen from the terminal milestone's cause
 
@@ -116,9 +114,13 @@ For each journey, take the last milestone:
 - anything else -> Waiting.
 
 The peel starts at the last stage milestone before the terminal one
-(`applied`, a round, or `offer`). A journey with no stage at all (a
-negative-only history, or an inbound rejection before any interview) has
-no peel column: its ribbon starts one gap left of its sink and enters
+(`applied`, a round, or `offer`). The ribbon ends there: a short nub in the
+sink's colour with a 3px cap. No ribbon travels across the chart to the right
+edge, so a death can never cross a survivor; the sink bands at the right edge
+keep their counts as the cohort's totals, and only a waiting tail (or a
+journey with no stage at all) arrives at a band. A journey with no stage at
+all (a negative-only history, or an inbound rejection before any interview)
+has no peel column: its ribbon starts one gap left of its sink and enters
 through the dashed inlet.
 
 Two data consequences are intentional and documented, not fixed here:
@@ -156,6 +158,9 @@ picture.
   `stroke-width=u`, `stroke-linecap="butt"`), from the ribbon's y at the
   previous stop to its y at the next stop. At a column the stacked strokes
   form the visible band.
+- A death ends on a 10px horizontal nub at its last column, in the sink's
+  colour, closed by a 3px cap. The sink bands are totals and receive only a
+  waiting tail.
 - Heights: outcome total = cohort * u + group gaps; spine height = max
   column count * u. The viewBox height is the larger of the two plus a
   40px label margin and a 20px bottom margin.
