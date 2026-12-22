@@ -182,6 +182,23 @@ export function fmtDate(iso: string | null | undefined): string {
   return d.toLocaleDateString(undefined, { dateStyle: 'medium' })
 }
 
+// localDay returns a Date's calendar day in the browser's zone as
+// YYYY-MM-DD, the value <input type="date"> expects.
+export function localDay(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// fmtLocalDay renders a YYYY-MM-DD calendar day at local midnight, so the
+// printed date never shifts through UTC the way new Date("2026-11-10")
+// would in a negative-offset zone.
+export function fmtLocalDay(day: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day
+  const d = new Date(`${day}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return day
+  return d.toLocaleDateString(undefined, { dateStyle: 'medium' })
+}
+
 // fmtPDFDate renders a PDF's own metadata date, or "Unknown" when the file
 // did not carry one, so it is never confused with a JobWatch time.
 export function fmtPDFDate(iso: string | null): string {

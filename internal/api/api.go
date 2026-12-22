@@ -37,6 +37,9 @@ type Server struct {
 	HTTPClient *sources.Client
 	// Now defaults to time.Now.
 	Now func() time.Time
+	// Location turns calendar-day range bounds into instants. It defaults
+	// to time.Local, so a YYYY-MM-DD filter means the server's day.
+	Location *time.Location
 
 	fetcherOnce    sync.Once
 	defaultFetcher sources.Fetcher
@@ -69,6 +72,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/settings/application-age", s.getApplicationAgeRules)
 	mux.HandleFunc("PUT /api/settings/application-age", s.putApplicationAgeRules)
+
+	mux.HandleFunc("GET /api/stats/journey", s.getJourney)
 
 	mux.HandleFunc("GET /api/search-profiles", s.listSearchProfiles)
 	mux.HandleFunc("GET /api/search-profiles/{id}", s.getSearchProfile)
@@ -134,6 +139,13 @@ func (s *Server) now() time.Time {
 		return s.Now().UTC().Truncate(time.Second)
 	}
 	return time.Now().UTC().Truncate(time.Second)
+}
+
+func (s *Server) location() *time.Location {
+	if s.Location != nil {
+		return s.Location
+	}
+	return time.Local
 }
 
 func (s *Server) httpClient() *sources.Client {

@@ -64,6 +64,7 @@ the project overview is the [README](../README.md).
 | age-rule `clock` | `state` `activity` |
 | staleness `level` | `ok` `warn` `stale` |
 | interview `answer_format` | `markdown` |
+| journey milestone `kind` | `none` `saved` `applied` `interview` `offer` `accepted` `turned_down` `negative` `inbound` |
 | note `entity_type` | `offer` `company` |
 
 Event `message_received` covers both a recruiter's inbound first contact
@@ -1031,6 +1032,63 @@ stored rule. The body accepts the same objects as `GET` minus
   warning greater than a non-zero stale threshold. No rule changes.
 - A zero stale threshold with a positive warning is valid: the rule can
   warn but never report stale.
+
+## Statistics
+
+### GET /api/stats/journey
+
+Returns the cohort's application journeys, derived at read time from
+`events` and `state_changes`. The request writes nothing.
+
+| Param | Meaning |
+|---|---|
+| `from` | Optional `YYYY-MM-DD`. Keeps only offers whose first application milestone is on or after the start of that day. Omitted means no cohort filter. |
+| `to` | Optional `YYYY-MM-DD`. Caps the drawn milestones at the end of that day. Omitted means now. |
+
+`from` and `to` are calendar days in the **server's local time zone**
+(`time.Local`): `from` is the start of its local day and `to` is the end of
+its local day (23:59:59), so an event stored late in UTC on the previous
+day still belongs to the next local day. `from` equal to `to` is a valid
+one-day range.
+
+```json
+{
+  "cohort": 2,
+  "offers": [
+    {
+      "id": 42,
+      "title": "Site Reliability Engineer",
+      "company": "Acme",
+      "milestones": [
+        { "at": "2026-11-02T08:00:00Z", "kind": "saved" },
+        { "at": "2026-11-03T09:30:00Z", "kind": "applied" },
+        { "at": "2026-11-10T14:00:00Z", "kind": "interview", "round": 1 },
+        { "at": "2026-11-18T16:00:00Z", "kind": "negative", "cause": "rejected" }
+      ]
+    }
+  ]
+}
+```
+
+- The cohort is every complete offer whose history reached `applied` or a
+  later application stage, or that has a `cv_sent`, `interview`, `offer`,
+  `rejected` or `ghosted` event. Hidden offers are included; incomplete
+  offers are excluded.
+- `milestones` are ordered by effective time. `at` is RFC3339 UTC. `round`
+  appears only on `interview` milestones and is the index of the offer's
+  `interview` event (a manual interview without events is round 1).
+  `cause` appears only on negative milestones (`rejected`, `ghosted`, or
+  the state-change source).
+- `inbound` is a derived entrance for a contact-first application: no
+  `applied` milestone and a `message_received` event before the first
+  application milestone. Its `at` is the first milestone's time.
+- Milestones after `to` are absent, including interview rounds scheduled
+  in the future. Round numbers are assigned before that cutoff, so a range
+  can contain round 3 without round 2.
+- `200` with `{ "cohort": 0, "offers": [] }` when the range holds no
+  application.
+- `400 validation_failed` for a malformed date or when `from` is after
+  `to`.
 
 ## Events (offer timeline)
 

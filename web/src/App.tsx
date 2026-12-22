@@ -7,6 +7,7 @@ import { Dashboard } from './pages/Dashboard'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { IncompletePage } from './pages/IncompletePage'
 import { InterviewPrepPage } from './pages/InterviewPrepPage'
+import { JourneyPage } from './pages/JourneyPage'
 import { OfferPage } from './pages/OfferPage'
 import { OffersPage } from './pages/OffersPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -166,6 +167,7 @@ export default function App() {
         {route.name === 'documents' && <DocumentsPage />}
         {route.name === 'offer' && <OfferPage id={route.id} onNotice={notify} />}
         {route.name === 'interviewPrep' && <InterviewPrepPage onNotice={notify} />}
+        {route.name === 'journey' && <JourneyPage />}
         {route.name === 'settings' && <SettingsPage onNotice={notify} />}
         {route.name === 'company' && <CompanyPage id={route.id} onNotice={notify} />}
         {route.name === 'notfound' && (

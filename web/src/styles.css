@@ -14,6 +14,14 @@
   --red: #b42318;
   --red-bg: #fde3e0;
   --blue-bg: #e3edff;
+  --journey-none: #5b6472;
+  --journey-saved: #7c3aed;
+  --journey-applied: #2563eb;
+  --journey-interview: #b26a00;
+  --journey-offer: #0e8f8f;
+  --journey-accepted: #2e7d32;
+  --journey-turned_down: #8a7358;
+  --journey-negative: #b42318;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --radius: 6px;
 }
@@ -35,6 +43,14 @@
   --red: #ff9a90;
   --red-bg: #44211d;
   --blue-bg: #1d2a44;
+  --journey-none: #8b93a1;
+  --journey-saved: #b79bff;
+  --journey-applied: #6b9bff;
+  --journey-interview: #ffcf70;
+  --journey-offer: #55d6d6;
+  --journey-accepted: #86e08b;
+  --journey-turned_down: #c9ab8e;
+  --journey-negative: #ff9a90;
 }
 
 /* System mode follows the OS, but an explicit light choice opts out. */
@@ -55,6 +71,14 @@
     --red: #ff9a90;
     --red-bg: #44211d;
     --blue-bg: #1d2a44;
+    --journey-none: #8b93a1;
+    --journey-saved: #b79bff;
+    --journey-applied: #6b9bff;
+    --journey-interview: #ffcf70;
+    --journey-offer: #55d6d6;
+    --journey-accepted: #86e08b;
+    --journey-turned_down: #c9ab8e;
+    --journey-negative: #ff9a90;
   }
 }
 
@@ -220,13 +244,23 @@ textarea {
 .sidebar a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 6px 10px;
   border-left: 3px solid transparent;
   border-radius: var(--radius);
   color: var(--muted);
   font-weight: 500;
+}
+
+.nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nav-icon {
+  flex: none;
 }
 
 .sidebar a:hover {
@@ -243,6 +277,7 @@ textarea {
 }
 
 .nav-count {
+  margin-left: auto;
   min-width: 20px;
   padding: 0 6px;
   border-radius: 999px;
@@ -2676,4 +2711,389 @@ details.panel > summary > .section-head {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+/* your journey */
+.journey-head {
+  align-items: flex-end;
+  margin-bottom: 0;
+}
+
+.journey-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.journey-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.journey-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.journey-all.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.journey-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The story: a fixed alluvial of stage gates, one ribbon per application and
+   the outcome bands at the right edge. Counts are always the range's counts,
+   and the class hooks below are what the palette, the playback and the focus
+   state rely on. */
+.journey-story {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-story-summary,
+.journey-story-progress {
+  margin: 0;
+}
+
+.journey-story-progress {
+  font-size: 12px;
+}
+
+.journey-story-scroll {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+/* The picture keeps its intrinsic size, so one ribbon stays exactly one unit
+   thick and a tall cohort scrolls instead of shrinking. */
+.journey-story-svg {
+  display: block;
+}
+
+/* Nodes: one bar per stage and per outcome. A stage node carries its column
+   header; a node nobody reached is a short dashed lane. */
+.journey-node-bar {
+  fill: var(--muted);
+}
+
+.journey-node.zero .journey-node-bar {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.journey-stage-name {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.journey-stage-count {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.journey-node.zero .journey-stage-count {
+  fill: var(--muted);
+}
+
+.journey-outcome-label {
+  font-size: 11px;
+  fill: var(--text);
+}
+
+/* The range end cuts the picture: a dashed rule at the right edge. */
+.journey-today-line {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.journey-today-label {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+/* The gutter prints the cohort's totals, zero included. */
+.journey-legend-title,
+.journey-legend-label {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.journey-legend-count {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.journey-legend-swatch {
+  fill: var(--muted);
+}
+
+.journey-legend-row.zero {
+  opacity: 0.55;
+}
+
+/* One colour per state, on the node bar, the swatch and the count. */
+.kind-applied .journey-node-bar,
+.kind-applied .journey-legend-swatch {
+  fill: var(--journey-applied);
+}
+
+.kind-interview .journey-node-bar,
+.kind-interview .journey-legend-swatch {
+  fill: var(--journey-interview);
+}
+
+.kind-offer .journey-node-bar,
+.kind-offer .journey-legend-swatch {
+  fill: var(--journey-offer);
+}
+
+.kind-accepted .journey-node-bar,
+.kind-accepted .journey-legend-swatch {
+  fill: var(--journey-accepted);
+}
+
+.kind-turned_down .journey-node-bar,
+.kind-turned_down .journey-legend-swatch {
+  fill: var(--journey-turned_down);
+}
+
+.kind-negative .journey-node-bar,
+.kind-negative .journey-legend-swatch {
+  fill: var(--journey-negative);
+}
+
+.kind-none .journey-node-bar,
+.kind-none .journey-legend-swatch {
+  fill: var(--journey-none);
+}
+
+.kind-waiting .journey-node-bar,
+.kind-waiting .journey-legend-swatch {
+  fill: var(--muted);
+}
+
+.kind-applied .journey-legend-count {
+  fill: var(--journey-applied);
+}
+
+.kind-interview .journey-legend-count {
+  fill: var(--journey-interview);
+}
+
+.kind-offer .journey-legend-count {
+  fill: var(--journey-offer);
+}
+
+.kind-accepted .journey-legend-count {
+  fill: var(--journey-accepted);
+}
+
+.kind-turned_down .journey-legend-count {
+  fill: var(--journey-turned_down);
+}
+
+.kind-negative .journey-legend-count {
+  fill: var(--journey-negative);
+}
+
+.kind-none .journey-legend-count {
+  fill: var(--journey-none);
+}
+
+/* Ribbons take the colour of the stage they enter. The sink textures are a
+   second cue, so colour is never the only one. */
+.journey-ribbon.kind-applied {
+  stroke: var(--journey-applied);
+}
+
+.journey-ribbon.kind-interview {
+  stroke: var(--journey-interview);
+}
+
+.journey-ribbon.kind-offer {
+  stroke: var(--journey-offer);
+}
+
+.journey-ribbon.kind-accepted {
+  stroke: var(--journey-accepted);
+}
+
+.journey-ribbon.kind-turned_down {
+  stroke: var(--journey-turned_down);
+}
+
+.journey-ribbon.kind-negative {
+  stroke: var(--journey-negative);
+}
+
+.journey-ribbon.kind-none {
+  stroke: var(--journey-none);
+}
+
+.journey-ribbon.journey-outcome-ghosted {
+  stroke-dasharray: 4 3;
+}
+
+
+.journey-ribbon-link {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 120ms ease;
+}
+
+.journey-ribbon-link.dimmed {
+  opacity: 0.15;
+}
+
+.journey-ribbon-hit {
+  pointer-events: stroke;
+}
+
+.journey-ribbon-link:focus-visible .journey-ribbon-hit {
+  stroke: var(--accent);
+  stroke-opacity: 0.35;
+}
+
+/* The focused application, below the figure. */
+.journey-story-detail {
+  min-height: 58px;
+  font-size: 13px;
+}
+
+.journey-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 24px;
+}
+
+.journey-detail-identity {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.journey-detail-identity p {
+  margin: 0;
+}
+
+.journey-detail-company {
+  font-size: 12px;
+}
+
+.journey-detail-title {
+  font-weight: 600;
+}
+
+.journey-detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 0;
+}
+
+.journey-detail-facts dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.journey-detail-facts dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+/* The chip carries the same state token as the ribbon segment it describes. */
+.journey-detail-outcome {
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.journey-detail-outcome.kind-applied {
+  color: var(--journey-applied);
+}
+
+.journey-detail-outcome.kind-interview {
+  color: var(--journey-interview);
+}
+
+.journey-detail-outcome.kind-offer {
+  color: var(--journey-offer);
+}
+
+.journey-detail-outcome.kind-accepted {
+  color: var(--journey-accepted);
+}
+
+.journey-detail-outcome.kind-turned_down {
+  color: var(--journey-turned_down);
+}
+
+.journey-detail-outcome.kind-negative {
+  color: var(--journey-negative);
+}
+
+.journey-detail-outcome.kind-none {
+  color: var(--journey-none);
+}
+
+.journey-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.journey-playback input[type='range'] {
+  flex: 1 1 240px;
+}
+
+.journey-day {
+  font-size: 13px;
+  min-width: 110px;
+}
+
+.journey-speeds {
+  display: inline-flex;
+}
+
+.journey-speeds button {
+  border-radius: 0;
+  padding: 3px 8px;
+}
+
+.journey-speeds button:first-of-type {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.journey-speeds button:last-of-type {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  border-left: none;
+}
+
+.journey-speeds button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
 }

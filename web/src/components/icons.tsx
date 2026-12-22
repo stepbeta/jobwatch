@@ -279,6 +279,96 @@ export function ThemeIcon({ theme, size = 18 }: { theme: Theme; size?: number })
   )
 }
 
+// Sidebar section icons. They are decorative: aria-hidden keeps the link's
+// accessible name to its visible label.
+export type NavIconName =
+  | 'dashboard'
+  | 'offers'
+  | 'incomplete'
+  | 'sources'
+  | 'documents'
+  | 'interview'
+  | 'journey'
+  | 'settings'
+
+const NAV_PATHS: Record<NavIconName, ReactNode> = {
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </>
+  ),
+  offers: (
+    <>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M3 12h18" />
+    </>
+  ),
+  incomplete: (
+    <>
+      <path d="m12 3 9 17H3Z" />
+      <path d="M12 9v5" />
+      <path d="M12 17h.01" />
+    </>
+  ),
+  sources: (
+    <>
+      <ellipse cx="12" cy="6" rx="8" ry="3" />
+      <path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6" />
+      <path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+    </>
+  ),
+  documents: (
+    <>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4" />
+      <path d="M9 12h6M9 16h6" />
+    </>
+  ),
+  interview: (
+    <>
+      <path d="M4 5h16v11H8l-4 4z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
+  journey: (
+    <>
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="19" cy="5" r="2" />
+      <path d="M7 19h5a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h8" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
+    </>
+  ),
+}
+
+export function NavIcon({ name, size = 16 }: { name: NavIconName; size?: number }) {
+  return (
+    <svg
+      className="nav-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {NAV_PATHS[name]}
+    </svg>
+  )
+}
+
 export function GithubIcon({ size = 18 }: { size?: number }) {
   return (
     <svg

@@ -9,13 +9,13 @@ for each page, and the user's theme selection.
 
 ### Requirement: Persistent navigation shell
 
-The application SHALL present a full-width header and a left sidebar. The
-header SHALL contain the brand mark and right-aligned controls: a
-source-repository link and the theme control. The sidebar SHALL link to
-Dashboard, Offers, Incomplete (with a pending count), Sources, Documents,
-Interview prep and Settings. It SHALL mark the section of the current route,
-and the Documents route SHALL mark Documents. The sidebar order SHALL place
-Documents next to the other record-browsing sections, not among settings.
+The application SHALL present a full-width header with the brand mark and
+right-aligned source-repository and theme controls, plus a left sidebar.
+The sidebar SHALL list Dashboard, Offers, Incomplete, Sources, Documents,
+Interview prep, Your journey and Settings in that order, with an icon
+beside each visible label, and SHALL mark the current route's section.
+Documents SHALL sit with the record-browsing sections, not among
+settings.
 
 #### Scenario: Offer detail marks Offers
 
@@ -32,11 +32,29 @@ Documents next to the other record-browsing sections, not among settings.
 - **WHEN** the current route is the Documents page
 - **THEN** the sidebar marks Documents as the active section
 
+#### Scenario: Journey page marks Your journey
+
+- **WHEN** the current route is the journey page
+- **THEN** the sidebar marks Your journey as the active section
+
+#### Scenario: Your journey sits before Settings
+
+- **WHEN** the sidebar is rendered
+- **THEN** the Your journey link appears after Interview prep
+- **AND** the Settings link appears after Your journey
+
 #### Scenario: Incomplete badge shows the pending count
 
 - **WHEN** one or more incomplete offers exist
 - **THEN** the Incomplete sidebar link shows their count
 - **AND** the count disappears when none remain
+
+#### Scenario: Icons never replace labels
+
+- **WHEN** any sidebar entry is rendered
+- **THEN** it shows an icon beside its visible label
+- **AND** the icon is hidden from assistive technology
+- **AND** the link's accessible name is the label alone
 
 #### Scenario: Header stays available
 

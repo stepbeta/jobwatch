@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import type { Route } from '../router'
 import { BrandMark } from './BrandMark'
-import { GithubIcon } from './icons'
+import { GithubIcon, NavIcon } from './icons'
+import type { NavIconName } from './icons'
 import { ThemeControl } from './ThemeControl'
 
 const SOURCE_REPOSITORY = 'https://github.com/stepbeta/jobwatch'
@@ -15,6 +16,7 @@ export type Section =
   | 'sources'
   | 'documents'
   | 'interviewPrep'
+  | 'journey'
   | 'settings'
 
 export function activeSection(route: Route): Section | null {
@@ -33,6 +35,8 @@ export function activeSection(route: Route): Section | null {
       return 'documents'
     case 'interviewPrep':
       return 'interviewPrep'
+    case 'journey':
+      return 'journey'
     case 'settings':
       return 'settings'
     default:
@@ -44,17 +48,21 @@ interface NavItem {
   section: Section
   href: string
   label: string
+  icon: NavIconName
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { section: 'dashboard', href: '#/', label: 'Dashboard' },
-  { section: 'offers', href: '#/offers', label: 'Offers' },
-  { section: 'incomplete', href: '#/incomplete', label: 'Incomplete' },
-  { section: 'sources', href: '#/sources', label: 'Sources' },
-  { section: 'documents', href: '#/documents', label: 'Documents' },
-  { section: 'interviewPrep', href: '#/interview-prep', label: 'Interview prep' },
-  { section: 'settings', href: '#/settings', label: 'Settings' },
+  { section: 'dashboard', href: '#/', label: 'Dashboard', icon: 'dashboard' },
+  { section: 'offers', href: '#/offers', label: 'Offers', icon: 'offers' },
+  { section: 'incomplete', href: '#/incomplete', label: 'Incomplete', icon: 'incomplete' },
+  { section: 'sources', href: '#/sources', label: 'Sources', icon: 'sources' },
+  { section: 'documents', href: '#/documents', label: 'Documents', icon: 'documents' },
+  { section: 'interviewPrep', href: '#/interview-prep', label: 'Interview prep', icon: 'interview' },
+  { section: 'journey', href: '#/journey', label: 'Your journey', icon: 'journey' },
+  { section: 'settings', href: '#/settings', label: 'Settings', icon: 'settings' },
 ]
+
+const INCOMPLETE_COUNT_ID = 'sidebar-incomplete-count'
 
 export function Shell({
   route,
@@ -99,10 +107,20 @@ export function Shell({
                   href={item.href}
                   className={current ? 'active' : undefined}
                   aria-current={current ? 'page' : undefined}
+                  aria-label={item.label}
+                  aria-describedby={
+                    item.section === 'incomplete' && incompleteCount > 0
+                      ? INCOMPLETE_COUNT_ID
+                      : undefined
+                  }
                 >
-                  <span>{item.label}</span>
+                  <span className="nav-label">
+                    <NavIcon name={item.icon} />
+                    <span>{item.label}</span>
+                  </span>
                   {item.section === 'incomplete' && incompleteCount > 0 && (
                     <span
+                      id={INCOMPLETE_COUNT_ID}
                       className="nav-count"
                       aria-label={`${incompleteCount} incomplete offers`}
                     >
