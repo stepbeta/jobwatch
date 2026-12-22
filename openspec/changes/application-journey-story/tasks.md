@@ -42,6 +42,12 @@
 - [x] 8.1 Order every column by outcome group, then the deepest stage reached, then first stop and id, so a group's survivors sit above its deaths and never cross one
 - [x] 8.2 End a death on a short nub in its sink's colour with a cap at the last stage it reached, and keep the sink bands as totals, so no ribbon travels across the chart
 
+## 9. Node-and-link story
+
+- [x] 9.1 Draw the outcomes in the column after the stage they stopped at, with each stage node on top, so no ribbon travels across the chart
+- [x] 9.2 Stack each node's links by the node they enter and leave, so every bundle is contiguous and no link crosses another
+- [x] 9.3 Stroke a link with the stage it leaves (the sink colour for a death), so only the applied colour starts at Applied, and keep the cohort totals in the gutter
+
 ## Workflow follow-up
 
 - Archive the change after review; archiving creates `openspec/specs/application-journey/` from the delta and applies the carried `web-ui-shell` navigation delta.

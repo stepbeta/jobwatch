@@ -42,6 +42,12 @@ const paletteCohort: JourneyOffer[] = [
     { at: at('2026-11-08'), kind: 'negative', cause: 'migration' },
   ]),
   journeyOffer(6, [{ at: at('2026-11-01'), kind: 'applied' }]),
+  // An offer nobody answered: the only link that leaves the Offer column.
+  journeyOffer(7, [
+    { at: at('2026-11-01'), kind: 'applied' },
+    { at: at('2026-11-02'), kind: 'interview', round: 1 },
+    { at: at('2026-11-03'), kind: 'offer' },
+  ]),
 ]
 
 function renderStory(offers: JourneyOffer[] = reference) {
@@ -74,8 +80,8 @@ describe('JourneyStory bands', () => {
 
     expect(container.querySelectorAll('.journey-ribbon-link.active')).toHaveLength(0)
     expect(container.querySelectorAll('.journey-ribbon-link.dimmed')).toHaveLength(0)
-    expect(texts(container, '.journey-gate-count')).toEqual(['19', '9', '4', '0'])
-    expect(texts(container, '.journey-band-count')).toEqual(['0', '0', '6', '12', '2', '3'])
+    expect(texts(container, '.journey-stage-count')).toEqual(['19', '9', '4', '0'])
+    expect(texts(container, '.journey-legend-count')).toEqual(['0', '0', '6', '12', '2', '3'])
   })
 
   it('labels every gate, every outcome band and the range end', () => {
@@ -88,13 +94,13 @@ describe('JourneyStory bands', () => {
     expect(svg?.getAttribute('viewBox')).toBe(
       `0 0 ${svg?.getAttribute('width')} ${svg?.getAttribute('height')}`,
     )
-    expect(texts(container, '.journey-gate-label')).toEqual([
+    expect(texts(container, '.journey-stage-name')).toEqual([
       'Applied',
       'Interview 1',
       'Interview 2',
       'Offer',
     ])
-    expect(texts(container, '.journey-band-label')).toEqual([
+    expect(texts(container, '.journey-legend-label')).toEqual([
       'Accepted',
       'Turned down',
       'Waiting',
@@ -110,26 +116,38 @@ describe('JourneyStory bands', () => {
     expect(today?.getAttribute('y1')).not.toBe(today?.getAttribute('y2'))
   })
 
-  it('keeps the zero Offer, Accepted and Turned down lanes marked zero', () => {
+  it('keeps the zero Offer, Accepted and Turned down nodes marked zero', () => {
     const { container } = renderStory()
 
-    const offer = container.querySelector('[data-gate="offer"]')
+    const offer = container.querySelector('[data-node="stage:offer"]')
     expect(offer?.getAttribute('class')).toContain('zero')
     expect(offer?.getAttribute('data-count')).toBe('0')
 
     for (const id of ['accepted', 'turned_down']) {
-      const band = container.querySelector(`[data-band="${id}"]`)
-      expect(band?.getAttribute('class')).toContain('zero')
-      expect(band?.getAttribute('data-count')).toBe('0')
-      expect(band?.querySelector('.journey-band-lane')).toBeTruthy()
-      expect(band?.querySelector('.journey-band-fill')).toBeNull()
+      const row = container.querySelector(`[data-outcome="${id}"]`)
+      expect(row?.getAttribute('class')).toContain('zero')
+      expect(row?.getAttribute('data-count')).toBe('0')
     }
 
-    // A band that holds ribbons keeps a filled lane instead of the dashed one.
-    const waiting = container.querySelector('[data-band="waiting"]')
+    // A total that holds applications is not greyed.
+    const waiting = container.querySelector('[data-outcome="waiting"]')
     expect(waiting?.getAttribute('class')).not.toContain('zero')
-    expect(waiting?.querySelector('.journey-band-fill')).toBeTruthy()
-    expect(waiting?.querySelector('.journey-band-lane')).toBeNull()
+    expect(waiting?.getAttribute('data-count')).toBe('6')
+  })
+
+  it('draws a node for every stage and every outcome that happened', () => {
+    const { container } = renderStory()
+
+    const rejected = container.querySelector('[data-node="outcome:applied:rejected"]')
+    expect(rejected?.getAttribute('data-count')).toBe('9')
+    expect(rejected?.querySelector('.journey-outcome-label')?.textContent).toBe('Rejected 9')
+    expect(
+      container.querySelector('[data-node="outcome:interview:2:waiting"] .journey-outcome-label')
+        ?.textContent,
+    ).toBe('Waiting 1')
+    expect(container.querySelectorAll('.journey-node-bar').length).toBe(
+      container.querySelectorAll('.journey-node').length,
+    )
   })
 })
 
@@ -175,38 +193,21 @@ describe('JourneyStory ribbons', () => {
     expect(segmentClasses(container, 5).at(-1)).toContain('journey-outcome-unrecorded')
     // A waiting tail keeps the colour of the stage it waits in.
     expect(segmentClasses(container, 6)).toEqual(['journey-ribbon kind-applied journey-outcome-waiting'])
-    // Gates and outcome bands carry the same tokens for their counts and fills.
-    expect(container.querySelector('[data-gate="interview:1"]')?.getAttribute('class')).toContain(
+    // A link that leaves Offer is the only offer-coloured stroke.
+    expect(segmentClasses(container, 7).at(-1)).toContain('kind-offer')
+    // Stage nodes and total rows carry the same tokens for their bars.
+    expect(container.querySelector('[data-node="stage:interview:1"]')?.getAttribute('class')).toContain(
       'kind-interview',
     )
-    expect(container.querySelector('[data-band="ghosted"]')?.getAttribute('class')).toContain(
+    expect(container.querySelector('[data-outcome="ghosted"]')?.getAttribute('class')).toContain(
       'kind-negative',
     )
-    expect(container.querySelector('[data-band="unrecorded"]')?.getAttribute('class')).toContain(
+    expect(container.querySelector('[data-outcome="unrecorded"]')?.getAttribute('class')).toContain(
       'kind-none',
     )
-    expect(container.querySelector('[data-band="waiting"]')?.getAttribute('class')).toContain(
+    expect(container.querySelector('[data-outcome="waiting"]')?.getAttribute('class')).toContain(
       'kind-waiting',
     )
-  })
-
-  it('closes each sink with a cap and leaves the waiting band open', () => {
-    const { container } = renderStory()
-
-    for (const id of ['rejected', 'ghosted', 'unrecorded']) {
-      expect(container.querySelector(`[data-band="${id}"] .journey-band-cap`)).toBeTruthy()
-    }
-    // The open waiting band has no cap, and a zero band has no fill to close.
-    expect(container.querySelector('[data-band="waiting"] .journey-band-cap')).toBeNull()
-    for (const id of ['accepted', 'turned_down']) {
-      expect(container.querySelector(`[data-band="${id}"] .journey-band-cap`)).toBeNull()
-    }
-
-    // A death ends on a capped nub where it died; a waiting tail stays open.
-    for (const id of [2, 4, 10]) {
-      expect(container.querySelector(`[data-ribbon="${id}"] .journey-ribbon-cap`)).toBeTruthy()
-    }
-    expect(container.querySelector('[data-ribbon="8"] .journey-ribbon-cap')).toBeNull()
   })
 
   it('lays a 12px transparent hit stroke over every ribbon', () => {
@@ -327,8 +328,8 @@ describe('JourneyStory reveal', () => {
     expect(container.querySelector('[data-ribbon="10"]')).toBeNull()
     expect(segmentClasses(container, 8)).toHaveLength(1)
     // The counts stay the range's counts while the picture is partial.
-    expect(texts(container, '.journey-gate-count')).toEqual(['19', '9', '4', '0'])
-    expect(texts(container, '.journey-band-count')).toEqual(['0', '0', '6', '12', '2', '3'])
+    expect(texts(container, '.journey-stage-count')).toEqual(['19', '9', '4', '0'])
+    expect(texts(container, '.journey-legend-count')).toEqual(['0', '0', '6', '12', '2', '3'])
 
     const progress = container.querySelector('.journey-story-progress')
     expect(progress?.getAttribute('aria-live')).toBe('polite')

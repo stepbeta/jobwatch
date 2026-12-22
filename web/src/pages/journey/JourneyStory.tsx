@@ -3,22 +3,23 @@ import { fmtLocalDay, localDay } from '../../format'
 import type { JourneyOffer } from '../../types'
 import { milestoneDay } from './clock'
 import {
+  STORY_NODE_BAR,
   STORY_UNIT,
   buildStory,
   outcomeLabel,
-  revealStops,
+  revealSegments,
   type JourneyStory,
-  type StoryBand,
   type StoryBandKind,
+  type StoryNode,
   type StoryRibbon,
-  type StoryStop,
+  type StorySegment,
 } from './story'
 
 // The figure is drawn from buildStory alone: this component only paints the
-// bands, the fixed slots and the ribbons it is given. Hover and focus share
-// one selection, so the detail panel and the dimming always agree. The
-// optional cursor truncates each ribbon's stop list; it never moves a
-// coordinate or a band count, so the finished picture is the static one.
+// node bars, the link ribbons it is given and the totals gutter. Hover and
+// focus share one selection, so the detail panel and the dimming always
+// agree. The optional cursor truncates each ribbon's link list; it never
+// moves a coordinate or a count, so the finished picture is the static one.
 const HIT_STROKE = 12
 
 const OUTCOME_KINDS: StoryBandKind[] = [
@@ -35,66 +36,14 @@ interface Point {
   y: number
 }
 
-// paletteFor is the per-state colour token of the band a segment enters: the
-// stage it moves into, the sink it dies in, or — for a waiting tail — the
-// stage it waits in.
-function paletteFor(ribbon: StoryRibbon, stop: StoryStop): string {
-  switch (stop.kind) {
-    case 'applied':
-    case 'interview':
-    case 'offer':
-    case 'accepted':
-    case 'turned_down':
-      return stop.kind
-    case 'rejected':
-    case 'ghosted':
-      return 'negative'
-    case 'unrecorded':
-      return 'none'
-    case 'waiting':
-      if (ribbon.lastStageID === 'applied') return 'applied'
-      if (ribbon.lastStageID === 'offer') return 'offer'
-      if (ribbon.lastStageID !== null) return 'interview'
-      return 'none'
-  }
-}
-
-// outcomeClass marks the segment that enters an outcome band, so a sink's
-// texture and the waiting tail can be styled without relying on colour.
+// outcomeClass marks a link into an outcome node, so a sink's texture and the
+// waiting tail can be styled without relying on colour.
 function outcomeClass(kind: StoryBandKind): string {
   return OUTCOME_KINDS.includes(kind) ? ` journey-outcome-${kind}` : ''
 }
 
-const SINK_KINDS: StoryBandKind[] = ['rejected', 'ghosted', 'unrecorded']
-
-// isSinkStop marks a ribbon that ends in a sink rather than waiting.
-function isSinkStop(stop: StoryStop): boolean {
-  return SINK_KINDS.includes(stop.kind)
-}
-
-// bandPalette is the state token an outcome band paints with. The waiting
-// band has no state of its own: each waiting ribbon keeps the colour of the
-// stage it waits in.
-function bandPalette(band: StoryBand): string {
-  switch (band.kind) {
-    case 'applied':
-    case 'interview':
-    case 'offer':
-    case 'accepted':
-    case 'turned_down':
-      return band.kind
-    case 'rejected':
-    case 'ghosted':
-      return 'negative'
-    case 'unrecorded':
-      return 'none'
-    case 'waiting':
-      return 'waiting'
-  }
-}
-
 // polyline joins two points with a cubic that leaves and arrives
-// horizontally, so stacked ribbons read as one alluvial.
+// horizontally, so the bundles read as one alluvial.
 function polyline(points: Point[]): string {
   if (points.length === 0) return ''
   const parts = [`M ${points[0].x} ${points[0].y}`]
@@ -105,22 +54,6 @@ function polyline(points: Point[]): string {
     parts.push(`C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`)
   }
   return parts.join(' ')
-}
-
-function ribbonPoints(ribbon: StoryRibbon, stops: StoryStop[]): Point[] {
-  return ribbon.inlet === null ? stops : [ribbon.inlet, ...stops]
-}
-
-function bandBaseline(band: StoryBand): number {
-  return band.y + band.height / 2 + 4
-}
-
-// bandBottom is the lowest edge any band reaches, so the today line spans the
-// picture without guessing at the bottom margin.
-function bandBottom(story: JourneyStory): number {
-  const spine = story.columns.map((column) => column.band.y + column.band.height)
-  const outcomes = story.outcome.bands.map((band) => band.y + band.height)
-  return Math.max(...spine, ...outcomes)
 }
 
 // entranceLabel and entranceDay split the entrance into the grid's caption
@@ -135,8 +68,10 @@ function entranceLabel(ribbon: StoryRibbon): string {
 function entranceDay(ribbon: StoryRibbon): string {
   if (ribbon.appliedDay !== null) return fmtLocalDay(ribbon.appliedDay)
   if (ribbon.inboundDay !== null) return fmtLocalDay(ribbon.inboundDay)
-  const first = ribbon.stops[0]
-  return first.at === null ? '—' : fmtLocalDay(milestoneDay(first.at))
+  const first = ribbon.segments[0]
+  return first === undefined || first.at === null
+    ? '—'
+    : fmtLocalDay(milestoneDay(first.at))
 }
 
 function entranceFact(ribbon: StoryRibbon): string {
@@ -163,18 +98,27 @@ function ribbonLabel(ribbon: StoryRibbon): string {
 }
 
 // storySummary is the textual picture assistive technology gets instead of
-// reading the SVG labels: the cohort and the count of every band.
+// reading the SVG labels: the cohort, the stage counts and the totals.
 function storySummary(story: JourneyStory): string {
   const applications = story.cohort === 1 ? 'application' : 'applications'
-  const bands = [...story.columns.map((column) => column.band), ...story.outcome.bands]
-  return `${story.cohort} ${applications}. ${bands
-    .map((band) => `${band.label} (${band.count})`)
-    .join(', ')}.`
+  const stages = story.nodes
+    .filter((node) => node.stage)
+    .map((node) => `${node.label} (${node.count})`)
+  const totals = story.legend.map((row) => `${row.label} (${row.count})`)
+  return `${story.cohort} ${applications}. ${[...stages, ...totals].join(', ')}.`
 }
 
 function linkState(active: number | null, id: number): string {
   if (active === null) return ''
   return active === id ? ' active' : ' dimmed'
+}
+
+function nodeBottom(node: StoryNode): number {
+  return node.y + node.height
+}
+
+function isSink(kind: StoryBandKind): boolean {
+  return kind === 'rejected' || kind === 'ghosted' || kind === 'unrecorded'
 }
 
 export function JourneyStory({
@@ -184,8 +128,8 @@ export function JourneyStory({
 }: {
   offers: JourneyOffer[]
   endDay: string
-  // through is the inclusive playback cursor: a ribbon is drawn up to the
-  // last stop dated on or before it. Omitted, the whole story is drawn.
+  // through is the inclusive playback cursor: a ribbon is drawn up to its
+  // last link dated on or before it. Omitted, the whole story is drawn.
   through?: Date
 }) {
   const story = useMemo(() => buildStory(offers, endDay), [offers, endDay])
@@ -194,19 +138,31 @@ export function JourneyStory({
     () => (active === null ? null : (story.ribbons.find((ribbon) => ribbon.id === active) ?? null)),
     [active, story],
   )
-  const bottom = useMemo(() => bandBottom(story), [story])
+  const bottom = useMemo(
+    () =>
+      Math.max(
+        0,
+        ...story.nodes.map(nodeBottom),
+        ...story.legend.map((row) => row.y + 8),
+      ),
+    [story],
+  )
 
   const cursorDay = through === undefined ? null : localDay(through)
-  // drawn counts the ribbons that already have a dated stop, so the progress
-  // line describes the picture without re-laying it out.
+  // drawn counts the applications that have entered, so the progress line
+  // describes the picture without re-laying it out.
   const drawn = useMemo(() => {
     if (through === undefined) return story.cohort
-    return story.ribbons.filter((ribbon) => revealStops(ribbon, through).length > 0).length
+    const cutoff = through.getTime()
+    return story.ribbons.filter((ribbon) => ribbon.startTime <= cutoff).length
   }, [story, through])
   const partial = cursorDay !== null && cursorDay < story.endDay
 
   const select = (id: number) => setActive(id)
   const clear = () => setActive(null)
+
+  const segmentsOf = (ribbon: StoryRibbon): StorySegment[] =>
+    through === undefined ? ribbon.segments : revealSegments(ribbon, through)
 
   return (
     <div className="journey-story">
@@ -227,74 +183,11 @@ export function JourneyStory({
           height={story.height}
           viewBox={`0 0 ${story.width} ${story.height}`}
         >
-          <g className="journey-story-bands">
-            {story.columns.map((column) => (
-              <g
-                key={column.id}
-                className={`journey-gate kind-${column.kind}${column.band.zero ? ' zero' : ''}`}
-                data-gate={column.id}
-                data-count={column.count}
-              >
-                <line
-                  className="journey-gate-line"
-                  x1={column.x}
-                  y1={column.band.y}
-                  x2={column.x}
-                  y2={column.band.y + column.band.height}
-                />
-              </g>
-            ))}
-            {story.outcome.bands.map((band) => (
-              <g
-                key={band.id}
-                className={`journey-band kind-${bandPalette(band)}${band.zero ? ' zero' : ''}`}
-                data-band={band.id}
-                data-count={band.count}
-              >
-                {band.zero ? (
-                  <line
-                    className="journey-band-lane"
-                    x1={story.outcome.x}
-                    y1={band.y + band.height / 2}
-                    x2={story.outcome.todayX}
-                    y2={band.y + band.height / 2}
-                  />
-                ) : (
-                  <rect
-                    className="journey-band-fill"
-                    x={story.outcome.x}
-                    y={band.y}
-                    width={story.outcome.todayX - story.outcome.x}
-                    height={band.height}
-                  />
-                )}
-                {!band.zero && band.kind !== 'waiting' && (
-                  <rect
-                    className="journey-band-cap"
-                    x={story.outcome.todayX - 3}
-                    y={band.y}
-                    width={3}
-                    height={band.height}
-                  />
-                )}
-              </g>
-            ))}
-            <line
-              className="journey-today-line"
-              x1={story.outcome.todayX}
-              y1={story.top}
-              x2={story.outcome.todayX}
-              y2={bottom}
-            />
-          </g>
-
-          <g className="journey-story-ribbons">
+          <g className="journey-story-links">
             {story.ribbons.map((ribbon) => {
-              // The reveal is a prefix of the fixed stop list: a ribbon with
-              // no dated stop yet is not drawn, but its column keeps its
-              // skeleton, label and count.
-              const stops = through === undefined ? ribbon.stops : revealStops(ribbon, through)
-              if (stops.length === 0) return null
+              const segments = segmentsOf(ribbon)
+              if (segments.length === 0) return null
+              const first = segments[0]
               return (
                 <a
                   key={ribbon.id}
@@ -317,40 +210,28 @@ export function JourneyStory({
                   {ribbon.inlet !== null && (
                     <path
                       className="journey-ribbon-inlet"
-                      d={polyline([ribbon.inlet, stops[0]])}
+                      d={polyline([
+                        ribbon.inlet,
+                        { x: first.from.x - STORY_NODE_BAR, y: ribbon.inlet.y },
+                      ])}
                       fill="none"
                     />
                   )}
-                  {stops.slice(1).map((stop, index) => {
-                    const from = stops[index]
-                    return (
-                      <path
-                        key={`${from.column}-${stop.column}`}
-                        className={`journey-ribbon kind-${paletteFor(ribbon, stop)}${outcomeClass(
-                          stop.kind,
-                        )}`}
-                        d={polyline([from, stop])}
-                        fill="none"
-                        strokeWidth={STORY_UNIT}
-                        strokeLinecap="butt"
-                      />
-                    )
-                  })}
-                  {isSinkStop(stops[stops.length - 1]) && (
-                    <rect
-                      className={`journey-ribbon-cap kind-${paletteFor(
-                        ribbon,
-                        stops[stops.length - 1],
+                  {segments.map((segment, index) => (
+                    <path
+                      key={`${segment.at ?? 'open'}-${index}`}
+                      className={`journey-ribbon kind-${segment.palette}${outcomeClass(
+                        segment.kind,
                       )}`}
-                      x={stops[stops.length - 1].x - 3}
-                      y={stops[stops.length - 1].y - STORY_UNIT / 2}
-                      width={3}
-                      height={STORY_UNIT}
+                      d={polyline([segment.from, segment.to])}
+                      fill="none"
+                      strokeWidth={STORY_UNIT}
+                      strokeLinecap="butt"
                     />
-                  )}
+                  ))}
                   <path
                     className="journey-ribbon-hit"
-                    d={polyline(ribbonPoints(ribbon, stops))}
+                    d={polyline(segments.flatMap((segment) => [segment.from, segment.to]))}
                     fill="none"
                     stroke="transparent"
                     strokeWidth={HIT_STROKE}
@@ -361,55 +242,112 @@ export function JourneyStory({
             })}
           </g>
 
-          <g className="journey-story-labels">
-            {story.columns.map((column) => (
-              <g key={column.id} className="journey-gate-labels">
-                <text
-                  className="journey-gate-label"
-                  x={column.x}
-                  y={story.top - 26}
-                  textAnchor="middle"
-                >
-                  {column.label}
-                </text>
-                <text
-                  className="journey-gate-count"
-                  x={column.x}
-                  y={story.top - 10}
-                  textAnchor="middle"
-                >
-                  {column.count}
-                </text>
+          <g className="journey-story-nodes">
+            {story.nodes.map((node) => (
+              <g
+                key={node.id}
+                className={`journey-node kind-${node.palette}${node.zero ? ' zero' : ''}${
+                  node.stage ? ' stage' : ' outcome'
+                }`}
+                data-node={node.id}
+                data-count={node.count}
+              >
+                <rect
+                  className="journey-node-bar"
+                  x={node.x}
+                  y={node.y}
+                  width={STORY_NODE_BAR}
+                  height={node.height}
+                />
+                {!node.stage && (
+                  <text
+                    className={`journey-outcome-label${isSink(node.kind) ? ' sink' : ''}`}
+                    x={node.x + STORY_NODE_BAR + 8}
+                    y={node.y + node.height / 2 + 4}
+                  >
+                    {node.label} {node.count}
+                  </text>
+                )}
               </g>
             ))}
+          </g>
+
+          <g className="journey-story-labels">
+            {story.nodes
+              .filter((node) => node.stage)
+              .map((node) => (
+                <g key={node.id} className="journey-stage-header">
+                  <text
+                    className="journey-stage-name"
+                    x={node.x + STORY_NODE_BAR / 2}
+                    y={story.top - 24}
+                    textAnchor="middle"
+                  >
+                    {node.label}
+                  </text>
+                  <text
+                    className="journey-stage-count"
+                    x={node.x + STORY_NODE_BAR / 2}
+                    y={story.top - 8}
+                    textAnchor="middle"
+                  >
+                    {node.count}
+                  </text>
+                </g>
+              ))}
             <text
               className="journey-today-label"
-              x={story.outcome.todayX + 4}
-              y={story.top - 26}
+              x={story.todayX + 4}
+              y={story.top - 24}
               textAnchor="start"
             >
               {fmtLocalDay(story.endDay)}
             </text>
-            {story.outcome.bands.map((band) => (
-              <g key={band.id} className="journey-band-labels">
-                <text
-                  className="journey-band-label"
-                  x={story.labelX}
-                  y={bandBaseline(band)}
+            <g className="journey-legend">
+              <text
+                className="journey-legend-title"
+                x={story.labelX}
+                y={story.top - 24}
+              >
+                Totals
+              </text>
+              {story.legend.map((row) => (
+                <g
+                  key={row.id}
+                  className={`journey-legend-row kind-${row.palette}${row.zero ? ' zero' : ''}`}
+                  data-outcome={row.id}
+                  data-count={row.count}
                 >
-                  {band.label}
-                </text>
-                <text
-                  className="journey-band-count"
-                  x={story.width - 12}
-                  y={bandBaseline(band)}
-                  textAnchor="end"
-                >
-                  {band.count}
-                </text>
-              </g>
-            ))}
+                  <rect
+                    className="journey-legend-swatch"
+                    x={story.labelX}
+                    y={row.y}
+                    width={8}
+                    height={8}
+                  />
+                  <text className="journey-legend-label" x={story.labelX + 14} y={row.y + 8}>
+                    {row.label}
+                  </text>
+                  <text
+                    className="journey-legend-count"
+                    x={story.width - 12}
+                    y={row.y + 8}
+                    textAnchor="end"
+                  >
+                    {row.count}
+                  </text>
+                </g>
+              ))}
+            </g>
           </g>
+
+          <line
+            className="journey-today-line"
+            x1={story.todayX}
+            y1={story.top}
+            x2={story.todayX}
+            y2={bottom}
+          />
         </svg>
       </div>
 
@@ -436,12 +374,7 @@ export function JourneyStory({
                 </div>
               ))}
             </dl>
-            <span
-              className={`journey-detail-outcome kind-${paletteFor(
-                selected,
-                selected.stops[selected.stops.length - 1],
-              )}`}
-            >
+            <span className={`journey-detail-outcome kind-${legendToken(selected)}`}>
               {outcomeFact(selected)}
             </span>
           </div>
@@ -449,4 +382,28 @@ export function JourneyStory({
       </div>
     </div>
   )
+}
+
+function stageToken(ribbon: StoryRibbon): string {
+  const last = ribbon.lastStageID
+  if (last === 'applied') return 'applied'
+  if (last === 'offer') return 'offer'
+  if (last !== null) return 'interview'
+  return 'none'
+}
+
+function legendToken(ribbon: StoryRibbon): string {
+  switch (ribbon.outcome) {
+    case 'accepted':
+      return 'accepted'
+    case 'turned_down':
+      return 'turned_down'
+    case 'rejected':
+    case 'ghosted':
+      return 'negative'
+    case 'unrecorded':
+      return 'none'
+    case 'waiting':
+      return stageToken(ribbon)
+  }
 }

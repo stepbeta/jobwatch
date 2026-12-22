@@ -67,7 +67,7 @@ describe('journey state colours', () => {
       // variables, so the picture reads without hover or focus.
       expect(styles).toMatch(
         new RegExp(
-          `\\.kind-${kind} \\.journey-band-count[^{]*\\{[^}]*fill:\\s*var\\(--journey-${kind}\\)`,
+          `\\.kind-${kind} \\.journey-legend-count[^{]*\\{[^}]*fill:\\s*var\\(--journey-${kind}\\)`,
         ),
       )
     }

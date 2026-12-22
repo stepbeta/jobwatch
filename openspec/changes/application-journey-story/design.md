@@ -49,59 +49,52 @@ contract. The constraints that shape the implementation:
 
 ## Decisions
 
-### 1. Stage columns on the horizontal axis, outcomes at the right edge
+### 1. Stage nodes, with the outcomes in the column after them
 
-The view is a left-to-right alluvial:
+The view is a left-to-right node-and-link Sankey:
 
 ```
- x:      40        180       320       460      620                 740
-        Applied   Round 1   Round 2   Offer   outcome bands        today
-        | 19 |     | 9 |     | 4 |     | 0 |   Accepted 0 ----------|
-          \          \         \         \    Turned down 0 -------|
-           \          \         \         \   Waiting 6 ===========|  open
-            \          \         \         \  Rejected 12 =========|
-             \          \         \         \ Ghosted 2 -----------|
-              +----------+---------+---------+ Unrecorded 3 --------|
+col 1         col 2                 col 3             col 4
+Applied 19    Interview 1 9         Interview 2 4     Offer 0
+              Waiting 3             Waiting 2         Waiting 1
+              Rejected 9            Rejected 1        Rejected 2
+              Unrecorded 2          Ghosted 1         Ghosted 1
+                                    Unrecorded 1
 ```
 
-- Spine columns are `Applied`, one `Interview k` per round up to the
-  range's highest, then `Offer`. The rightmost column holds the outcomes
-  (`Accepted`, `Turned down`, `Waiting`, `Rejected`, `Ghosted`,
-  `Unrecorded`) and its right edge is the range end.
-- A column's thickness is the number of ribbons present at it; the spine
-  therefore narrows by construction (19 -> 9 -> 4 -> 0 on the local data).
-- `Offer`, `Accepted` and `Turned down` are drawn at zero as 1px dashed
-  grey lanes with their labels; they never disappear. The `Offer` gate
-  connects to the zero outcome lanes with a grey guide so the tail is
-  legible even when nobody reached it.
+- Each column holds the next stage node on top and, below it, one node per
+  outcome that stopped at the previous stage.
+- A node's height is the number of applications it holds; a node nobody
+  holds stays as a short dashed lane and prints 0.
+- A link joins two nodes in adjacent columns. It is one contiguous bundle at
+  both ends, so the applications that make the same move stay together.
+- The gutter prints the cohort's outcome totals, zero included: the columns
+  fragment a sink by the stage it died at, the gutter always reads the whole
+  story.
 
 Alternatives rejected:
 
 - **Date on the horizontal axis.** It would show throughput, not
   conversion, and would not produce the stage-by-stage narrowing the
-  story is about. It would also make the "23 of 23 started" question
-  meaningless instead of answerable.
-- **Local sinks under each column.** It avoids long diagonals but
-  fragments every sink into one band per stage, so no sink has a single
-  readable total and the right edge stops being one boundary.
+  story is about.
+- **One shared sink column at the right edge.** It forced every early death
+  to cross the survivors and produced a web of intersections; the outcomes
+  belong in the column after the stage they stopped at.
 - **Keeping the map or the bars as a second view.** The proposal removes
-  them; a segmented control would preserve two projections and two clocks.
+  them.
 
-### 2. One global order: by outcome, then by date, then by id
+### 2. One global order: by outcome, then depth, then date, then id
 
-Each ribbon is assigned a slot from a single ordering:
+Each application is assigned a slot from a single ordering: outcome group
+(`accepted`, `turned_down`, `waiting`, `rejected`, `ghosted`, `unrecorded`),
+the deepest stage it reached (deepest first), the first stop's time, then
+the offer id.
 
-1. outcome group: `accepted`, `turned_down`, `waiting`, `rejected`,
-   `ghosted`, `unrecorded`;
-2. the deepest stage the journey reached, deepest first;
-3. first stop time, then offer id.
-
-Every column stacks the ribbons present at it in that order, with no gap
-inside a column. Because a group's survivors sit above its deaths, a death
-drops out of the bottom of its group instead of crossing a survivor: as
-ribbons drop out, the survivors move upward and the river narrows. A ribbon
-that skips a column (for example a cut round) simply has no stop there and is
-drawn across it; the column's count is unaffected.
+The order inside a link is this order. Links leaving a node are stacked by
+the target node's position and links entering a node by the source node's
+position, so every node's links are contiguous and no link crosses another.
+A ribbon that skips a column simply has no node there; the column's count is
+unaffected.
 
 ### 3. Sinks are chosen from the terminal milestone's cause
 
@@ -113,14 +106,9 @@ For each journey, take the last milestone:
 - `accepted` -> Accepted; `turned_down` -> Turned down;
 - anything else -> Waiting.
 
-The peel starts at the last stage milestone before the terminal one
-(`applied`, a round, or `offer`). The ribbon ends there: a short nub in the
-sink's colour with a 3px cap. No ribbon travels across the chart to the right
-edge, so a death can never cross a survivor; the sink bands at the right edge
-keep their counts as the cohort's totals, and only a waiting tail (or a
-journey with no stage at all) arrives at a band. A journey with no stage at
-all (a negative-only history, or an inbound rejection before any interview)
-has no peel column: its ribbon starts one gap left of its sink and enters
+The outcome node sits in the column after the last stage the journey
+reached. A journey with no stage at all (a negative-only history, or an
+inbound rejection before any interview) enters its outcome node directly
 through the dashed inlet.
 
 Two data consequences are intentional and documented, not fixed here:
@@ -138,36 +126,27 @@ Alternative rejected: classifying an offer as Rejected when any
 `rejected` event exists anywhere. It would contradict the projection's
 own cause and would call a ghosted-then-reopened offer rejected.
 
-### 4. Waiting is an open band, not a sink
+### 4. Waiting is an open node, not a sink
 
-An application with no terminal milestone ends in the Waiting band. The
-band has the same unit thickness, no end cap, and is cut by the dashed
-"today" line; its ribbons keep the colour of the stage they wait in
-(blue at `Applied`, amber at a round). A sink, by contrast, ends at a solid
-3px cap. The focused detail reports silent days as the range end day minus
+An application with no terminal milestone ends in a Waiting node in the
+column after the stage it reached. The node is drawn open (no cap) and in
+the colour of the stage it waits in (blue at Applied, amber at a round); a
+sink node ends on a solid 3px cap. The gutter prints the cohort's waiting
+total. The focused detail reports silent days as the range end day minus
 the last milestone's local day, so a past `to` reads consistently with the
 picture.
 
-### 5. Geometry: stroked paths, one unit, one gap
+### 5. Geometry: node bars, one-unit links, one column step
 
 - `u = 8px` per ribbon; equal for every ribbon in a picture.
-- Spine columns at `x = 40 + 140 * i`; the outcome labels sit in a right
-  gutter after the today line. The SVG width grows with the round count
-  and scrolls horizontally below its minimum.
-- Each ribbon segment is a stroked cubic path (`fill="none"`,
-  `stroke-width=u`, `stroke-linecap="butt"`), from the ribbon's y at the
-  previous stop to its y at the next stop. At a column the stacked strokes
-  form the visible band.
-- A death ends on a 10px horizontal nub at its last column, in the sink's
-  colour, closed by a 3px cap. The sink bands are totals and receive only a
-  waiting tail.
-- Heights: outcome total = cohort * u + group gaps; spine height = max
-  column count * u. The viewBox height is the larger of the two plus a
-  40px label margin and a 20px bottom margin.
-- Zero bands are 1px dashed lanes with labels; they add a fixed 12px each.
-- The waiting and sink bands are the ribbons at the right edge; the today
-  line is a dashed vertical rule at that edge, labelled with the range end
-  date.
+- Columns at `x = 60 + 160 * i`; a node is a 6px bar at its column.
+- A link is a cubic from the source bar's right edge to the target bar's
+  left edge; each application is one unit inside the bundle, stacked in the
+  link's order at both ends.
+- A 14px gap separates the nodes of a column; a zero node is a 1px dashed
+  lane of 12px.
+- The today rule sits one column past the last node, and the totals gutter
+  follows it at the right edge.
 - A 12px transparent hit stroke over each ribbon keeps thin ribbons
   clickable and focusable.
 
@@ -181,12 +160,11 @@ recorded as a known gap.
 
 ### 7. The reveal is a prefix of the fixed stop list
 
-Each ribbon has a stop list: its stage milestones, then its outcome stop
-(dated for a terminal outcome, undated for Waiting). `buildStory` returns
-the full layout; the view computes, for each ribbon, the last stop whose
-time is on or before the cursor and draws the path up to that stop. The
-Waiting tail is attached to the last dated stop, so it is disclosed with
-it. No coordinate is recomputed per day.
+Each ribbon has a link list: one link per consecutive node (its stage
+nodes, then its outcome node). `buildStory` returns the full layout; the
+view draws the links whose time is on or before the cursor. A Waiting link
+carries the instant of the stage it waits in, so it is disclosed with it.
+No coordinate is recomputed per day.
 
 Consequences:
 
@@ -198,8 +176,8 @@ Consequences:
   re-lays out. A polite progress line ("18 of 23 applications drawn by
   14 Dec") appears only while the cursor is before the range end, which is
   where the old "23 of 23 started" caption goes.
-- A ribbon that has no revealed stop is not drawn, but its column's
-  skeleton, label and count remain.
+- A ribbon that has no revealed link is not drawn, but its nodes, labels
+  and counts remain.
 
 Alternative rejected: recomputing counts per day and resizing bands. It
 would make the picture jump, contradict the fixed-layout contract, and
@@ -211,19 +189,20 @@ Reuse the existing `--journey-*` variables, defined for both themes:
 
 | element | colour |
 |---|---|
-| ribbon entering `applied` | `--journey-applied` |
-| ribbon entering a round | `--journey-interview` (all rounds) |
-| ribbon entering `offer` | `--journey-offer` |
-| Accepted / Turned down | `--journey-accepted` / `--journey-turned_down` |
-| Rejected | `--journey-negative`, solid |
-| Ghosted | `--journey-negative`, dashed stroke |
-| Unrecorded | `--journey-none`, dotted stroke |
-| Waiting | the colour of the stage it waits in |
+| link leaving `applied` | `--journey-applied` |
+| link leaving a round | `--journey-interview` (all rounds) |
+| link leaving `offer` | `--journey-offer` |
+| link into Accepted / Turned down | `--journey-accepted` / `--journey-turned_down` |
+| link into Rejected | `--journey-negative`, solid |
+| link into Ghosted | `--journey-negative`, dashed stroke |
+| link into Unrecorded | `--journey-none`, dotted stroke |
+| Waiting node and link | the colour of the stage it waits in |
+| node bar and gutter swatch | the colour of the node's state |
 | Inbound inlet | `--muted`, dashed |
-| band labels | `--muted`; counts use the band colour |
+| labels | `--muted`; counts use the node colour |
 
 The sink textures differ as well as the labels, so colour is never the
-only cue. `--journey-saved` stays defined but is not drawn: the spine has
+only cue. Only the applied colour ever starts at the Applied column. `--journey-saved` stays defined but is not drawn: the spine has
 no `Saved` stage. No new palette variable is added.
 
 ### 9. Interaction and accessibility

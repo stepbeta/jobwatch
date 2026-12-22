@@ -2783,31 +2783,37 @@ details.panel > summary > .section-head {
   display: block;
 }
 
-/* Spine gates: the stage column, its label and its count. A gate nobody
-   reached stays as a short dashed lane. */
-.journey-gate-line {
-  stroke: var(--border);
+/* Nodes: one bar per stage and per outcome. A stage node carries its column
+   header; a node nobody reached is a short dashed lane. */
+.journey-node-bar {
+  fill: var(--muted);
+}
+
+.journey-node.zero .journey-node-bar {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
   stroke-width: 1;
 }
 
-.journey-gate.zero .journey-gate-line {
-  stroke: var(--muted);
-  stroke-dasharray: 3 3;
-}
-
-.journey-gate-label {
+.journey-stage-name {
   font-size: 11px;
   fill: var(--muted);
 }
 
-.journey-gate-count {
+.journey-stage-count {
   font-size: 13px;
   font-weight: 600;
   fill: var(--text);
 }
 
-.journey-gate.zero .journey-gate-count {
+.journey-node.zero .journey-stage-count {
   fill: var(--muted);
+}
+
+.journey-outcome-label {
+  font-size: 11px;
+  fill: var(--text);
 }
 
 /* The range end cuts the picture: a dashed rule at the right edge. */
@@ -2822,87 +2828,93 @@ details.panel > summary > .section-head {
   fill: var(--muted);
 }
 
-/* Outcome bands: a tinted lane behind the ribbons. A closed sink ends on a
-   solid 3px cap; the open waiting band has none. */
-.journey-band-fill {
-  fill-opacity: 0.18;
-}
-
-.journey-band.kind-accepted .journey-band-fill {
-  fill: var(--journey-accepted);
-}
-
-.journey-band.kind-turned_down .journey-band-fill {
-  fill: var(--journey-turned_down);
-}
-
-.journey-band.kind-negative .journey-band-fill {
-  fill: var(--journey-negative);
-}
-
-.journey-band.kind-none .journey-band-fill {
-  fill: var(--journey-none);
-}
-
-.journey-band.kind-waiting .journey-band-fill {
-  fill: var(--muted);
-  fill-opacity: 0.1;
-}
-
-.journey-band-cap {
-  fill: var(--muted);
-}
-
-.journey-band-lane {
-  stroke: var(--muted);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
-}
-
-.journey-band-label {
+/* The gutter prints the cohort's totals, zero included. */
+.journey-legend-title,
+.journey-legend-label {
   font-size: 11px;
   fill: var(--muted);
 }
 
-.journey-band-count {
+.journey-legend-count {
   font-size: 12px;
   font-weight: 600;
   fill: var(--text);
 }
 
-/* Counts take the colour of the band they label. */
-.kind-applied .journey-gate-count,
-.kind-applied .journey-band-count {
+.journey-legend-swatch {
+  fill: var(--muted);
+}
+
+.journey-legend-row.zero {
+  opacity: 0.55;
+}
+
+/* One colour per state, on the node bar, the swatch and the count. */
+.kind-applied .journey-node-bar,
+.kind-applied .journey-legend-swatch {
   fill: var(--journey-applied);
 }
 
-.kind-interview .journey-gate-count,
-.kind-interview .journey-band-count {
+.kind-interview .journey-node-bar,
+.kind-interview .journey-legend-swatch {
   fill: var(--journey-interview);
 }
 
-.kind-offer .journey-gate-count,
-.kind-offer .journey-band-count {
+.kind-offer .journey-node-bar,
+.kind-offer .journey-legend-swatch {
   fill: var(--journey-offer);
 }
 
-.kind-accepted .journey-gate-count,
-.kind-accepted .journey-band-count {
+.kind-accepted .journey-node-bar,
+.kind-accepted .journey-legend-swatch {
   fill: var(--journey-accepted);
 }
 
-.kind-turned_down .journey-gate-count,
-.kind-turned_down .journey-band-count {
+.kind-turned_down .journey-node-bar,
+.kind-turned_down .journey-legend-swatch {
   fill: var(--journey-turned_down);
 }
 
-.kind-negative .journey-gate-count,
-.kind-negative .journey-band-count {
+.kind-negative .journey-node-bar,
+.kind-negative .journey-legend-swatch {
   fill: var(--journey-negative);
 }
 
-.kind-none .journey-gate-count,
-.kind-none .journey-band-count {
+.kind-none .journey-node-bar,
+.kind-none .journey-legend-swatch {
+  fill: var(--journey-none);
+}
+
+.kind-waiting .journey-node-bar,
+.kind-waiting .journey-legend-swatch {
+  fill: var(--muted);
+}
+
+.kind-applied .journey-legend-count {
+  fill: var(--journey-applied);
+}
+
+.kind-interview .journey-legend-count {
+  fill: var(--journey-interview);
+}
+
+.kind-offer .journey-legend-count {
+  fill: var(--journey-offer);
+}
+
+.kind-accepted .journey-legend-count {
+  fill: var(--journey-accepted);
+}
+
+.kind-turned_down .journey-legend-count {
+  fill: var(--journey-turned_down);
+}
+
+.kind-negative .journey-legend-count {
+  fill: var(--journey-negative);
+}
+
+.kind-none .journey-legend-count {
   fill: var(--journey-none);
 }
 
@@ -2942,14 +2954,6 @@ details.panel > summary > .section-head {
 
 .journey-ribbon.journey-outcome-unrecorded {
   stroke-dasharray: 1 3;
-}
-
-.journey-ribbon-cap.kind-negative {
-  fill: var(--journey-negative);
-}
-
-.journey-ribbon-cap.kind-none {
-  fill: var(--journey-none);
 }
 
 .journey-ribbon-inlet {

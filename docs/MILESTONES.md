@@ -1812,13 +1812,13 @@ Done criteria:
 - [x] Coordinates and slot assignments are fixed and cursor-free; `revealStops`
   returns the dated prefix, discloses the waiting tail with the last dated stop
   and holds a dated sink segment back.
-- [x] `JourneyStory` renders the SVG: spine gates with labels and counts, the
-  zero lanes, the today rule with the range end, the outcome bands with their
-  labels, each death ending on a capped nub in its sink's colour at the last
-  stage it reached, one stroked ribbon per application with the palette class
-  of the stage it enters, a 12px transparent hit stroke, the dashed inbound
-  inlet only when the cohort has one, hover and keyboard focus with a polite
-  detail panel, and a visually hidden summary of the cohort and band counts.
+- [x] `JourneyStory` renders the SVG: a stage node per column with the outcome
+  nodes that stopped at the previous stage below it, each node's label and
+  count, the zero lanes, the today rule with the range end, the totals gutter,
+  one stroked ribbon per application using the colour of the stage it leaves,
+  a 12px transparent hit stroke, the dashed inbound inlet only when the cohort
+  has one, hover and keyboard focus with a polite detail panel, and a visually
+  hidden summary of the cohort and node counts.
 - [x] `JourneyPage` renders the story as its only view: no tablist, `view`
   state or `enumParam`; the range control with All, the note, the cohort count,
   the empty state and the clock stay, and only `from`/`to` persist in the URL. A
@@ -1850,8 +1850,9 @@ Done criteria:
 | The Offer-to-zero-tail guide is not drawn | the design left it open ("a dashed line or a pair of labels"); the zero lanes already read with their labels and counts |
 | The story is built inside `JourneyStory` from the offer list | one build serves both the reveal and the counts, so playback cannot drift from the static picture on a different layout |
 | The sink cap is markup, not CSS | SVG cannot express one border side; a 3px rect closes every sink and the waiting band gets none |
-| A column orders its outcome group by the deepest stage reached before the first stop | survivors must sit above deaths so a death drops out of the bottom of its group; the outcome order alone left every early death crossing the survivors |
-| A death ends on a nub at its last column instead of travelling to the right edge | the shared right-edge sink forced every death across the whole picture; the sink bands keep the totals and the capped nub marks where the application stopped |
+| The outcomes sit in the column after the stage they stopped at | the shared right-edge sink forced every early death across the whole picture; one node per (stage, outcome) makes each link span a single gap, so no link can cross another |
+| A link is stroked with the stage it leaves, and with the sink's colour when it dies | colouring by the target made the interview bundle start at Applied; source colouring keeps only the applied colour at the left and starts the interview colour at the interview column |
+| The gutter keeps the cohort's outcome totals | the per-stage outcome nodes fragment a sink; the gutter is the one place that always reads the whole story |
 | The chart keeps its intrinsic size and scrolls | one ribbon stays exactly one unit thick; scaling the SVG to the container would shrink ribbons below their minimum |
 
 ## Known gaps (current)

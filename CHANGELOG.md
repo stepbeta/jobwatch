@@ -5,13 +5,14 @@
 ### Application journey story (OpenSpec change `application-journey-story`)
 
 #### Added
-- The journey page now draws one **story** view: a Sankey-like river with one
-  column per stage (`Applied`, `Interview 1..N` up to the range's highest
-  round, `Offer`), deaths ending in their sink's colour at the last stage they
-  reached, and `Accepted`, `Turned down`, `Waiting`, `Rejected`, `Ghosted` and
-  `Unrecorded` totals printed at the right edge. Every band prints its count,
-  so the picture reads without hovering; the zero tail (`Offer`, `Accepted`,
-  `Turned down`) stays as a short greyed lane labelled 0.
+- The journey page now draws one **story** view: a node-and-link Sankey with a
+  stage node per column (`Applied`, `Interview 1..N` up to the range's highest
+  round, `Offer`) and, below it, the outcome nodes that stopped at the previous
+  stage; one contiguous ribbon bundle per move, and the cohort's `Accepted`,
+  `Turned down`, `Waiting`, `Rejected`, `Ghosted` and `Unrecorded` totals in the
+  right gutter. Every node and total prints its count, so the picture reads
+  without hovering, and the zero tail (`Offer`, `Accepted`, `Turned down`)
+  stays as a short greyed lane labelled 0.
 - One ribbon per application, stroked in the colour of the stage it enters
   (interview rounds share the interview colour) and with a distinct dash
   texture for Ghosted and Unrecorded. A contact-first application enters
@@ -35,10 +36,10 @@
   `cause` (`rejected`, `ghosted`, anything else is Unrecorded), and an
   application with no terminal milestone waits with its silent days measured
   against the range end.
-- Ribbons are ordered by outcome group, then the deepest stage reached, then
-  the first stop, so a group's survivors sit above its deaths and the picture
-  has no crossing ribbons; a death ends where it died and the sink bands keep
-  the totals.
+- A node's links are stacked by the node they enter and leave, so the
+  applications that make the same move stay together in one bundle. A link is
+  stroked with the stage it leaves (a death takes its sink's colour), so only
+  the applied colour starts at the Applied column.
 - The chart keeps its intrinsic size, so one ribbon is always one unit thick
   and a larger cohort scrolls instead of shrinking.
 - The page chrome is compact: the range control sits in the page header and

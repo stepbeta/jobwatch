@@ -219,68 +219,71 @@ state without a chart.
 - **THEN** the story view is shown
 - **AND** no view selector is rendered
 
-### Requirement: The spine narrows stage by stage
+### Requirement: Stage nodes narrow stage by stage
 
-The view SHALL draw one band per stage on the horizontal axis: `Applied`,
-one `Interview k` band for every round up to the highest reached in the
-range, `Offer`, `Accepted` and `Turned down`. A band's thickness SHALL be
-the number of applications that reached that stage. `Offer`, `Accepted`
-and `Turned down` MUST stay present and greyed at zero.
+The view SHALL draw one stage node per stage on the horizontal axis
+(`Applied`, one `Interview k` node for every round up to the highest reached
+in the range, `Offer`) and, in the column after a stage, one node per
+outcome that stopped there (`Rejected`, `Ghosted`, `Unrecorded`, `Waiting`
+and the closed `Accepted` / `Turned down`). A stage node's height SHALL be
+the number of applications that reached it. `Offer`, `Accepted` and `Turned
+down` MUST stay present and greyed at zero.
 
 #### Scenario: The funnel counts its survivors
 
 - **WHEN** 19 applications reached `applied`, 9 reached round 1 and 4
   reached round 2
-- **THEN** the three bands are drawn with those thicknesses
-- **AND** the `Offer` band is present, greyed and labelled 0
+- **THEN** the three stage nodes are drawn with those heights
+- **AND** the `Offer` node is present, greyed and labelled 0
 
 #### Scenario: Rounds follow the range
 
 - **WHEN** `to` precedes the only round-2 milestone
-- **THEN** the view has no `Interview 2` band
+- **THEN** the view has no `Interview 2` node
 
-### Requirement: Deaths peel into three sinks
+### Requirement: Deaths end in their sink in the next column
 
 A journey that ends `negative` SHALL leave the spine at the last stage it
-reached and end in the sink chosen by its terminal milestone's `cause`
-(`rejected` to Rejected, `ghosted` to Ghosted, any other cause to
-Unrecorded), in that sink's colour and on a capped end. The ribbon MUST NOT
-travel to the right edge; the sink bands SHALL keep the counts as the
-cohort's totals. Each sink SHALL be present with its count, greyed at zero,
-and MUST NOT be counted as waiting.
+reached and end in a sink node in the column after it, chosen by its
+terminal milestone's `cause`: `rejected` to Rejected, `ghosted` to Ghosted,
+any other cause to Unrecorded. Its link SHALL take the sink's colour and
+MUST end at that node; no ribbon travels across the chart. The gutter SHALL
+print each sink's total for the cohort, greyed at zero, and a sink MUST NOT
+be counted as waiting.
 
 #### Scenario: Rejection after the second round
 
 - **WHEN** an application is rejected after reaching round 2
-- **THEN** its ribbon leaves the `Interview 2` band in the Rejected colour
-  and ends on a cap just past that band
-- **AND** the Rejected band still prints its count
+- **THEN** its link ends in the Rejected node of the column after
+  `Interview 2`
+- **AND** the gutter still prints the cohort's Rejected total
 
 #### Scenario: A migration row is unrecorded
 
 - **WHEN** a negative milestone's cause is a migration or manual source
   rather than a rejection or ghosting event
-- **THEN** its ribbon joins Unrecorded
+- **THEN** its link ends in the Unrecorded node
 
 #### Scenario: Ghosting is its own sink
 
 - **WHEN** an application's terminal milestone cause is `ghosted`
-- **THEN** its ribbon joins Ghosted
-- **AND** it is not drawn in the waiting band
+- **THEN** its link ends in the Ghosted node
+- **AND** it is not drawn in a waiting node
 
-### Requirement: Unanswered applications form an open band
+### Requirement: Unanswered applications wait open
 
 An application whose last milestone is not `negative`, `accepted` or
-`turned_down` SHALL be drawn in an open waiting band that ends at the range
-end with no cap. The band SHALL print how many applications are waiting,
-and a focused application's detail SHALL report its silent days as the
-range end minus its last milestone day.
+`turned_down` SHALL end in a `Waiting` node in the column after the last
+stage it reached, drawn open (no cap) in the colour of the stage it waits
+in. The node SHALL print its count, the gutter SHALL print the cohort's
+waiting total, and a focused application's detail SHALL report its silent
+days as the range end minus its last milestone day.
 
 #### Scenario: An applied application with no outcome waits
 
 - **WHEN** an application was applied to and no later milestone exists
-- **THEN** its ribbon ends in the open waiting band
-- **AND** the band is not drawn as a closed sink
+- **THEN** its link ends in the Waiting node of the column after `Applied`
+- **AND** the node is not drawn as a closed sink
 
 #### Scenario: Silent days use the range end
 
@@ -290,16 +293,17 @@ range end minus its last milestone day.
 ### Requirement: One ribbon per application
 
 The view SHALL draw exactly one ribbon per cohort application and MUST NOT
-merge applications into a shared ribbon. Ribbons SHALL have equal
-thickness within a picture, and a band's thickness SHALL be the sum of its
-ribbons. When the cohort outgrows the panel, the chart MUST scroll rather
-than drop, merge or shrink ribbons below their minimum thickness.
+merge applications into a shared ribbon. Ribbons SHALL have equal thickness
+within a picture, a link's height SHALL be the sum of its ribbons, and a
+link MUST stay one contiguous bundle at both nodes. When the cohort
+outgrows the panel, the chart MUST scroll rather than drop, merge or shrink
+ribbons below their minimum thickness.
 
 #### Scenario: Twenty-three applications are twenty-three ribbons
 
 - **WHEN** the cohort holds 23 applications
 - **THEN** the view draws 23 ribbons
-- **AND** each band's thickness matches the ribbons it holds
+- **AND** each node's height matches the links it holds
 
 #### Scenario: A larger cohort scrolls
 
@@ -308,20 +312,20 @@ than drop, merge or shrink ribbons below their minimum thickness.
 - **THEN** the chart scrolls vertically
 - **AND** every application still has its own ribbon
 
-### Requirement: Every band prints its count
+### Requirement: Every node and total prints its count
 
-Every stage band, sink band and the waiting band SHALL print its own count
-as text in the picture. No count MUST depend on hover, focus or a tooltip.
+Every node and every gutter total SHALL print its own count as text in the
+picture. No count MUST depend on hover, focus or a tooltip.
 
 #### Scenario: Counts are readable with nothing focused
 
 - **WHEN** the pointer is outside the chart and no ribbon has focus
-- **THEN** every band still shows its count
+- **THEN** every node and total still shows its count
 
-#### Scenario: A zero band prints zero
+#### Scenario: A zero total prints zero
 
 - **WHEN** no application reached `Accepted`
-- **THEN** the `Accepted` band is drawn greyed and labelled 0
+- **THEN** the `Accepted` total is drawn greyed and labelled 0
 
 ### Requirement: Focus reveals one application
 
@@ -351,17 +355,17 @@ offer. Without focus the picture MUST be whole and undimmed.
 
 ### Requirement: Each stage and outcome keeps its colour
 
-Bands and ribbons SHALL use the existing per-state colour variables in
-both themes. A ribbon SHALL take the colour of the stage it enters,
-interview rounds SHALL share the interview colour, Rejected SHALL use the
-negative colour, Ghosted SHALL use the negative colour with a distinct
-texture, Unrecorded SHALL use the neutral entrance colour, and the waiting
-band MUST use the stage colour of where it waits. Colour MUST NOT be the
-only cue.
+Nodes and ribbons SHALL use the existing per-state colour variables in both
+themes. A link SHALL take the colour of the stage it leaves, except a link
+into a sink, which takes the sink's colour; a waiting link keeps the colour
+of the stage it waits in. Interview rounds SHALL share the interview
+colour, Rejected SHALL use the negative colour, Ghosted SHALL use the
+negative colour with a distinct texture, and Unrecorded SHALL use the
+neutral entrance colour. Colour MUST NOT be the only cue.
 
 #### Scenario: Rounds share a colour
 
-- **WHEN** the view draws round 1 and round 2
+- **WHEN** the view draws the link out of round 1 and the link out of round 2
 - **THEN** both use the interview colour
 
 #### Scenario: Ghosted and Rejected are distinguishable
@@ -372,7 +376,8 @@ only cue.
 #### Scenario: Waiting is not painted as a death
 
 - **WHEN** an application waits at the `Applied` stage
-- **THEN** its ribbon uses the applied colour, not a sink colour
+- **THEN** its waiting node and link use the applied colour, not a sink
+  colour
 
 ### Requirement: Playback discloses the fixed picture
 

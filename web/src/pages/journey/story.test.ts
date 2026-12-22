@@ -8,22 +8,32 @@ import {
 } from '../../test/journey'
 import { endOfDay } from './clock'
 import {
-  STORY_GROUP_GAP,
-  STORY_INLET,
   STORY_UNIT,
   STORY_ZERO_LANE,
   buildStory,
   deriveApplication,
-  revealStops,
+  revealSegments,
   type JourneyStory,
   type StoryApplication,
+  type StoryNode,
   type StoryRibbon,
+  type StorySegment,
 } from './story'
 
 function ribbonByID(story: JourneyStory, id: number): StoryRibbon {
   const ribbon = story.ribbons.find((entry) => entry.id === id)
   if (!ribbon) throw new Error(`no ribbon ${id}`)
   return ribbon
+}
+
+function nodeByID(story: JourneyStory, id: string): StoryNode {
+  const node = story.nodes.find((entry) => entry.id === id)
+  if (!node) throw new Error(`no node ${id}`)
+  return node
+}
+
+function outcomeNode(story: JourneyStory, stage: string, outcome: string): StoryNode | undefined {
+  return story.nodes.find((node) => node.id === `outcome:${stage}:${outcome}`)
 }
 
 interface DerivationCase {
@@ -194,28 +204,47 @@ describe('deriveApplication', () => {
 const referenceOffers = referenceCohort()
 const reference = buildStory(referenceOffers, END_DAY)
 
-describe('buildStory bands', () => {
-  it('draws the reference funnel: one band per stage with the survivors it holds', () => {
+describe('buildStory columns', () => {
+  it('draws one stage node per stage with the survivors it holds', () => {
+    const stages = reference.nodes.filter((node) => node.stage)
     expect(reference.cohort).toBe(23)
     expect(reference.ribbons).toHaveLength(23)
     expect(reference.maxRound).toBe(2)
-    expect(reference.columns.map((column) => [column.id, column.count])).toEqual([
-      ['applied', 19],
-      ['interview:1', 9],
-      ['interview:2', 4],
-      ['offer', 0],
+    expect(stages.map((node) => [node.label, node.count])).toEqual([
+      ['Applied', 19],
+      ['Interview 1', 9],
+      ['Interview 2', 4],
+      ['Offer', 0],
     ])
-    expect(reference.columns.map((column) => column.band.height)).toEqual([
+    expect(stages.map((node) => node.height)).toEqual([
       19 * STORY_UNIT,
       9 * STORY_UNIT,
       4 * STORY_UNIT,
       STORY_ZERO_LANE,
     ])
+    expect(nodeByID(reference, 'stage:offer').zero).toBe(true)
   })
 
-  it('prints a count on every outcome band and never drops a zero one', () => {
+  it('puts the outcomes that stopped at a stage in the next column', () => {
+    expect(outcomeNode(reference, 'applied', 'rejected')?.count).toBe(9)
+    expect(outcomeNode(reference, 'applied', 'unrecorded')?.count).toBe(2)
+    expect(outcomeNode(reference, 'applied', 'waiting')?.count).toBe(3)
+    expect(outcomeNode(reference, 'interview:1', 'rejected')?.count).toBe(1)
+    expect(outcomeNode(reference, 'interview:1', 'waiting')?.count).toBe(2)
+    expect(outcomeNode(reference, 'interview:2', 'rejected')?.count).toBe(2)
+    expect(outcomeNode(reference, 'interview:2', 'ghosted')?.count).toBe(1)
+    expect(outcomeNode(reference, 'interview:2', 'waiting')?.count).toBe(1)
+    expect(outcomeNode(reference, 'offer', 'rejected')).toBeUndefined()
+
+    // The outcome node shares the next stage's column.
+    expect(nodeByID(reference, 'outcome:applied:rejected').column).toBe(
+      nodeByID(reference, 'stage:interview:1').column,
+    )
+  })
+
+  it('prints every total in the gutter, zero included', () => {
     expect(
-      reference.outcome.bands.map((band) => [band.id, band.label, band.count, band.zero]),
+      reference.legend.map((row) => [row.id, row.label, row.count, row.zero]),
     ).toEqual([
       ['accepted', 'Accepted', 0, true],
       ['turned_down', 'Turned down', 0, true],
@@ -224,76 +253,100 @@ describe('buildStory bands', () => {
       ['ghosted', 'Ghosted', 2, false],
       ['unrecorded', 'Unrecorded', 3, false],
     ])
-    const total = reference.outcome.bands.reduce((sum, band) => sum + band.count, 0)
+    const total = reference.legend.reduce((sum, row) => sum + row.count, 0)
     expect(total).toBe(reference.cohort)
   })
 
-  it('keeps the zero tail in the layout as a short grey lane', () => {
-    const offer = reference.columns.find((column) => column.id === 'offer')
-    expect(offer?.band).toMatchObject({ count: 0, zero: true, height: STORY_ZERO_LANE })
-    for (const id of ['accepted', 'turned_down']) {
-      const band = reference.outcome.bands.find((entry) => entry.id === id)
-      expect(band).toMatchObject({ count: 0, zero: true, height: STORY_ZERO_LANE })
+  it('stacks the next stage above the outcomes it left behind', () => {
+    for (const column of [0, 1, 2, 3]) {
+      const nodes = reference.nodes
+        .filter((node) => node.column === column)
+        .sort((left, right) => left.y - right.y)
+      expect(nodes.length).toBeGreaterThan(0)
+      expect(nodes[0].stage).toBe(true)
+      for (let index = 1; index < nodes.length; index++) {
+        expect(nodes[index].y).toBeGreaterThan(nodes[index - 1].y)
+      }
     }
-  })
-
-  it('adds one interview band per round the range reaches and no more', () => {
-    const oneRound = buildStory(
-      [journeyOffer(1, [{ at: at('2026-11-02'), kind: 'applied' }])],
-      END_DAY,
-    )
-    expect(oneRound.columns.map((column) => column.id)).toEqual(['applied', 'offer'])
-    expect(oneRound.maxRound).toBe(0)
-
-    const twoRounds = buildStory(
-      [
-        journeyOffer(1, [
-          { at: at('2026-11-02'), kind: 'applied' },
-          { at: at('2026-11-03'), kind: 'interview', round: 2 },
-        ]),
-      ],
-      END_DAY,
-    )
-    expect(twoRounds.columns.map((column) => column.id)).toEqual([
-      'applied',
-      'interview:1',
-      'interview:2',
-      'offer',
-    ])
-    // A ribbon that skips a column is drawn across it and leaves its count
-    // alone, so the gap round holds nobody.
-    expect(twoRounds.columns.map((column) => column.count)).toEqual([1, 0, 1, 0])
   })
 })
 
-describe('the global ribbon order', () => {
-  it('groups by outcome, then deepest stage, then first stop, then id', () => {
-    const bandOrder = reference.outcome.bands.map((band) => band.id)
-    let current = -1
+describe('buildStory links', () => {
+  it('bundles every link contiguously, so applications that go together stay together', () => {
+    const links = new Map<string, StorySegment[]>()
     for (const ribbon of reference.ribbons) {
-      const rank = bandOrder.indexOf(ribbon.outcome)
-      expect(rank).toBeGreaterThanOrEqual(current)
-      current = rank
+      for (const segment of ribbon.segments) {
+        const key = `${segment.fromID}->${segment.toID}`
+        const list = links.get(key) ?? []
+        list.push(segment)
+        links.set(key, list)
+      }
     }
-    const depth = (stage: string | null): number => {
-      if (stage === null) return -1
-      if (stage === 'applied') return 0
-      if (stage === 'offer') return reference.columns.length
-      return Number(stage.split(':')[1])
+    for (const list of links.values()) {
+      const froms = list.map((segment) => segment.from.y).sort((left, right) => left - right)
+      const tos = list.map((segment) => segment.to.y).sort((left, right) => left - right)
+      for (let index = 1; index < froms.length; index++) {
+        expect(froms[index] - froms[index - 1]).toBeCloseTo(STORY_UNIT, 5)
+        expect(tos[index] - tos[index - 1]).toBeCloseTo(STORY_UNIT, 5)
+      }
     }
-    for (let index = 1; index < reference.ribbons.length; index++) {
-      const left = reference.ribbons[index - 1]
-      const right = reference.ribbons[index]
-      if (left.outcome !== right.outcome) continue
-      // A deeper survivor sits above a shallower one, so deaths drop out of
-      // the bottom of their group instead of crossing the survivors.
-      expect(depth(left.lastStageID)).toBeGreaterThanOrEqual(depth(right.lastStageID))
-      if (depth(left.lastStageID) !== depth(right.lastStageID)) continue
-      const leftAt = left.stops[0].time ?? 0
-      const rightAt = right.stops[0].time ?? 0
-      expect(leftAt).toBeLessThanOrEqual(rightAt)
-      if (leftAt === rightAt) expect(left.id).toBeLessThan(right.id)
+  })
+
+  it('never lets a link cross another', () => {
+    const gaps = new Map<string, StorySegment[]>()
+    for (const ribbon of reference.ribbons) {
+      for (const segment of ribbon.segments) {
+        const key = `${segment.from.x}->${segment.to.x}`
+        const list = gaps.get(key) ?? []
+        list.push(segment)
+        gaps.set(key, list)
+      }
     }
+    for (const list of gaps.values()) {
+      const sorted = [...list].sort((left, right) => left.from.y - right.from.y)
+      for (let index = 1; index < sorted.length; index++) {
+        expect(sorted[index].to.y).toBeGreaterThanOrEqual(sorted[index - 1].to.y)
+      }
+    }
+  })
+
+  it('strokes an interview link from the interview column, never from Applied', () => {
+    // Applied → Interview 1 carries the Applied colour; only the link that
+    // leaves Interview 1 is amber.
+    const rejectedAfterTwoRounds = ribbonByID(reference, 5)
+    expect(rejectedAfterTwoRounds.segments.map((segment) => segment.palette)).toEqual([
+      'applied',
+      'interview',
+      'negative',
+    ])
+    expect(rejectedAfterTwoRounds.segments.map((segment) => segment.kind)).toEqual([
+      'interview',
+      'interview',
+      'rejected',
+    ])
+    // A waiting tail keeps the colour of the stage it waits in.
+    expect(ribbonByID(reference, 8).segments.map((segment) => segment.palette)).toEqual([
+      'applied',
+      'interview',
+      'interview',
+    ])
+    // A death at Applied is the sink colour alone.
+    expect(ribbonByID(reference, 10).segments.map((segment) => segment.palette)).toEqual([
+      'negative',
+    ])
+  })
+
+  it('keeps the columns and the gutter on one grid', () => {
+    const stages = reference.nodes.filter((node) => node.stage)
+    const step = stages[1].x - stages[0].x
+    expect(step).toBeGreaterThan(0)
+    for (let index = 1; index < stages.length; index++) {
+      expect(stages[index].x - stages[index - 1].x).toBe(step)
+    }
+    const last = stages[stages.length - 1]
+    expect(reference.todayX).toBeGreaterThan(last.x)
+    expect(reference.labelX).toBeGreaterThan(reference.todayX)
+    expect(reference.width).toBeGreaterThan(reference.labelX)
   })
 
   it('keeps the same slots whatever order the cohort arrives in', () => {
@@ -302,159 +355,60 @@ describe('the global ribbon order', () => {
       reference.ribbons.map((ribbon) => ribbon.id),
     )
     for (let index = 0; index < reference.ribbons.length; index++) {
-      expect(reversed.ribbons[index].stops).toEqual(reference.ribbons[index].stops)
+      expect(reversed.ribbons[index].segments).toEqual(reference.ribbons[index].segments)
     }
-    expect(reversed.columns).toEqual(reference.columns)
-    expect(reversed.outcome).toEqual(reference.outcome)
+    expect(reversed.legend).toEqual(reference.legend)
+    const byID = (story: JourneyStory) =>
+      [...story.nodes].sort((left, right) => left.id.localeCompare(right.id))
+    expect(byID(reversed)).toEqual(byID(reference))
   })
 })
 
-describe('fixed coordinates', () => {
-  it('keeps the columns and the today line on one grid', () => {
-    const step = reference.columns[1].x - reference.columns[0].x
-    expect(step).toBeGreaterThan(0)
-    for (let index = 1; index < reference.columns.length; index++) {
-      expect(reference.columns[index].x - reference.columns[index - 1].x).toBe(step)
-    }
-    const last = reference.columns[reference.columns.length - 1]
-    expect(reference.outcome.x - last.x).toBe(step)
-    expect(reference.outcome.todayX - reference.outcome.x).toBe(step)
-    expect(reference.labelX).toBeGreaterThan(reference.outcome.todayX)
-    expect(reference.width).toBeGreaterThan(reference.labelX)
-  })
-
-  it('stacks every column in the global order, so no two ribbons swap', () => {
-    const columns = [...reference.columns.map((column) => column.id), reference.outcome.id]
-    for (const column of columns) {
-      const slots = reference.ribbons.flatMap((ribbon) =>
-        ribbon.stops
-          .filter((stop) => stop.column === column)
-          .map((stop) => ({ id: ribbon.id, y: stop.y })),
-      )
-      expect(slots.map((slot) => slot.id)).toEqual(
-        reference.ribbons
-          .map((ribbon) => ribbon.id)
-          .filter((id) => slots.some((slot) => slot.id === id)),
-      )
-      for (let index = 1; index < slots.length; index++) {
-        expect(slots[index].y).toBeGreaterThan(slots[index - 1].y)
-      }
-    }
-  })
-
-  it('stacks the outcome groups in order with a gap between them', () => {
-    const bands = reference.outcome.bands
-    for (let index = 1; index < bands.length; index++) {
-      expect(bands[index].y).toBe(bands[index - 1].y + bands[index - 1].height + STORY_GROUP_GAP)
-    }
-    const lastBand = bands[bands.length - 1]
-    expect(lastBand.y + lastBand.height).toBeLessThan(reference.height)
-    for (const ribbon of reference.ribbons) {
-      const sink = ribbon.stops[ribbon.stops.length - 1]
-      if (ribbon.outcome === 'waiting') {
-        expect(sink.x).toBe(reference.outcome.x)
-        continue
-      }
-      // A death ends just past the last stage it reached, in the sink's
-      // colour, instead of travelling to the right edge.
-      const lastStage = ribbon.stops[ribbon.stops.length - 2]
-      expect(sink.x).toBe(lastStage.x + 10)
-      expect(sink.y).toBe(lastStage.y)
-    }
-  })
-
-  it('keeps every coordinate fixed while the cursor moves', () => {
-    const rejected = ribbonByID(reference, 10)
-    const fixed = structuredClone(rejected.stops)
-    const before = revealStops(rejected, endOfDay('2026-11-10'))
-    const after = revealStops(rejected, endOfDay('2026-11-11'))
-    const finished = revealStops(rejected, endOfDay(END_DAY))
-    expect(before).toEqual(fixed.slice(0, 1))
-    expect(after).toEqual(fixed)
-    expect(finished).toEqual(fixed)
-    // Revealing a prefix never rewrites the fixed layout.
-    expect(rejected.stops).toEqual(fixed)
-  })
-})
-
-describe('revealStops', () => {
-  it('discloses the waiting tail with the last dated stop', () => {
+describe('revealSegments', () => {
+  it('discloses a waiting link with the stage it waits in', () => {
     const waiting = ribbonByID(reference, 8)
-    expect(waiting.outcome).toBe('waiting')
-    expect(waiting.stops.map((stop) => stop.column)).toEqual([
-      'applied',
-      'interview:1',
-      'interview:2',
-      'outcome',
-    ])
-    expect(revealStops(waiting, endOfDay('2026-11-09')).map((stop) => stop.column)).toEqual([
-      'applied',
-      'interview:1',
-    ])
-    const finished = revealStops(waiting, endOfDay('2026-11-10'))
-    expect(finished.map((stop) => stop.column)).toEqual([
-      'applied',
-      'interview:1',
-      'interview:2',
-      'outcome',
-    ])
-    expect(finished[finished.length - 1].time).toBeNull()
+    expect(waiting.segments).toHaveLength(3)
+    expect(revealSegments(waiting, endOfDay('2026-11-09'))).toHaveLength(1)
+    expect(revealSegments(waiting, endOfDay('2026-11-10'))).toHaveLength(3)
   })
 
-  it('holds a dated sink segment back until its day', () => {
+  it('holds a dated link back until its day', () => {
     const rejected = ribbonByID(reference, 10)
-    expect(revealStops(rejected, endOfDay('2026-11-10')).map((stop) => stop.kind)).toEqual([
-      'applied',
-    ])
-    expect(revealStops(rejected, endOfDay('2026-11-11')).map((stop) => stop.kind)).toEqual([
-      'applied',
-      'rejected',
-    ])
+    expect(rejected.segments).toHaveLength(1)
+    expect(revealSegments(rejected, endOfDay('2026-11-10'))).toEqual([])
+    expect(revealSegments(rejected, endOfDay('2026-11-11'))).toEqual(rejected.segments)
   })
 
-  it('draws nothing before a ribbon has a stop', () => {
-    expect(revealStops(reference.ribbons[0], endOfDay('2026-10-31'))).toEqual([])
+  it('draws nothing before a ribbon enters', () => {
+    expect(revealSegments(reference.ribbons[0], endOfDay('2026-10-31'))).toEqual([])
   })
 })
 
 describe('the inbound entrance', () => {
-  const story = buildStory(
-    [
-      journeyOffer(1, [
-        { at: at('2026-11-02'), kind: 'inbound' },
-        { at: at('2026-11-03'), kind: 'interview', round: 1 },
-        { at: at('2026-11-09'), kind: 'negative', cause: 'rejected' },
-      ]),
-      journeyOffer(2, [
-        { at: at('2026-11-04'), kind: 'inbound' },
-        { at: at('2026-11-05'), kind: 'negative', cause: 'rejected' },
-      ]),
-    ],
-    END_DAY,
-  )
-
-  it('joins the first stage an inbound application reaches through an inlet', () => {
-    const ribbon = ribbonByID(story, 1)
-    expect(story.hasInbound).toBe(true)
-    expect(ribbon.stops[0].column).toBe('interview:1')
-    expect(ribbon.inlet).toEqual({
-      x: ribbon.stops[0].x - STORY_INLET,
-      y: ribbon.stops[0].y,
-    })
-  })
-
-  it('starts a stage-less inbound rejection one gap left of its sink', () => {
-    const ribbon = ribbonByID(story, 2)
-    expect(ribbon.stops).toHaveLength(1)
-    expect(ribbon.lastStageID).toBeNull()
-    expect(ribbon.inlet).toEqual({
-      x: ribbon.stops[0].x - STORY_INLET,
-      y: ribbon.stops[0].y,
-    })
-  })
-
-  it('draws no inlet for an application that was not inbound', () => {
+  it('joins the first stage through an inlet', () => {
+    const inbound = ribbonByID(reference, 3)
+    expect(reference.hasInbound).toBe(true)
+    expect(inbound.inlet).not.toBeNull()
+    expect(inbound.inlet?.x).toBeLessThan(inbound.segments[0].from.x)
+    expect(inbound.inlet?.y).toBe(inbound.segments[0].from.y)
     expect(ribbonByID(reference, 10).inlet).toBeNull()
-    expect(buildStory([referenceOffers[4]], END_DAY).hasInbound).toBe(false)
+  })
+
+  it('enters a stage-less outcome directly', () => {
+    const story = buildStory(
+      [
+        journeyOffer(1, [
+          { at: at('2026-11-02'), kind: 'inbound' },
+          { at: at('2026-11-03'), kind: 'negative', cause: 'rejected' },
+        ]),
+      ],
+      END_DAY,
+    )
+    const ribbon = story.ribbons[0]
+    expect(ribbon.lastStageID).toBeNull()
+    expect(ribbon.segments).toHaveLength(1)
+    expect(ribbon.segments[0].kind).toBe('rejected')
+    expect(ribbon.segments[0].palette).toBe('negative')
+    expect(ribbon.segments[0].from.x).toBeLessThan(ribbon.segments[0].to.x)
   })
 })

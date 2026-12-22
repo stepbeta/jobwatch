@@ -1,13 +1,15 @@
 import type { JourneyMilestone, JourneyOffer } from '../../types'
 import { daysBetween, milestoneDay } from './clock'
 
-// The story is a fixed left-to-right alluvial: one column per stage
-// (Applied, Interview 1..N, Offer), the outcome bands at the right edge and
-// the range end at the today line. Every ribbon is one unit thick and the
-// whole layout is computed once per cohort from the milestone times only.
-// Nothing here takes a cursor: playback truncates a ribbon's stop list with
-// revealStops, so neither a coordinate nor a band count can move during the
-// reveal.
+// The story is a fixed node-and-link Sankey: one column per stage (Applied,
+// Interview 1..N, Offer), and, in the column after each stage, the
+// applications that stopped there (their outcome) together with the next
+// stage. A link only ever spans one gap, its ribbons are stacked as one
+// contiguous bundle at both ends, and the bundles are ordered by the node
+// they leave and the node they enter, so no ribbon crosses another.
+// The whole layout is computed once per cohort from the milestone times only:
+// playback truncates each ribbon's link list with revealSegments, so no
+// coordinate and no count can move during the reveal.
 
 export type JourneyOutcome =
   | 'accepted'
@@ -20,26 +22,27 @@ export type JourneyOutcome =
 export type StoryStageKind = 'applied' | 'interview' | 'offer'
 export type StoryBandKind = StoryStageKind | JourneyOutcome
 
-// Ribbon thickness in px. One ribbon is one unit everywhere, so a band's
-// thickness is the number of ribbons that hold a stop at it.
+// Ribbon thickness in px. One ribbon is one unit inside every link.
 export const STORY_UNIT = 8
-// Gap between two outcome groups in the rightmost column.
-export const STORY_GROUP_GAP = 10
-// Layout height of a band nobody reached, drawn as a 1px dashed lane.
+// Height of a stage node nobody reached, drawn as a 1px dashed lane.
 export const STORY_ZERO_LANE = 12
-// Length of the dashed inbound inlet, i.e. the gap left of the first stage
-// a contact-first application reaches.
-export const STORY_INLET = 60
+// Length of the dashed inbound inlet.
+export const STORY_INLET = 40
+// Width of a node bar.
+export const STORY_NODE_BAR = 6
 
-const COLUMN_STEP = 140
-const FIRST_COLUMN_X = 40
+const NODE_GAP = 14
+const COLUMN_STEP = 160
+const FIRST_COLUMN_X = 60
 const TOP_MARGIN = 40
-const BOTTOM_MARGIN = 20
-const LABEL_GUTTER = 140
+const BOTTOM_MARGIN = 24
+const LABEL_GUTTER = 170
 const LABEL_OFFSET = 16
+const LEGEND_ROW = 20
 
-// OUTCOME_ORDER is the ribbon order and the outcome column's stacking order:
-// closed successes first, then the open waiting band, then the deaths.
+// OUTCOME_ORDER is the order of the outcome nodes inside a column and of the
+// totals in the right gutter: closed successes first, then waiting, then the
+// deaths.
 const OUTCOME_ORDER: JourneyOutcome[] = [
   'accepted',
   'turned_down',
@@ -90,71 +93,72 @@ export interface StoryApplication {
   // The terminal milestone's date, or null when the application waits.
   outcomeAt: string | null
   outcomeDay: string | null
-  // The last stage milestone (applied, a round or offer) before the right
-  // edge; null for a journey that never reached a stage.
+  // The last stage milestone (applied, a round or offer) before the terminal
+  // one; null for a journey that never reached a stage.
   lastStageID: string | null
   // Range end day minus the last milestone's local day; the detail prints it
   // for a waiting application.
   silentDays: number
 }
 
-// StoryStop is one point of a ribbon: a stage it entered or its outcome. The
-// waiting stop has no date, so it is disclosed with the last dated stop.
-export interface StoryStop {
-  // Column id: 'applied', 'interview:k', 'offer', 'outcome' for a waiting
-  // tail, or 'sink' for the nub where a death ends.
-  column: string
-  kind: StoryBandKind
-  round: number | null
-  at: string | null
-  // Epoch milliseconds of at, null for the undated waiting stop.
-  time: number | null
+export interface StoryPoint {
   x: number
   y: number
+}
+
+// StorySegment is one link of a ribbon: the gap between two nodes. time is
+// the instant the link is disclosed (the target's date, or the source's when
+// the target is the undated waiting node).
+export interface StorySegment {
+  // The nodes the link joins.
+  fromID: string
+  toID: string
+  // The band the segment enters, used for the outcome texture classes.
+  kind: StoryBandKind
+  // The CSS palette token the segment is stroked with.
+  palette: string
+  at: string | null
+  time: number
+  from: StoryPoint
+  to: StoryPoint
 }
 
 export interface StoryRibbon extends StoryApplication {
-  stops: StoryStop[]
+  segments: StorySegment[]
   // The point the dashed inbound inlet starts from; it joins the ribbon at
-  // its first stop. Null for an application that was not inbound.
-  inlet: StoryInlet | null
+  // its first node. Null for an application that was not inbound.
+  inlet: StoryPoint | null
+  // The instant the application enters the picture.
+  startTime: number
 }
 
-export interface StoryInlet {
-  x: number
-  y: number
-}
-
-export interface StoryBand {
+// StoryNode is one bar of a column: a stage, or the outcomes of the
+// applications that stopped at the stage before it.
+export interface StoryNode {
   id: string
   kind: StoryBandKind
-  round: number | null
   label: string
+  // The CSS palette token the bar is filled with.
+  palette: string
   count: number
-  // zero marks a band nobody reached: it stays in the picture, greyed and
-  // drawn as a 1px dashed lane.
   zero: boolean
+  column: number
+  x: number
   y: number
   height: number
-}
-
-export interface StoryColumn {
-  id: string
-  kind: StoryStageKind
   round: number | null
-  label: string
-  x: number
-  count: number
-  band: StoryBand
+  // A stage node owns the column header; an outcome node is labelled beside
+  // its bar.
+  stage: boolean
 }
 
-export interface StoryOutcome {
-  id: 'outcome'
-  x: number
-  // Right edge of the outcome bands and the today line: the range end.
-  todayX: number
+export interface StoryLegendRow {
+  id: JourneyOutcome
+  label: string
+  palette: string
   count: number
-  bands: StoryBand[]
+  zero: boolean
+  y: number
 }
 
 export interface JourneyStory {
@@ -162,14 +166,15 @@ export interface JourneyStory {
   endDay: string
   maxRound: number
   hasInbound: boolean
-  columns: StoryColumn[]
-  outcome: StoryOutcome
+  nodes: StoryNode[]
+  legend: StoryLegendRow[]
   ribbons: StoryRibbon[]
   width: number
   height: number
-  // Top edge of the band area; the space above it holds the column labels.
+  // Top edge of the picture; the space above it holds the column headers.
   top: number
-  // Left edge of the band labels, in the gutter after the today line.
+  // The range end and the left edge of the gutter.
+  todayX: number
   labelX: number
 }
 
@@ -262,55 +267,6 @@ export function deriveApplication(offer: JourneyOffer, endDay: string): StoryApp
   }
 }
 
-interface DraftRibbon {
-  application: StoryApplication
-  stops: StoryStop[]
-}
-
-// compareDrafts is the one global order: outcome group, then the deepest
-// stage reached (so survivors sit above the deaths of their group), then the
-// first stop's time, then the offer id. Every column stacks its ribbons in
-// this order, so survivors rise and deaths drop out without crossing.
-function compareDrafts(
-  left: DraftRibbon,
-  right: DraftRibbon,
-  depthOf: (stageID: string | null) => number,
-): number {
-  const rank =
-    (OUTCOME_RANK.get(left.application.outcome) ?? 0) -
-    (OUTCOME_RANK.get(right.application.outcome) ?? 0)
-  if (rank !== 0) return rank
-  const depth =
-    depthOf(right.application.lastStageID) - depthOf(left.application.lastStageID)
-  if (depth !== 0) return depth
-  const firstLeft = left.stops[0].time ?? 0
-  const firstRight = right.stops[0].time ?? 0
-  if (firstLeft !== firstRight) return firstLeft - firstRight
-  return left.application.id - right.application.id
-}
-
-function draftStops(milestones: JourneyMilestone[], application: StoryApplication): StoryStop[] {
-  const stops: StoryStop[] = stageStops(milestones).map((stage) => ({
-    column: stage.id,
-    kind: stage.kind,
-    round: stage.round,
-    at: stage.at,
-    time: new Date(stage.at).getTime(),
-    x: 0,
-    y: 0,
-  }))
-  stops.push({
-    column: 'outcome',
-    kind: application.outcome,
-    round: null,
-    at: application.outcomeAt,
-    time: application.outcomeAt === null ? null : new Date(application.outcomeAt).getTime(),
-    x: 0,
-    y: 0,
-  })
-  return stops
-}
-
 function bandLabel(kind: StoryBandKind, round: number | null): string {
   switch (kind) {
     case 'applied':
@@ -329,11 +285,127 @@ export function outcomeLabel(outcome: JourneyOutcome): string {
   return OUTCOME_LABELS[outcome]
 }
 
+// stagePalette is the CSS token of a stage; a journey with no stage uses the
+// neutral entrance colour.
+function stagePalette(stageID: string | null): string {
+  if (stageID === 'applied') return 'applied'
+  if (stageID === 'offer') return 'offer'
+  if (stageID !== null && stageID.startsWith('interview:')) return 'interview'
+  return 'none'
+}
+
+// outcomePalette is the token of an outcome node: a waiting node keeps the
+// colour of the stage it waits in, and the sinks keep their own colours.
+function outcomePalette(outcome: JourneyOutcome, lastStageID: string | null): string {
+  switch (outcome) {
+    case 'accepted':
+      return 'accepted'
+    case 'turned_down':
+      return 'turned_down'
+    case 'waiting':
+      return stagePalette(lastStageID)
+    case 'rejected':
+    case 'ghosted':
+      return 'negative'
+    case 'unrecorded':
+      return 'none'
+  }
+}
+
+// legendPalette is the token of a total row; the waiting total has no stage
+// to borrow, so it stays muted.
+function legendPalette(outcome: JourneyOutcome): string {
+  switch (outcome) {
+    case 'accepted':
+      return 'accepted'
+    case 'turned_down':
+      return 'turned_down'
+    case 'rejected':
+    case 'ghosted':
+      return 'negative'
+    case 'unrecorded':
+      return 'none'
+    case 'waiting':
+      return 'waiting'
+  }
+}
+
+// segmentPalette strokes a link. A link into a sink takes the sink's colour; a
+// link into a stage or the waiting node takes the colour of the stage it
+// leaves, so only the applied colour ever starts at the Applied column.
+function segmentPalette(from: StoryBandKind, to: StoryBandKind): string {
+  switch (to) {
+    case 'accepted':
+      return 'accepted'
+    case 'turned_down':
+      return 'turned_down'
+    case 'rejected':
+    case 'ghosted':
+      return 'negative'
+    case 'unrecorded':
+      return 'none'
+    default:
+      return from === 'applied' || from === 'interview' || from === 'offer' ? from : 'none'
+  }
+}
+
+interface StageSpec {
+  id: string
+  kind: StoryStageKind
+  round: number | null
+}
+
+interface ChainStep {
+  nodeID: string
+  kind: StoryBandKind
+  at: string | null
+  time: number
+}
+
+interface DraftLink {
+  fromID: string
+  toID: string
+  members: { application: StoryApplication; order: number; at: string | null; time: number }[]
+  fromTop: number
+  toTop: number
+}
+
+interface AppEntry {
+  application: StoryApplication
+  stages: StageStop[]
+  chain: ChainStep[]
+  order: number
+}
+
+function pushLink(map: Map<string, DraftLink[]>, key: string, link: DraftLink): void {
+  const list = map.get(key)
+  if (list === undefined) map.set(key, [link])
+  else list.push(link)
+}
+
+// compareApplications is the one global order: outcome group, then the
+// deepest stage reached, then the first stop's time, then the offer id. It
+// fixes the order inside a link and the totals, so the picture is stable
+// whatever order the cohort arrives in.
+function compareApplications(
+  left: StoryApplication,
+  right: StoryApplication,
+  depthOf: (stageID: string | null) => number,
+): number {
+  const rank =
+    (OUTCOME_RANK.get(left.outcome) ?? 0) - (OUTCOME_RANK.get(right.outcome) ?? 0)
+  if (rank !== 0) return rank
+  const depth = depthOf(right.lastStageID) - depthOf(left.lastStageID)
+  if (depth !== 0) return depth
+  if (left.id !== right.id) return left.id - right.id
+  return 0
+}
+
 // buildStory lays the cohort out once. endDay is the range end the page
 // draws, labelled on the today line and used for silent days; the milestones
 // themselves are already cut at the end of that day by the endpoint.
 export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory {
-  const drafts: DraftRibbon[] = []
+  const entries: AppEntry[] = []
   let maxRound = 0
   let hasInbound = false
 
@@ -342,168 +414,287 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
     if (application === null) continue
     if (application.inbound) hasInbound = true
     for (const round of application.rounds) maxRound = Math.max(maxRound, round.round)
-    drafts.push({ application, stops: draftStops(offer.milestones, application) })
+    const stages = stageStops(offer.milestones)
+    const chain: ChainStep[] = stages.map((stage) => ({
+      nodeID: `stage:${stage.id}`,
+      kind: stage.kind,
+      at: stage.at,
+      time: new Date(stage.at).getTime(),
+    }))
+    chain.push({
+      nodeID: `outcome:${application.lastStageID ?? 'none'}:${application.outcome}`,
+      kind: application.outcome,
+      at: application.outcomeAt,
+      // A waiting link is disclosed when the application reached its stage.
+      time:
+        application.outcomeAt === null
+          ? chain[chain.length - 1]?.time ?? 0
+          : new Date(application.outcomeAt).getTime(),
+    })
+    entries.push({ application, stages, chain, order: 0 })
   }
 
-  // Column x is a fixed grid that only follows the range's highest round, so
-  // the layout is independent of both the cursor and the cohort's arrival
-  // order.
-  const specs: { id: string; kind: StoryStageKind; round: number | null }[] = [
-    { id: 'applied', kind: 'applied', round: null },
-  ]
+  // Column x is a fixed grid that only follows the range's highest round.
+  const specs: StageSpec[] = [{ id: 'applied', kind: 'applied', round: null }]
   for (let round = 1; round <= maxRound; round++) {
     specs.push({ id: `interview:${round}`, kind: 'interview', round })
   }
   specs.push({ id: 'offer', kind: 'offer', round: null })
+  const stageColumn = new Map(specs.map((spec, index) => [spec.id, index]))
+  const columnX = (column: number) => FIRST_COLUMN_X + COLUMN_STEP * column
 
-  // depthOf ranks the stage a journey last reached, so a deeper survivor is
-  // stacked above a shallower one inside its outcome group.
   const depthOf = (stageID: string | null): number =>
-    stageID === null ? 0 : specs.findIndex((spec) => spec.id === stageID) + 1
+    stageID === null ? 0 : (stageColumn.get(stageID) ?? -1) + 1
+  entries.sort((left, right) => compareApplications(left.application, right.application, depthOf))
+  entries.forEach((entry, index) => {
+    entry.order = index
+  })
 
-  drafts.sort((left, right) => compareDrafts(left, right, depthOf))
+  // Nodes: one per stage, plus one per (stage, outcome) pair that happened.
+  const nodes: StoryNode[] = []
+  const nodeMap = new Map<string, StoryNode>()
+  for (let column = 0; column < specs.length; column++) {
+    const spec = specs[column]
+    const count = entries.filter((entry) => entry.stages.some((stage) => stage.id === spec.id)).length
+    const node: StoryNode = {
+      id: `stage:${spec.id}`,
+      kind: spec.kind,
+      label: bandLabel(spec.kind, spec.round),
+      palette: spec.kind,
+      count,
+      zero: count === 0,
+      column,
+      x: columnX(column),
+      y: TOP_MARGIN,
+      height: count > 0 ? count * STORY_UNIT : STORY_ZERO_LANE,
+      round: spec.round,
+      stage: true,
+    }
+    nodeMap.set(node.id, node)
+    nodes.push(node)
+  }
+  for (const entry of entries) {
+    const id = entry.chain[entry.chain.length - 1].nodeID
+    const existing = nodeMap.get(id)
+    if (existing !== undefined) {
+      existing.count++
+      existing.height = existing.count * STORY_UNIT
+      continue
+    }
+    const outcome = entry.application.outcome
+    const column = depthOf(entry.application.lastStageID)
+    const node: StoryNode = {
+      id,
+      kind: outcome,
+      label: OUTCOME_LABELS[outcome],
+      palette: outcomePalette(outcome, entry.application.lastStageID),
+      count: 1,
+      zero: false,
+      column,
+      x: columnX(column),
+      y: TOP_MARGIN,
+      height: STORY_UNIT,
+      round: null,
+      stage: false,
+    }
+    nodeMap.set(id, node)
+    nodes.push(node)
+  }
+  nodeMap.forEach((node) => {
+    node.zero = node.count === 0
+    node.height = node.count > 0 ? node.count * STORY_UNIT : STORY_ZERO_LANE
+  })
 
-  const columnX = new Map(
-    specs.map((spec, index) => [spec.id, FIRST_COLUMN_X + COLUMN_STEP * index]),
-  )
-  const outcomeX = FIRST_COLUMN_X + COLUMN_STEP * specs.length
-  const todayX = outcomeX + COLUMN_STEP
+  // Stack each column: the stage on top, then the outcomes it left behind.
+  const columnsCount = nodes.reduce((max, node) => Math.max(max, node.column), 0) + 1
+  let columnHeight = 0
+  for (let column = 0; column < columnsCount; column++) {
+    const header = nodes.find((node) => node.stage && node.column === column)
+    const outcomes = nodes
+      .filter((node) => !node.stage && node.column === column)
+      .sort(
+        (left, right) =>
+          (OUTCOME_RANK.get(left.kind as JourneyOutcome) ?? 0) -
+          (OUTCOME_RANK.get(right.kind as JourneyOutcome) ?? 0),
+      )
+    let top = TOP_MARGIN
+    for (const node of [...(header === undefined ? [] : [header]), ...outcomes]) {
+      node.y = top
+      top += node.height + NODE_GAP
+    }
+    columnHeight = Math.max(columnHeight, top - NODE_GAP - TOP_MARGIN)
+  }
 
-  // Each spine column stacks the ribbons present at it, in global order,
-  // with no gap: the river narrows, the survivors move upward and the deaths
-  // end at the column where they stopped.
-  const nextSlot = new Map<string, number>()
-  for (const draft of drafts) {
-    for (const stop of draft.stops) {
-      if (stop.column === 'outcome') continue
-      const slot = nextSlot.get(stop.column) ?? 0
-      stop.x = columnX.get(stop.column) ?? FIRST_COLUMN_X
-      stop.y = TOP_MARGIN + (slot + 0.5) * STORY_UNIT
-      nextSlot.set(stop.column, slot + 1)
+  // Links: one per gap, with the applications that cross it.
+  const links = new Map<string, DraftLink>()
+  for (const entry of entries) {
+    for (let index = 1; index < entry.chain.length; index++) {
+      const from = entry.chain[index - 1]
+      const to = entry.chain[index]
+      const id = `${from.nodeID}->${to.nodeID}`
+      let link = links.get(id)
+      if (link === undefined) {
+        link = { fromID: from.nodeID, toID: to.nodeID, members: [], fromTop: 0, toTop: 0 }
+        links.set(id, link)
+      }
+      link.members.push({
+        application: entry.application,
+        order: entry.order,
+        at: to.at,
+        time: to.time,
+      })
     }
   }
 
-  // A death ends where it died. Its last stop moves a short nub past the last
-  // stage it reached, in the sink's colour, so no ribbon crosses the chart to
-  // the right edge and the sink bands stay the totals they print.
-  const SINK_STUB = 10
-  const endsAtStage = (draft: DraftRibbon): boolean =>
-    draft.application.outcome !== 'waiting' && draft.stops.length >= 2
-
-  const columns: StoryColumn[] = specs.map((spec) => {
-    const count = nextSlot.get(spec.id) ?? 0
-    const band: StoryBand = {
-      id: spec.id,
-      kind: spec.kind,
-      round: spec.round,
-      label: bandLabel(spec.kind, spec.round),
-      count,
-      zero: count === 0,
-      y: TOP_MARGIN,
-      height: count > 0 ? count * STORY_UNIT : STORY_ZERO_LANE,
+  // Stack the links inside their nodes: out by the target's position, in by
+  // the source's. Every link is one contiguous bundle at both ends.
+  const outgoing = new Map<string, DraftLink[]>()
+  const incoming = new Map<string, DraftLink[]>()
+  const yOf = (nodeID: string) => nodeMap.get(nodeID)?.y ?? 0
+  for (const link of links.values()) {
+    link.members.sort((left, right) => left.order - right.order)
+    pushLink(outgoing, link.fromID, link)
+    pushLink(incoming, link.toID, link)
+  }
+  for (const [nodeID, list] of outgoing) {
+    const node = nodeMap.get(nodeID)
+    if (node === undefined) continue
+    list.sort((left, right) => yOf(left.toID) - yOf(right.toID) || left.toID.localeCompare(right.toID))
+    let top = node.y
+    for (const link of list) {
+      link.fromTop = top
+      top += link.members.length * STORY_UNIT
     }
+  }
+  for (const [nodeID, list] of incoming) {
+    const node = nodeMap.get(nodeID)
+    if (node === undefined) continue
+    list.sort((left, right) => yOf(left.fromID) - yOf(right.fromID) || left.fromID.localeCompare(right.fromID))
+    let top = node.y
+    for (const link of list) {
+      link.toTop = top
+      top += link.members.length * STORY_UNIT
+    }
+  }
+
+  // A journey that never reached a stage enters its outcome node directly;
+  // its slot sits below the links that arrive from a stage.
+  const stageLess = new Map<string, number[]>()
+  for (const entry of entries) {
+    if (entry.chain.length > 1) continue
+    const nodeID = entry.chain[0].nodeID
+    const node = nodeMap.get(nodeID)
+    if (node === undefined) continue
+    const list = stageLess.get(nodeID) ?? []
+    list.push(entry.order)
+    stageLess.set(nodeID, list)
+  }
+
+  const ribbons: StoryRibbon[] = entries.map((entry) => {
+    const segments: StorySegment[] = []
+    for (let index = 1; index < entry.chain.length; index++) {
+      const from = entry.chain[index - 1]
+      const to = entry.chain[index]
+      const link = links.get(`${from.nodeID}->${to.nodeID}`)
+      const fromNode = nodeMap.get(from.nodeID)
+      const toNode = nodeMap.get(to.nodeID)
+      if (link === undefined || fromNode === undefined || toNode === undefined) continue
+      const slot = link.members.findIndex(
+        (member) => member.application.id === entry.application.id,
+      )
+      segments.push({
+        fromID: from.nodeID,
+        toID: to.nodeID,
+        kind: to.kind,
+        palette: segmentPalette(from.kind, to.kind),
+        at: to.at,
+        time: to.time,
+        from: {
+          x: fromNode.x + STORY_NODE_BAR,
+          y: link.fromTop + (slot + 0.5) * STORY_UNIT,
+        },
+        to: {
+          x: toNode.x,
+          y: link.toTop + (slot + 0.5) * STORY_UNIT,
+        },
+      })
+    }
+    if (entry.chain.length === 1) {
+      const node = nodeMap.get(entry.chain[0].nodeID)
+      if (node !== undefined) {
+        const arrivals = incoming.get(node.id) ?? []
+        const arrived = arrivals.reduce((sum, link) => sum + link.members.length, 0)
+        const list = stageLess.get(node.id) ?? []
+        const slot = list.indexOf(entry.order)
+        const y = node.y + (arrived + Math.max(slot, 0) + 0.5) * STORY_UNIT
+        segments.push({
+          fromID: 'inlet',
+          toID: entry.chain[0].nodeID,
+          kind: entry.chain[0].kind,
+          palette: outcomePalette(entry.application.outcome, null),
+          at: entry.chain[0].at,
+          time: entry.chain[0].time,
+          from: { x: node.x - STORY_INLET, y },
+          to: { x: node.x, y },
+        })
+      }
+    }
+    const first = segments[0]
     return {
-      id: spec.id,
-      kind: spec.kind,
-      round: spec.round,
-      label: band.label,
-      x: columnX.get(spec.id) ?? FIRST_COLUMN_X,
-      count,
-      band,
+      ...entry.application,
+      segments,
+      inlet:
+        entry.application.inbound && first !== undefined
+          ? { x: first.from.x - STORY_NODE_BAR - STORY_INLET, y: first.from.y }
+          : null,
+      startTime: entry.chain[0].time,
     }
   })
 
-  // The outcome column stacks the groups in the same order, with a gap
-  // between groups. A zero group keeps a short lane so the tail is legible
-  // even when nobody reached it.
-  const outcomeBands: StoryBand[] = []
-  let bandTop = TOP_MARGIN
-  for (const outcome of OUTCOME_ORDER) {
-    const group = drafts.filter((draft) => draft.application.outcome === outcome)
-    const height = group.length > 0 ? group.length * STORY_UNIT : STORY_ZERO_LANE
-    outcomeBands.push({
+  // The gutter prints the cohort's totals, zero included, so the fragments in
+  // the columns are always readable as one story.
+  const legend: StoryLegendRow[] = OUTCOME_ORDER.map((outcome, index) => {
+    const count = entries.filter((entry) => entry.application.outcome === outcome).length
+    return {
       id: outcome,
-      kind: outcome,
-      round: null,
       label: OUTCOME_LABELS[outcome],
-      count: group.length,
-      zero: group.length === 0,
-      y: bandTop,
-      height,
-    })
-    let arrivals = 0
-    for (const draft of group) {
-      // A death ended at its last stage; only a waiting tail, or a journey
-      // that never reached a stage, arrives at the band.
-      if (endsAtStage(draft)) continue
-      const stop = draft.stops[draft.stops.length - 1]
-      stop.x = outcomeX
-      stop.y = bandTop + (arrivals + 0.5) * STORY_UNIT
-      arrivals++
+      palette: legendPalette(outcome),
+      count,
+      zero: count === 0,
+      y: TOP_MARGIN + index * LEGEND_ROW,
     }
-    bandTop += height + STORY_GROUP_GAP
-  }
-  const outcomeHeight = bandTop - STORY_GROUP_GAP - TOP_MARGIN
+  })
 
-  for (const draft of drafts) {
-    if (!endsAtStage(draft)) continue
-    const stop = draft.stops[draft.stops.length - 1]
-    const lastStage = draft.stops[draft.stops.length - 2]
-    stop.column = 'sink'
-    stop.x = lastStage.x + SINK_STUB
-    stop.y = lastStage.y
-  }
-
-  const ribbons: StoryRibbon[] = drafts.map((draft) => ({
-    ...draft.application,
-    stops: draft.stops,
-    // A contact-first application joins the spine at its first stop through
-    // a dashed inlet; one that never reached a stage starts one gap left of
-    // its sink.
-    inlet:
-      draft.application.inbound && draft.stops.length > 0
-        ? { x: draft.stops[0].x - STORY_INLET, y: draft.stops[0].y }
-        : null,
-  }))
-
-  const spineHeight = columns.reduce((max, column) => Math.max(max, column.band.height), 0)
+  const todayX = columnX(columnsCount)
+  const labelX = todayX + LABEL_OFFSET
+  const legendHeight = OUTCOME_ORDER.length * LEGEND_ROW
 
   return {
     cohort: ribbons.length,
     endDay,
     maxRound,
     hasInbound,
-    columns,
-    outcome: {
-      id: 'outcome',
-      x: outcomeX,
-      todayX,
-      count: ribbons.length,
-      bands: outcomeBands,
-    },
+    nodes,
+    legend,
     ribbons,
     width: todayX + LABEL_GUTTER,
-    height: Math.max(spineHeight, outcomeHeight) + TOP_MARGIN + BOTTOM_MARGIN,
+    height: Math.max(columnHeight, legendHeight) + TOP_MARGIN + BOTTOM_MARGIN,
     top: TOP_MARGIN,
-    labelX: todayX + LABEL_OFFSET,
+    todayX,
+    labelX,
   }
 }
 
-// revealStops is the playback helper: the prefix of a ribbon's fixed stop
-// list that is dated on or before the cursor. The undated waiting tail is
-// disclosed with the last dated stop, while a dated sink segment stays hidden
-// until its own day. No coordinate is recomputed here.
-export function revealStops(ribbon: StoryRibbon, cursor: Date): StoryStop[] {
+// revealSegments is the playback helper: the prefix of a ribbon's fixed link
+// list disclosed on or before the cursor. A waiting link carries the instant
+// of the stage it waits in, so it is disclosed with it. No coordinate is
+// recomputed here.
+export function revealSegments(ribbon: StoryRibbon, cursor: Date): StorySegment[] {
   const cutoff = cursor.getTime()
-  const revealed: StoryStop[] = []
-  for (const stop of ribbon.stops) {
-    if (stop.time === null) {
-      // The waiting tail belongs to the last dated stop before it.
-      if (revealed.length > 0) revealed.push(stop)
-      break
-    }
-    if (stop.time > cutoff) break
-    revealed.push(stop)
+  const revealed: StorySegment[] = []
+  for (const segment of ribbon.segments) {
+    if (segment.time > cutoff) break
+    revealed.push(segment)
   }
   return revealed
 }
