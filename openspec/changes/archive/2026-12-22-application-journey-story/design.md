@@ -14,11 +14,10 @@ contract. The constraints that shape the implementation:
   causes, every other value is a state-change source (`manual`, `scan`,
   `merge`, `migration`). No endpoint change is needed.
 - The local database at the time of writing holds 23 applications:
-  19 reached `applied`, 4 entered inbound at round 1, 9 reached round 1,
-  4 reached round 2, none reached `offer`; 17 ended negative (12 rejections,
-  2 ghostings and 3 rows whose only closure is a migration/manual/scan row,
-  shown as rejections) and 6 are waiting. That is the reference picture the
-  layout is designed against.
+  19 reached `applied`, 4 entered inbound at round 1, 10 reached round 1,
+  4 reached round 2, none reached `offer`; 16 ended negative (12 rejected,
+  2 ghosted, 1 manual and 1 migration row, shown as rejections) and 7 are
+  waiting. That is the reference picture the layout is designed against.
 - The frontend keeps no chart library. The existing views draw inline SVG
   with `currentColor` and CSS custom properties; this view does the same.
 - The page state lives in the URL via `replaceRouteQuery`. The clock is

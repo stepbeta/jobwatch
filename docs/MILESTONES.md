@@ -88,8 +88,9 @@ task group 8: `GET /api/stats/journey` derives per-offer milestones from
 state history and events at read time. Its Flow map and Counts views were
 never released and have been replaced by the story view of the OpenSpec
 change `application-journey-story`, which is implemented through task groups
-1-10: the final verification passed and archiving is the remaining workflow
-step.
+1-10 and archived as `2026-12-22-application-journey-story`; its
+`application-journey` capability and the modified `web-ui-shell` navigation
+live under `openspec/specs/`.
 The insights change is therefore superseded before archive; both milestone
 sections are below.
 Open items and deliberate limitations remain in the known-gaps table
@@ -1794,7 +1795,8 @@ is served from the embedded UI at the same address.
 ## Application journey story — DONE
 
 OpenSpec change `application-journey-story`, implemented through task groups
-1-10. No schema or endpoint change: the page reads the existing
+1-10 and archived as `2026-12-22-application-journey-story`. No schema or
+endpoint change: the page reads the existing
 `GET /api/stats/journey`; the one backend change is that a round scheduled
 after the range end no longer pulls the interview stage entry out of the
 range. No database backup was needed.
