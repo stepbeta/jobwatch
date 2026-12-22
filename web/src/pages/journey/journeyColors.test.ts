@@ -89,11 +89,9 @@ describe('journey state colours', () => {
   })
 
   it('leaves Inbound outside the state palette', () => {
-    // No inbound colour variable: the inlet is a dashed muted tether.
+    // There is no inbound colour or band: a contact-first application enters
+    // through the cohort node in the applied colour.
     expect(styles).not.toContain('--journey-inbound')
-    const inlet = block('.journey-ribbon-inlet {')
-    expect(inlet).not.toContain('--journey-')
-    expect(inlet).toContain('var(--muted)')
-    expect(inlet).toContain('stroke-dasharray')
+    expect(styles).not.toContain('.kind-inbound')
   })
 })

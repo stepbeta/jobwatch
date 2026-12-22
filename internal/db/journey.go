@@ -226,7 +226,12 @@ type journeyRow struct {
 // only when it starts at the stage the journey currently holds. This keeps a
 // backdated cv_sent (whose effective time precedes the save that recorded it)
 // from ending the journey on the stage it actually left.
-func BuildJourney(rows JourneyRows) []JourneyMilestone {
+//
+// to is the range end. An interview event scheduled after it must not move
+// the stage entry out of the range: the application is in the interview
+// stage by the cutoff, the round itself happens later. A zero to disables
+// the guard.
+func BuildJourney(rows JourneyRows, to time.Time) []JourneyMilestone {
 	merged := make([]journeyRow, 0, len(rows.Events)+len(rows.Changes))
 	for i := range rows.Events {
 		merged = append(merged, journeyRow{at: rows.Events[i].OccurredAt, id: rows.Events[i].ID, event: &rows.Events[i]})
@@ -298,7 +303,9 @@ func BuildJourney(rows JourneyRows) []JourneyMilestone {
 			current = model.AppApplied
 		case model.EventInterview:
 			if pending >= 0 {
-				out[pending].At = e.OccurredAt
+				if to.IsZero() || !e.OccurredAt.After(to) {
+					out[pending].At = e.OccurredAt
+				}
 				pending = -1
 			} else {
 				out = append(out, JourneyMilestone{At: e.OccurredAt, Kind: MilestoneInterview, Round: nextRound})
@@ -441,7 +448,7 @@ func ListJourneys(ctx context.Context, q Querier, from *time.Time, to time.Time)
 	}
 	out := make([]JourneyOffer, 0, len(cohort))
 	for _, rows := range cohort {
-		ms := BuildJourney(rows)
+		ms := BuildJourney(rows, to)
 		if len(ms) == 0 {
 			continue
 		}

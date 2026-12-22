@@ -82,7 +82,7 @@ const derivationCases: DerivationCase[] = [
     },
   },
   {
-    name: 'a migration negative is unrecorded',
+    name: 'a migration negative is a rejection',
     milestones: [
       { at: at('2026-11-05'), kind: 'saved' },
       { at: at('2026-11-07'), kind: 'applied' },
@@ -90,20 +90,20 @@ const derivationCases: DerivationCase[] = [
     ],
     want: {
       appliedDay: '2026-11-07',
-      outcome: 'unrecorded',
+      outcome: 'rejected',
       outcomeDay: '2026-11-08',
       lastStageID: 'applied',
       silentDays: 35,
     },
   },
   {
-    name: 'a manual negative is unrecorded',
+    name: 'a manual negative is a rejection',
     milestones: [
       { at: at('2026-11-10'), kind: 'applied' },
       { at: at('2026-11-12'), kind: 'negative', cause: 'manual' },
     ],
     want: {
-      outcome: 'unrecorded',
+      outcome: 'rejected',
       outcomeDay: '2026-11-12',
       lastStageID: 'applied',
       silentDays: 31,
@@ -211,13 +211,13 @@ describe('buildStory columns', () => {
     expect(reference.ribbons).toHaveLength(23)
     expect(reference.maxRound).toBe(2)
     expect(stages.map((node) => [node.label, node.count])).toEqual([
-      ['Applied', 19],
+      ['Applications', 23],
       ['Interview 1', 9],
       ['Interview 2', 4],
       ['Offer', 0],
     ])
     expect(stages.map((node) => node.height)).toEqual([
-      19 * STORY_UNIT,
+      23 * STORY_UNIT,
       9 * STORY_UNIT,
       4 * STORY_UNIT,
       STORY_ZERO_LANE,
@@ -226,10 +226,9 @@ describe('buildStory columns', () => {
   })
 
   it('puts the outcomes that stopped at a stage in the next column', () => {
-    expect(outcomeNode(reference, 'applied', 'rejected')?.count).toBe(9)
-    expect(outcomeNode(reference, 'applied', 'unrecorded')?.count).toBe(2)
+    expect(outcomeNode(reference, 'applied', 'rejected')?.count).toBe(11)
     expect(outcomeNode(reference, 'applied', 'waiting')?.count).toBe(3)
-    expect(outcomeNode(reference, 'interview:1', 'rejected')?.count).toBe(1)
+    expect(outcomeNode(reference, 'interview:1', 'rejected')?.count).toBe(2)
     expect(outcomeNode(reference, 'interview:1', 'waiting')?.count).toBe(2)
     expect(outcomeNode(reference, 'interview:2', 'rejected')?.count).toBe(2)
     expect(outcomeNode(reference, 'interview:2', 'ghosted')?.count).toBe(1)
@@ -249,9 +248,8 @@ describe('buildStory columns', () => {
       ['accepted', 'Accepted', 0, true],
       ['turned_down', 'Turned down', 0, true],
       ['waiting', 'Waiting', 6, false],
-      ['rejected', 'Rejected', 12, false],
+      ['rejected', 'Rejected', 15, false],
       ['ghosted', 'Ghosted', 2, false],
-      ['unrecorded', 'Unrecorded', 3, false],
     ])
     const total = reference.legend.reduce((sum, row) => sum + row.count, 0)
     expect(total).toBe(reference.cohort)
@@ -385,16 +383,15 @@ describe('revealSegments', () => {
 })
 
 describe('the inbound entrance', () => {
-  it('joins the first stage through an inlet', () => {
-    const inbound = ribbonByID(reference, 3)
+  it('enters from the cohort column, not from an applied node', () => {
     expect(reference.hasInbound).toBe(true)
-    expect(inbound.inlet).not.toBeNull()
-    expect(inbound.inlet?.x).toBeLessThan(inbound.segments[0].from.x)
-    expect(inbound.inlet?.y).toBe(inbound.segments[0].from.y)
-    expect(ribbonByID(reference, 10).inlet).toBeNull()
+    const inbound = ribbonByID(reference, 3)
+    expect(inbound.segments[0].fromID).toBe('cohort')
+    expect(inbound.segments[0].palette).toBe('applied')
+    expect(ribbonByID(reference, 10).segments[0].fromID).toBe('cohort')
   })
 
-  it('enters a stage-less outcome directly', () => {
+  it('enters a stage-less outcome from the cohort', () => {
     const story = buildStory(
       [
         journeyOffer(1, [
@@ -407,8 +404,8 @@ describe('the inbound entrance', () => {
     const ribbon = story.ribbons[0]
     expect(ribbon.lastStageID).toBeNull()
     expect(ribbon.segments).toHaveLength(1)
+    expect(ribbon.segments[0].fromID).toBe('cohort')
     expect(ribbon.segments[0].kind).toBe('rejected')
     expect(ribbon.segments[0].palette).toBe('negative')
-    expect(ribbon.segments[0].from.x).toBeLessThan(ribbon.segments[0].to.x)
   })
 })

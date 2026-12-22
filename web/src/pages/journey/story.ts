@@ -17,17 +17,15 @@ export type JourneyOutcome =
   | 'waiting'
   | 'rejected'
   | 'ghosted'
-  | 'unrecorded'
 
-export type StoryStageKind = 'applied' | 'interview' | 'offer'
-export type StoryBandKind = StoryStageKind | JourneyOutcome
+export type StoryStageKind = 'interview' | 'offer'
+// 'cohort' is the source node; the applied stage is its entry state.
+export type StoryBandKind = 'cohort' | StoryStageKind | JourneyOutcome
 
 // Ribbon thickness in px. One ribbon is one unit inside every link.
 export const STORY_UNIT = 8
 // Height of a stage node nobody reached, drawn as a 1px dashed lane.
 export const STORY_ZERO_LANE = 12
-// Length of the dashed inbound inlet.
-export const STORY_INLET = 40
 // Width of a node bar.
 export const STORY_NODE_BAR = 6
 
@@ -49,7 +47,6 @@ const OUTCOME_ORDER: JourneyOutcome[] = [
   'waiting',
   'rejected',
   'ghosted',
-  'unrecorded',
 ]
 
 const OUTCOME_LABELS: Record<JourneyOutcome, string> = {
@@ -58,11 +55,9 @@ const OUTCOME_LABELS: Record<JourneyOutcome, string> = {
   waiting: 'Waiting',
   rejected: 'Rejected',
   ghosted: 'Ghosted',
-  unrecorded: 'Unrecorded',
 }
 
 const STAGE_LABELS: Record<StoryStageKind, string> = {
-  applied: 'Applied',
   interview: 'Interview',
   offer: 'Offer',
 }
@@ -125,9 +120,6 @@ export interface StorySegment {
 
 export interface StoryRibbon extends StoryApplication {
   segments: StorySegment[]
-  // The point the dashed inbound inlet starts from; it joins the ribbon at
-  // its first node. Null for an application that was not inbound.
-  inlet: StoryPoint | null
   // The instant the application enters the picture.
   startTime: number
 }
@@ -180,7 +172,7 @@ export interface JourneyStory {
 
 interface StageStop {
   id: string
-  kind: StoryStageKind
+  kind: StoryStageKind | 'applied'
   round: number | null
   at: string
 }
@@ -217,9 +209,9 @@ function terminalOutcome(milestone: JourneyMilestone): JourneyOutcome {
     case 'turned_down':
       return 'turned_down'
     case 'negative':
-      if (milestone.cause === 'rejected') return 'rejected'
-      if (milestone.cause === 'ghosted') return 'ghosted'
-      return 'unrecorded'
+      // A negative end is a rejection unless the recorded cause is a
+      // ghosting; a migration or manual row carries no other distinction.
+      return milestone.cause === 'ghosted' ? 'ghosted' : 'rejected'
     default:
       return 'waiting'
   }
@@ -267,16 +259,12 @@ export function deriveApplication(offer: JourneyOffer, endDay: string): StoryApp
   }
 }
 
-function bandLabel(kind: StoryBandKind, round: number | null): string {
+function bandLabel(kind: StoryStageKind, round: number | null): string {
   switch (kind) {
-    case 'applied':
-      return STAGE_LABELS.applied
     case 'interview':
       return `${STAGE_LABELS.interview} ${round ?? 1}`
     case 'offer':
       return STAGE_LABELS.offer
-    default:
-      return outcomeLabel(kind)
   }
 }
 
@@ -288,10 +276,9 @@ export function outcomeLabel(outcome: JourneyOutcome): string {
 // stagePalette is the CSS token of a stage; a journey with no stage uses the
 // neutral entrance colour.
 function stagePalette(stageID: string | null): string {
-  if (stageID === 'applied') return 'applied'
   if (stageID === 'offer') return 'offer'
   if (stageID !== null && stageID.startsWith('interview:')) return 'interview'
-  return 'none'
+  return 'applied'
 }
 
 // outcomePalette is the token of an outcome node: a waiting node keeps the
@@ -307,8 +294,6 @@ function outcomePalette(outcome: JourneyOutcome, lastStageID: string | null): st
     case 'rejected':
     case 'ghosted':
       return 'negative'
-    case 'unrecorded':
-      return 'none'
   }
 }
 
@@ -323,8 +308,6 @@ function legendPalette(outcome: JourneyOutcome): string {
     case 'rejected':
     case 'ghosted':
       return 'negative'
-    case 'unrecorded':
-      return 'none'
     case 'waiting':
       return 'waiting'
   }
@@ -342,10 +325,9 @@ function segmentPalette(from: StoryBandKind, to: StoryBandKind): string {
     case 'rejected':
     case 'ghosted':
       return 'negative'
-    case 'unrecorded':
-      return 'none'
     default:
-      return from === 'applied' || from === 'interview' || from === 'offer' ? from : 'none'
+      if (from === 'interview' || from === 'offer') return from
+      return 'applied'
   }
 }
 
@@ -415,12 +397,26 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
     if (application.inbound) hasInbound = true
     for (const round of application.rounds) maxRound = Math.max(maxRound, round.round)
     const stages = stageStops(offer.milestones)
-    const chain: ChainStep[] = stages.map((stage) => ({
-      nodeID: `stage:${stage.id}`,
-      kind: stage.kind,
-      at: stage.at,
-      time: new Date(stage.at).getTime(),
-    }))
+    // The first column is the cohort: the applied stage is its entry state,
+    // so it is not drawn as a node of its own.
+    const entryAt = application.appliedAt ?? application.inboundAt ?? stages[0]?.at ?? null
+    const chain: ChainStep[] = [
+      {
+        nodeID: 'cohort',
+        kind: 'cohort',
+        at: entryAt,
+        time: entryAt === null ? 0 : new Date(entryAt).getTime(),
+      },
+    ]
+    for (const stage of stages) {
+      if (stage.id === 'applied' || stage.kind === 'applied') continue
+      chain.push({
+        nodeID: `stage:${stage.id}`,
+        kind: stage.kind,
+        at: stage.at,
+        time: new Date(stage.at).getTime(),
+      })
+    }
     chain.push({
       nodeID: `outcome:${application.lastStageID ?? 'none'}:${application.outcome}`,
       kind: application.outcome,
@@ -435,7 +431,7 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
   }
 
   // Column x is a fixed grid that only follows the range's highest round.
-  const specs: StageSpec[] = [{ id: 'applied', kind: 'applied', round: null }]
+  const specs: StageSpec[] = []
   for (let round = 1; round <= maxRound; round++) {
     specs.push({ id: `interview:${round}`, kind: 'interview', round })
   }
@@ -443,18 +439,36 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
   const stageColumn = new Map(specs.map((spec, index) => [spec.id, index]))
   const columnX = (column: number) => FIRST_COLUMN_X + COLUMN_STEP * column
 
+  // Depth 0 is the cohort column; a stage sits one column per step.
   const depthOf = (stageID: string | null): number =>
-    stageID === null ? 0 : (stageColumn.get(stageID) ?? -1) + 1
+    stageID === null || stageID === 'applied' ? 0 : (stageColumn.get(stageID) ?? -1) + 1
   entries.sort((left, right) => compareApplications(left.application, right.application, depthOf))
   entries.forEach((entry, index) => {
     entry.order = index
   })
 
-  // Nodes: one per stage, plus one per (stage, outcome) pair that happened.
+  // Nodes: the cohort source, one per stage, and one per (stage, outcome)
+  // pair that happened.
   const nodes: StoryNode[] = []
   const nodeMap = new Map<string, StoryNode>()
-  for (let column = 0; column < specs.length; column++) {
-    const spec = specs[column]
+  const cohort: StoryNode = {
+    id: 'cohort',
+    kind: 'cohort',
+    label: 'Applications',
+    palette: 'applied',
+    count: entries.length,
+    zero: false,
+    column: 0,
+    x: columnX(0),
+    y: TOP_MARGIN,
+    height: entries.length * STORY_UNIT,
+    round: null,
+    stage: true,
+  }
+  nodeMap.set(cohort.id, cohort)
+  nodes.push(cohort)
+  for (const spec of specs) {
+    const column = depthOf(spec.id)
     const count = entries.filter((entry) => entry.stages.some((stage) => stage.id === spec.id)).length
     const node: StoryNode = {
       id: `stage:${spec.id}`,
@@ -482,7 +496,7 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
       continue
     }
     const outcome = entry.application.outcome
-    const column = depthOf(entry.application.lastStageID)
+    const column = depthOf(entry.application.lastStageID) + 1
     const node: StoryNode = {
       id,
       kind: outcome,
@@ -514,8 +528,8 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
       .filter((node) => !node.stage && node.column === column)
       .sort(
         (left, right) =>
-          (OUTCOME_RANK.get(left.kind as JourneyOutcome) ?? 0) -
-          (OUTCOME_RANK.get(right.kind as JourneyOutcome) ?? 0),
+          (OUTCOME_RANK.get(left.kind as JourneyOutcome) ?? OUTCOME_ORDER.length) -
+          (OUTCOME_RANK.get(right.kind as JourneyOutcome) ?? OUTCOME_ORDER.length),
       )
     let top = TOP_MARGIN
     for (const node of [...(header === undefined ? [] : [header]), ...outcomes]) {
@@ -577,19 +591,6 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
     }
   }
 
-  // A journey that never reached a stage enters its outcome node directly;
-  // its slot sits below the links that arrive from a stage.
-  const stageLess = new Map<string, number[]>()
-  for (const entry of entries) {
-    if (entry.chain.length > 1) continue
-    const nodeID = entry.chain[0].nodeID
-    const node = nodeMap.get(nodeID)
-    if (node === undefined) continue
-    const list = stageLess.get(nodeID) ?? []
-    list.push(entry.order)
-    stageLess.set(nodeID, list)
-  }
-
   const ribbons: StoryRibbon[] = entries.map((entry) => {
     const segments: StorySegment[] = []
     for (let index = 1; index < entry.chain.length; index++) {
@@ -619,34 +620,9 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
         },
       })
     }
-    if (entry.chain.length === 1) {
-      const node = nodeMap.get(entry.chain[0].nodeID)
-      if (node !== undefined) {
-        const arrivals = incoming.get(node.id) ?? []
-        const arrived = arrivals.reduce((sum, link) => sum + link.members.length, 0)
-        const list = stageLess.get(node.id) ?? []
-        const slot = list.indexOf(entry.order)
-        const y = node.y + (arrived + Math.max(slot, 0) + 0.5) * STORY_UNIT
-        segments.push({
-          fromID: 'inlet',
-          toID: entry.chain[0].nodeID,
-          kind: entry.chain[0].kind,
-          palette: outcomePalette(entry.application.outcome, null),
-          at: entry.chain[0].at,
-          time: entry.chain[0].time,
-          from: { x: node.x - STORY_INLET, y },
-          to: { x: node.x, y },
-        })
-      }
-    }
-    const first = segments[0]
     return {
       ...entry.application,
       segments,
-      inlet:
-        entry.application.inbound && first !== undefined
-          ? { x: first.from.x - STORY_NODE_BAR - STORY_INLET, y: first.from.y }
-          : null,
       startTime: entry.chain[0].time,
     }
   })

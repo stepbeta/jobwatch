@@ -828,30 +828,33 @@ shared `ConfirmDialog`.
 
 The journey page (`#/journey`) reads `GET /api/stats/journey` and keeps its
 range in the hash query (`from`, `to`; All omits `from`). `pages/journey/story.ts`
-turns the cohort's milestones into the story: one column per stage (`Applied`,
-`Interview 1..N` up to the range's highest round, `Offer`) with the outcome
-nodes that stopped at the previous stage below it (`Accepted`, `Turned down`,
-`Waiting`, `Rejected`, `Ghosted`, `Unrecorded`), one ribbon per application
-and a fixed coordinate for every link. A journey's
+turns the cohort's milestones into the story: a cohort node (`Applications`),
+then one stage node per column (`Interview 1..N` up to the range's highest
+round, `Offer`) with the outcome nodes that stopped at the previous stage
+below it (`Accepted`, `Turned down`, `Waiting`, `Rejected`, `Ghosted`), one
+ribbon per application and a fixed coordinate for every link. A journey's
 terminal outcome comes from its last milestone: `accepted` and `turned_down`
-close the story, a `negative` row splits by its recorded `cause` (`rejected`,
-`ghosted`, anything else is Unrecorded), and an application without a terminal
-milestone waits with its silent days measured against the range end. Ribbons are ordered by outcome group, the deepest stage reached, first stop
+close the story, a `negative` row is Ghosted when its `cause` is `ghosted` and
+Rejected otherwise, and an application without a terminal milestone waits with
+its silent days measured against the range end. Ribbons are ordered by outcome group, the deepest stage reached, first stop
 and id; a node's links are stacked by the node they enter and leave, so every
 bundle is contiguous and no link crosses another. A node's height is the
-number of applications it holds, a link takes the colour of the stage it
-leaves (a link into a sink takes the sink's colour), the zero tail (`Offer`,
+number of applications it holds, a link takes the colour of the node it
+leaves (the cohort is the applied colour; a link into a sink takes the sink's
+colour), the zero tail (`Offer`,
 `Accepted`, `Turned down`) keeps a short dashed lane labelled 0, and the
 gutter prints the cohort's outcome totals. `JourneyStory` draws the fixed layout as
 inline SVG at its intrinsic size (one ribbon is one unit thick, and the panel
-scrolls), prints every band's count, and strokes each ribbon segment with the
-`--journey-<state>` custom property of the band it enters; interview rounds
-share the interview property, Ghosted and Unrecorded add a dash texture, and
-Inbound is a muted dashed inlet rather than a band. Hover and keyboard focus
+scrolls), prints every node's and total's count, and strokes each ribbon
+segment with the `--journey-<state>` property it carries; interview rounds
+share the interview property, Ghosted adds a dash texture, and a contact-first
+application enters through the cohort like any other: there is no Inbound
+band. Hover and keyboard focus
 share one selection: the active ribbon stays opaque, the others dim to 0.15,
 and a polite detail panel prints the company, title, applied or inbound date,
 each round date and the outcome date or silent days, while a visually hidden
-summary lists the cohort and every band's count. `JourneyPage` keeps the range
+summary lists the cohort, every stage and every total. `JourneyPage` keeps the
+range
 control in the page header and puts the shared clock under the figure: it
 opens at `to`, never autoplays, advances one day per second at 1×
 (2×/4× faster), stops at `to`, and supports pause, replay and a scrubber.

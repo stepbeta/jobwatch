@@ -28,7 +28,6 @@ const OUTCOME_KINDS: StoryBandKind[] = [
   'waiting',
   'rejected',
   'ghosted',
-  'unrecorded',
 ]
 
 interface Point {
@@ -118,7 +117,7 @@ function nodeBottom(node: StoryNode): number {
 }
 
 function isSink(kind: StoryBandKind): boolean {
-  return kind === 'rejected' || kind === 'ghosted' || kind === 'unrecorded'
+  return kind === 'rejected' || kind === 'ghosted'
 }
 
 export function JourneyStory({
@@ -187,7 +186,6 @@ export function JourneyStory({
             {story.ribbons.map((ribbon) => {
               const segments = segmentsOf(ribbon)
               if (segments.length === 0) return null
-              const first = segments[0]
               return (
                 <a
                   key={ribbon.id}
@@ -207,16 +205,6 @@ export function JourneyStory({
                     window.location.hash = `#/offers/${ribbon.id}`
                   }}
                 >
-                  {ribbon.inlet !== null && (
-                    <path
-                      className="journey-ribbon-inlet"
-                      d={polyline([
-                        ribbon.inlet,
-                        { x: first.from.x - STORY_NODE_BAR, y: ribbon.inlet.y },
-                      ])}
-                      fill="none"
-                    />
-                  )}
                   {segments.map((segment, index) => (
                     <path
                       key={`${segment.at ?? 'open'}-${index}`}
@@ -401,8 +389,6 @@ function legendToken(ribbon: StoryRibbon): string {
     case 'rejected':
     case 'ghosted':
       return 'negative'
-    case 'unrecorded':
-      return 'none'
     case 'waiting':
       return stageToken(ribbon)
   }

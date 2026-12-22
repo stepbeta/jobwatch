@@ -20,10 +20,9 @@ is still waiting.
 - Draw one ribbon per application, with equal thickness and band thickness
   proportional to the number of applications it holds. Ribbons take the
   colour of the stage they enter, reusing the existing per-state palette.
-- Peel deaths into **Rejected** (a `rejected` event), **Ghosted** (a
-  `ghosted` event) and **Unrecorded** (a negative row with no rejection or
-  ghosting event, written by a migration or a manual edit), classified from
-  the terminal milestone's existing `cause`.
+- Peel deaths into **Rejected** (every negative except a ghosting) and
+  **Ghosted** (a `ghosted` event), classified from the terminal milestone's
+  existing `cause`.
 - Draw applications with no outcome as an **open waiting band** ending at
   the range end ("silent N days"), not as a closed sink. Zero-count tail
   bands (`Offer`, `Accepted`, `Turned down`) stay present and greyed.
@@ -38,9 +37,10 @@ is still waiting.
 - **Remove** the flow map, the current-stage bars and their tests, the
   Flow/Counts tablist and the `view` URL parameter. This removes views that
   exist only on this branch and were never released.
-- Keep unchanged: the read-time projection, `GET /api/stats/journey`, the
-  `#/journey` route, the sidebar entry, the range semantics and the local-day
-  bounds. No schema change, no stored aggregate, no new dependency.
+- Keep the read-time projection and `GET /api/stats/journey`: the one backend
+  change is that a round scheduled after `to` no longer pulls the interview
+  stage entry out of the range. No schema change, no stored aggregate, no new
+  dependency.
 
 Not in this change: duration statistics, any backend or endpoint change, a
 condensed mode for very large cohorts, and the flow/counts views.

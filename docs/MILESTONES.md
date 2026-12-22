@@ -1803,12 +1803,12 @@ Done criteria:
   last stage reached and the silent days against the range end. Table-driven
   tests cover a rejected, a ghosted, a migration/manual negative, a waiting, an
   accepted, a turned-down and an inbound application.
-- [x] The column and band model has one band per stage (`Applied`,
-  `Interview 1..N`, `Offer`) and the six outcome bands, every band carries a
-  count, the zero tail stays with count 0, and one global order (outcome group,
-  first stop, id) fixes every slot. The synthetic 23-offer reference picture
-  gives 19 applied, 9 at round 1 (5 applied + 4 inbound), 4 at round 2, 0 at
-  offer, 12 rejected, 2 ghosted, 3 unrecorded and 6 waiting.
+- [x] The model has a cohort node and one node per stage (`Interview 1..N`,
+  `Offer`) with the outcomes that stopped at the previous stage, every node
+  carries a count, the zero tail stays with count 0, and one global order
+  (outcome group, depth, first stop, id) fixes every slot. The synthetic
+  23-offer reference picture gives a 23-application cohort, 9 at round 1, 4
+  at round 2, 0 at offer, 15 rejected, 2 ghosted and 6 waiting.
 - [x] Coordinates and slot assignments are fixed and cursor-free; `revealStops`
   returns the dated prefix, discloses the waiting tail with the last dated stop
   and holds a dated sink segment back.
@@ -1853,6 +1853,9 @@ Done criteria:
 | The outcomes sit in the column after the stage they stopped at | the shared right-edge sink forced every early death across the whole picture; one node per (stage, outcome) makes each link span a single gap, so no link can cross another |
 | A link is stroked with the stage it leaves, and with the sink's colour when it dies | colouring by the target made the interview bundle start at Applied; source colouring keeps only the applied colour at the left and starts the interview colour at the interview column |
 | The gutter keeps the cohort's outcome totals | the per-stage outcome nodes fragment a sink; the gutter is the one place that always reads the whole story |
+| The first column is the cohort, not `Applied` | the four contact-first applications never applied, so an Applied node made the column add up to 23 with only 19 in the bar; the cohort adds up exactly and the applied stage stays its entry state |
+| A negative end is Rejected unless its cause is a ghosting | a migration or manual row carries no second distinction the user can read; showing it as Unrecorded named a bookkeeping source instead of the end state |
+| The projection takes the range end | an interview event dated after `to` moved the stage entry beyond the range and fell back to an earlier negative row, so a stored interview was shown as a death |
 | The chart keeps its intrinsic size and scrolls | one ribbon stays exactly one unit thick; scaling the SVG to the container would shrink ribbons below their minimum |
 
 ## Known gaps (current)

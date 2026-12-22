@@ -5,19 +5,19 @@
 ### Application journey story (OpenSpec change `application-journey-story`)
 
 #### Added
-- The journey page now draws one **story** view: a node-and-link Sankey with a
-  stage node per column (`Applied`, `Interview 1..N` up to the range's highest
-  round, `Offer`) and, below it, the outcome nodes that stopped at the previous
-  stage; one contiguous ribbon bundle per move, and the cohort's `Accepted`,
-  `Turned down`, `Waiting`, `Rejected`, `Ghosted` and `Unrecorded` totals in the
-  right gutter. Every node and total prints its count, so the picture reads
-  without hovering, and the zero tail (`Offer`, `Accepted`, `Turned down`)
-  stays as a short greyed lane labelled 0.
+- The journey page now draws one **story** view: a node-and-link Sankey that
+  starts from the cohort (`Applications`), then a stage node per column
+  (`Interview 1..N` up to the range's highest round, `Offer`) with the outcome
+  nodes that stopped at the previous stage below it; one contiguous ribbon
+  bundle per move, and the cohort's `Accepted`, `Turned down`, `Waiting`,
+  `Rejected` and `Ghosted` totals in the right gutter. Every node and total
+  prints its count, so the picture reads without hovering, and the zero tail
+  (`Offer`, `Accepted`, `Turned down`) stays as a short greyed lane labelled
+  0.
 - One ribbon per application, stroked in the colour of the stage it enters
   (interview rounds share the interview colour) and with a distinct dash
-  texture for Ghosted and Unrecorded. A contact-first application enters
-  through a dashed inlet instead of a band, drawn only when the cohort has
-  one.
+  texture for Ghosted. A contact-first application enters through the cohort
+  like every other application, with no separate inbound band.
 - Hover or keyboard focus highlights one ribbon, dims the rest and fills a
   polite detail panel with the company, title, applied (or inbound) date,
   each round date and the outcome date or silent days; activating the ribbon
@@ -32,10 +32,12 @@
 
 #### Changed
 - A journey's terminal outcome is read from its last milestone: `accepted`
-  and `turned_down` close the story, a `negative` row splits by its recorded
-  `cause` (`rejected`, `ghosted`, anything else is Unrecorded), and an
-  application with no terminal milestone waits with its silent days measured
-  against the range end.
+  and `turned_down` close the story, a `negative` row is Ghosted when its
+  recorded `cause` is `ghosted` and Rejected otherwise, and an application
+  with no terminal milestone waits with its silent days measured against the
+  range end. A round scheduled after the range end no longer pulls the
+  interview stage entry out of the range, so an application waiting in the
+  interview stage at the cutoff stays there.
 - A node's links are stacked by the node they enter and leave, so the
   applications that make the same move stay together in one bundle. A link is
   stroked with the stage it leaves (a death takes its sink's colour), so only

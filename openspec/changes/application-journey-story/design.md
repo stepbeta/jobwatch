@@ -49,21 +49,23 @@ contract. The constraints that shape the implementation:
 
 ## Decisions
 
-### 1. Stage nodes, with the outcomes in the column after them
+### 1. A cohort source, then stage nodes with the outcomes after each stage
 
 The view is a left-to-right node-and-link Sankey:
 
 ```
-col 1         col 2                 col 3             col 4
-Applied 19    Interview 1 9         Interview 2 4     Offer 0
-              Waiting 3             Waiting 2         Waiting 1
-              Rejected 9            Rejected 1        Rejected 2
-              Unrecorded 2          Ghosted 1         Ghosted 1
-                                    Unrecorded 1
+col 1              col 2                 col 3             col 4
+Applications 23    Interview 1 10        Interview 2 4     Offer 0
+                   Waiting 4             Waiting 1         Waiting 2
+                   Rejected 7            Rejected 5        Rejected 2
+                   Ghosted 2
 ```
 
-- Each column holds the next stage node on top and, below it, one node per
-  outcome that stopped at the previous stage.
+- The first column is the cohort. Every application starts there in the
+  applied colour, so the column adds up to the cohort and the interview
+  colour only starts at the interview column.
+- Each following column holds the next stage node on top and, below it, one
+  node per outcome that stopped at the previous stage.
 - A node's height is the number of applications it holds; a node nobody
   holds stays as a short dashed lane and prints 0.
 - A link joins two nodes in adjacent columns. It is one contiguous bundle at
@@ -78,8 +80,10 @@ Alternatives rejected:
   conversion, and would not produce the stage-by-stage narrowing the
   story is about.
 - **One shared sink column at the right edge.** It forced every early death
-  to cross the survivors and produced a web of intersections; the outcomes
-  belong in the column after the stage they stopped at.
+  to cross the survivors and produced a web of intersections.
+- **An `Applied` node beside the cohort.** It doubles the entry: the four
+  contact-first applications never applied, and the column then holds more
+  units than the cohort.
 - **Keeping the map or the bars as a second view.** The proposal removes
   them.
 
@@ -100,31 +104,15 @@ unaffected.
 
 For each journey, take the last milestone:
 
-- `negative` with cause `rejected` -> Rejected;
 - `negative` with cause `ghosted` -> Ghosted;
-- any other `negative` -> Unrecorded (migration, manual, scan, merge);
+- any other `negative` -> Rejected (a rejection event, a manual move, a
+  migration row, a scan or a merge: the recorded end is a rejection);
 - `accepted` -> Accepted; `turned_down` -> Turned down;
 - anything else -> Waiting.
 
 The outcome node sits in the column after the last stage the journey
-reached. A journey with no stage at all (a negative-only history, or an
-inbound rejection before any interview) enters its outcome node directly
-through the dashed inlet.
-
-Two data consequences are intentional and documented, not fixed here:
-
-- Offer 1621 closed through a `migration` row on 24 Nov; a later
-  `rejected` event is collapsed by the adjacent-repeat rule, so its cause
-  stays `migration` and it is Unrecorded. The sink describes the recorded
-  closure, not a later confirmation.
-- Offer 3005 is stored as `interview` but its round event is dated 2027;
-  at `to = today` the cut leaves its `migration` negative as the last
-  milestone, so it is Unrecorded. The view describes realised milestones,
-  not the stored stage.
-
-Alternative rejected: classifying an offer as Rejected when any
-`rejected` event exists anywhere. It would contradict the projection's
-own cause and would call a ghosted-then-reopened offer rejected.
+reached. An application that never reached a stage (an inbound rejection
+before any interview) enters its outcome node from the cohort.
 
 ### 4. Waiting is an open node, not a sink
 
@@ -189,13 +177,12 @@ Reuse the existing `--journey-*` variables, defined for both themes:
 
 | element | colour |
 |---|---|
-| link leaving `applied` | `--journey-applied` |
+| cohort node and the link leaving it | `--journey-applied` |
 | link leaving a round | `--journey-interview` (all rounds) |
 | link leaving `offer` | `--journey-offer` |
 | link into Accepted / Turned down | `--journey-accepted` / `--journey-turned_down` |
 | link into Rejected | `--journey-negative`, solid |
 | link into Ghosted | `--journey-negative`, dashed stroke |
-| link into Unrecorded | `--journey-none`, dotted stroke |
 | Waiting node and link | the colour of the stage it waits in |
 | node bar and gutter swatch | the colour of the node's state |
 | Inbound inlet | `--muted`, dashed |
@@ -230,7 +217,14 @@ explanatory note, the empty state and the clock. It drops the tablist, the
 only child of the panel section. The clock's first day is still the
 cohort's earliest application day (or `from`), and the last day is `to`.
 
-### 11. Deletion set
+### 11. The projection keeps a scheduled round out of the range guard
+
+`BuildJourney` takes the range end. An interview event dated after `to` no
+longer re-dates the stage entry beyond the range, so an application that is
+waiting in the interview stage at the cutoff stays in it instead of falling
+back to an earlier negative row. This is the only backend change.
+
+### 12. Deletion set
 
 Remove `JourneyFlow.tsx`, `JourneyFlow.test.tsx`, `JourneyCounts.tsx`,
 `JourneyCounts.test.tsx`, `graph.ts`, `counts.ts`, and the map/bar CSS

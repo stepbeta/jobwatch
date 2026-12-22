@@ -80,8 +80,8 @@ describe('JourneyStory bands', () => {
 
     expect(container.querySelectorAll('.journey-ribbon-link.active')).toHaveLength(0)
     expect(container.querySelectorAll('.journey-ribbon-link.dimmed')).toHaveLength(0)
-    expect(texts(container, '.journey-stage-count')).toEqual(['19', '9', '4', '0'])
-    expect(texts(container, '.journey-legend-count')).toEqual(['0', '0', '6', '12', '2', '3'])
+    expect(texts(container, '.journey-stage-count')).toEqual(['23', '9', '4', '0'])
+    expect(texts(container, '.journey-legend-count')).toEqual(['0', '0', '6', '15', '2'])
   })
 
   it('labels every gate, every outcome band and the range end', () => {
@@ -95,7 +95,7 @@ describe('JourneyStory bands', () => {
       `0 0 ${svg?.getAttribute('width')} ${svg?.getAttribute('height')}`,
     )
     expect(texts(container, '.journey-stage-name')).toEqual([
-      'Applied',
+      'Applications',
       'Interview 1',
       'Interview 2',
       'Offer',
@@ -106,7 +106,6 @@ describe('JourneyStory bands', () => {
       'Waiting',
       'Rejected',
       'Ghosted',
-      'Unrecorded',
     ])
     expect(container.querySelector('.journey-today-label')?.textContent).toBe(
       fmtLocalDay(JOURNEY_END_DAY),
@@ -139,8 +138,8 @@ describe('JourneyStory bands', () => {
     const { container } = renderStory()
 
     const rejected = container.querySelector('[data-node="outcome:applied:rejected"]')
-    expect(rejected?.getAttribute('data-count')).toBe('9')
-    expect(rejected?.querySelector('.journey-outcome-label')?.textContent).toBe('Rejected 9')
+    expect(rejected?.getAttribute('data-count')).toBe('11')
+    expect(rejected?.querySelector('.journey-outcome-label')?.textContent).toBe('Rejected 11')
     expect(
       container.querySelector('[data-node="outcome:interview:2:waiting"] .journey-outcome-label')
         ?.textContent,
@@ -181,7 +180,6 @@ describe('JourneyStory ribbons', () => {
       'applied',
       'interview',
       'negative',
-      'none',
       'offer',
       'turned_down',
     ])
@@ -190,7 +188,7 @@ describe('JourneyStory ribbons', () => {
       'journey-ribbon kind-negative journey-outcome-rejected',
     ])
     expect(segmentClasses(container, 4).at(-1)).toContain('journey-outcome-ghosted')
-    expect(segmentClasses(container, 5).at(-1)).toContain('journey-outcome-unrecorded')
+    expect(segmentClasses(container, 5).at(-1)).toContain('journey-outcome-rejected')
     // A waiting tail keeps the colour of the stage it waits in.
     expect(segmentClasses(container, 6)).toEqual(['journey-ribbon kind-applied journey-outcome-waiting'])
     // A link that leaves Offer is the only offer-coloured stroke.
@@ -201,9 +199,6 @@ describe('JourneyStory ribbons', () => {
     )
     expect(container.querySelector('[data-outcome="ghosted"]')?.getAttribute('class')).toContain(
       'kind-negative',
-    )
-    expect(container.querySelector('[data-outcome="unrecorded"]')?.getAttribute('class')).toContain(
-      'kind-none',
     )
     expect(container.querySelector('[data-outcome="waiting"]')?.getAttribute('class')).toContain(
       'kind-waiting',
@@ -220,13 +215,13 @@ describe('JourneyStory ribbons', () => {
     }
   })
 
-  it('draws the dashed inbound inlet only when the cohort has an inbound application', () => {
-    const withInbound = renderStory()
-    expect(withInbound.container.querySelectorAll('.journey-ribbon-inlet')).toHaveLength(4)
-    withInbound.unmount()
-
-    const withoutInbound = renderStory(paletteCohort)
-    expect(withoutInbound.container.querySelectorAll('.journey-ribbon-inlet')).toHaveLength(0)
+  it('starts every ribbon at the cohort column', () => {
+    const { container } = renderStory()
+    expect(container.querySelectorAll('.journey-ribbon-inlet')).toHaveLength(0)
+    const cohort = container.querySelector('[data-node="cohort"]')
+    expect(cohort?.getAttribute('data-count')).toBe('23')
+    // No applied node: the applied stage is the cohort's entry state.
+    expect(container.querySelector('[data-node="stage:applied"]')).toBeNull()
   })
 })
 
@@ -306,11 +301,10 @@ describe('JourneyStory interaction', () => {
     const summary = container.querySelector('.journey-story-summary')
     expect(summary?.getAttribute('class')).toContain('sr-only')
     expect(summary?.textContent).toContain('23 applications.')
-    expect(summary?.textContent).toContain('Applied (19)')
+    expect(summary?.textContent).toContain('Applications (23)')
     expect(summary?.textContent).toContain('Accepted (0)')
     expect(summary?.textContent).toContain('Waiting (6)')
-    expect(summary?.textContent).toContain('Rejected (12)')
-    expect(summary?.textContent).toContain('Unrecorded (3)')
+    expect(summary?.textContent).toContain('Rejected (15)')
   })
 })
 
@@ -328,8 +322,8 @@ describe('JourneyStory reveal', () => {
     expect(container.querySelector('[data-ribbon="10"]')).toBeNull()
     expect(segmentClasses(container, 8)).toHaveLength(1)
     // The counts stay the range's counts while the picture is partial.
-    expect(texts(container, '.journey-stage-count')).toEqual(['19', '9', '4', '0'])
-    expect(texts(container, '.journey-legend-count')).toEqual(['0', '0', '6', '12', '2', '3'])
+    expect(texts(container, '.journey-stage-count')).toEqual(['23', '9', '4', '0'])
+    expect(texts(container, '.journey-legend-count')).toEqual(['0', '0', '6', '15', '2'])
 
     const progress = container.querySelector('.journey-story-progress')
     expect(progress?.getAttribute('aria-live')).toBe('polite')

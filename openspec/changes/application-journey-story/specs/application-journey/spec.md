@@ -101,6 +101,13 @@ rejection.
 - **WHEN** an offer is moved to interview by hand and has no interview event
 - **THEN** it is round 1
 
+#### Scenario: A scheduled round beyond the range keeps the stage
+
+- **WHEN** the application is moved to interview before `to` and its
+  interview event is dated after `to`
+- **THEN** the round stays in the range at the transition date
+- **AND** the application is still waiting in the interview stage at `to`
+
 ### Requirement: A journey carries its recorded origin
 
 Every journey SHALL begin with an entrance milestone for the origin state
@@ -131,24 +138,25 @@ being labelled inbound.
 - **WHEN** a contact-first offer is rejected before any interview
 - **THEN** its journey is `inbound` then `negative`
 
-### Requirement: Inbound is an inlet, not a stage
+### Requirement: Inbound enters through the cohort, not a stage
 
-The story view SHALL draw a contact-first application's ribbon through a
-dashed inlet that joins the spine at the first application stage the
-journey reaches. It MUST NOT draw an `Inbound` band, and MUST NOT draw the
-inlet when the cohort holds no inbound application.
+A contact-first application SHALL enter through the cohort node in the
+applied colour, like every other application, and join the spine at the
+first stage it reached. The view MUST NOT draw an `Inbound` band or a
+separate inbound colour.
 
 #### Scenario: Inbound joins at the first round
 
 - **WHEN** an inbound application's first milestone is interview round 1
-- **THEN** its ribbon enters at the `Interview 1` band through a dashed
-  inlet
+- **THEN** its first link runs from the cohort node to the `Interview 1`
+  node
 - **AND** no `Inbound` band is drawn
 
-#### Scenario: No inlet without inbound applications
+#### Scenario: Inbound and applied share the entry
 
-- **WHEN** the selected cohort has no inbound application
-- **THEN** no dashed inlet is drawn
+- **WHEN** the cohort holds applied and contact-first applications
+- **THEN** the cohort node counts every application once
+- **AND** the second column adds up to the cohort size
 
 ### Requirement: Date range filters the cohort
 
@@ -221,19 +229,25 @@ state without a chart.
 
 ### Requirement: Stage nodes narrow stage by stage
 
-The view SHALL draw one stage node per stage on the horizontal axis
-(`Applied`, one `Interview k` node for every round up to the highest reached
-in the range, `Offer`) and, in the column after a stage, one node per
-outcome that stopped there (`Rejected`, `Ghosted`, `Unrecorded`, `Waiting`
-and the closed `Accepted` / `Turned down`). A stage node's height SHALL be
-the number of applications that reached it. `Offer`, `Accepted` and `Turned
-down` MUST stay present and greyed at zero.
+The view SHALL draw a cohort node (`Applications`, the whole cohort) in the
+first column, then one stage node per stage (one `Interview k` for every
+round up to the highest reached, then `Offer`) and, in the column after each
+stage, the outcomes that stopped there. A stage node's height SHALL be the
+number of applications that reached it; `Offer`, `Accepted` and `Turned
+down` MUST stay at zero. The applied stage is the cohort's entry state, not
+a node of its own.
+
+#### Scenario: The cohort decomposes into the next column
+
+- **WHEN** the cohort holds 23 applications and 9 reached round 1
+- **THEN** the `Applications` node holds 23
+- **AND** the second column holds `Interview 1` plus the outcomes that
+  stopped at the entry, and their counts add up to 23
 
 #### Scenario: The funnel counts its survivors
 
-- **WHEN** 19 applications reached `applied`, 9 reached round 1 and 4
-  reached round 2
-- **THEN** the three stage nodes are drawn with those heights
+- **WHEN** 9 applications reached round 1 and 4 reached round 2
+- **THEN** the two stage nodes are drawn with those heights
 - **AND** the `Offer` node is present, greyed and labelled 0
 
 #### Scenario: Rounds follow the range
@@ -244,12 +258,10 @@ down` MUST stay present and greyed at zero.
 ### Requirement: Deaths end in their sink in the next column
 
 A journey that ends `negative` SHALL leave the spine at the last stage it
-reached and end in a sink node in the column after it, chosen by its
-terminal milestone's `cause`: `rejected` to Rejected, `ghosted` to Ghosted,
-any other cause to Unrecorded. Its link SHALL take the sink's colour and
-MUST end at that node; no ribbon travels across the chart. The gutter SHALL
-print each sink's total for the cohort, greyed at zero, and a sink MUST NOT
-be counted as waiting.
+reached and end in a sink node in the column after it: `Ghosted` when the
+terminal `cause` is `ghosted`, `Rejected` for every other negative cause.
+Its link SHALL take the sink's colour, the gutter SHALL print the cohort's
+sink totals, greyed at zero, and a sink MUST NOT be counted as waiting.
 
 #### Scenario: Rejection after the second round
 
@@ -258,11 +270,11 @@ be counted as waiting.
   `Interview 2`
 - **AND** the gutter still prints the cohort's Rejected total
 
-#### Scenario: A migration row is unrecorded
+#### Scenario: A migration row is a rejection
 
 - **WHEN** a negative milestone's cause is a migration or manual source
   rather than a rejection or ghosting event
-- **THEN** its link ends in the Unrecorded node
+- **THEN** its link ends in the Rejected node
 
 #### Scenario: Ghosting is its own sink
 
@@ -359,9 +371,8 @@ Nodes and ribbons SHALL use the existing per-state colour variables in both
 themes. A link SHALL take the colour of the stage it leaves, except a link
 into a sink, which takes the sink's colour; a waiting link keeps the colour
 of the stage it waits in. Interview rounds SHALL share the interview
-colour, Rejected SHALL use the negative colour, Ghosted SHALL use the
-negative colour with a distinct texture, and Unrecorded SHALL use the
-neutral entrance colour. Colour MUST NOT be the only cue.
+colour, Rejected SHALL use the negative colour, and Ghosted SHALL use the
+negative colour with a distinct texture. Colour MUST NOT be the only cue.
 
 #### Scenario: Rounds share a colour
 

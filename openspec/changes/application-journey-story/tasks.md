@@ -48,6 +48,12 @@
 - [x] 9.2 Stack each node's links by the node they enter and leave, so every bundle is contiguous and no link crosses another
 - [x] 9.3 Stroke a link with the stage it leaves (the sink colour for a death), so only the applied colour starts at Applied, and keep the cohort totals in the gutter
 
+## 10. Outcome naming, cohort source and the interview cutoff
+
+- [x] 10.1 Rename the deaths: a negative end is Rejected unless its recorded cause is a ghosting; drop Unrecorded from the nodes, the gutter, the palette and the tests
+- [x] 10.2 Make the first column the cohort (`Applications N`), drop the separate Applied node, and let every application (inbound included) enter from it, so the column adds up to the cohort
+- [x] 10.3 Keep an interview stage entered before the range end in the range when its interview event is dated after `to` (projection guard, with a Go test)
+
 ## Workflow follow-up
 
 - Archive the change after review; archiving creates `openspec/specs/application-journey/` from the delta and applies the carried `web-ui-shell` navigation delta.

@@ -138,6 +138,7 @@ func TestBuildJourney(t *testing.T) {
 	tests := []struct {
 		name string
 		rows JourneyRows
+		to   time.Time
 		want []string
 	}{
 		{
@@ -449,10 +450,30 @@ func TestBuildJourney(t *testing.T) {
 				"2026-11-04T09:00|accepted",
 			},
 		},
+		{
+			name: "a scheduled interview beyond the range keeps the stage entry",
+			rows: JourneyRows{ID: 1, Title: "SRE", Company: company,
+				Events: []model.Event{
+					event(1, model.EventCVSent, cvAt),
+					event(2, model.EventInterview, time.Date(2027, 1, 11, 10, 0, 0, 0, time.UTC)),
+				},
+				Changes: []model.StateChange{
+					change(3, model.AppNone, model.AppApplied, cvAt, model.StateSourceEvent, eventIDPtr(1)),
+					change(4, model.AppApplied, model.AppNegative, firstInterview, model.StateSourceMigration, nil),
+					change(5, model.AppNegative, model.AppInterview, secondInterview, model.StateSourceManual, nil),
+				}},
+			to: time.Date(2026, 11, 10, 23, 59, 59, 0, time.UTC),
+			want: []string{
+				"2026-11-02T09:00|none",
+				"2026-11-02T09:00|applied",
+				"2026-11-03T09:00|negative|migration",
+				"2026-11-04T09:00|interview|r1",
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := journeyStrings(BuildJourney(tt.rows))
+			got := journeyStrings(BuildJourney(tt.rows, tt.to))
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("journey = %v, want %v", got, tt.want)
 			}
