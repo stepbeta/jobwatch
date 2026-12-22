@@ -17,7 +17,7 @@ export function journeyOffer(id: number, milestones: JourneyMilestone[]): Journe
 
 export const JOURNEY_END_DAY = '2026-12-13'
 
-export type ReferenceOutcome = 'rejected' | 'ghosted' | 'unrecorded' | 'waiting'
+export type ReferenceOutcome = 'rejected' | 'ghosted' | 'waiting'
 
 export interface ReferenceRow {
   id: number
@@ -28,12 +28,13 @@ export interface ReferenceRow {
 }
 
 // 23 applications: 19 applied, 9 at round 1 (5 applied + 4 inbound), 4 at
-// round 2, none at offer; 12 rejected, 2 ghosted, 3 unrecorded, 6 waiting.
+// round 2, none at offer; 15 rejected (12 rejections plus a migration, a
+// manual and a scan row), 2 ghosted and 6 waiting.
 export const REFERENCE_ROWS: ReferenceRow[] = [
   { id: 1, inbound: true, rounds: 1, outcome: 'rejected' },
   { id: 2, inbound: true, rounds: 1, outcome: 'ghosted' },
   { id: 3, inbound: true, rounds: 1, outcome: 'waiting' },
-  { id: 4, inbound: true, rounds: 1, outcome: 'unrecorded', cause: 'migration' },
+  { id: 4, inbound: true, rounds: 1, outcome: 'rejected', cause: 'migration' },
   { id: 5, rounds: 2, outcome: 'rejected' },
   { id: 6, rounds: 2, outcome: 'rejected' },
   { id: 7, rounds: 2, outcome: 'ghosted' },
@@ -48,8 +49,8 @@ export const REFERENCE_ROWS: ReferenceRow[] = [
   { id: 16, rounds: 0, outcome: 'rejected' },
   { id: 17, rounds: 0, outcome: 'rejected' },
   { id: 18, rounds: 0, outcome: 'rejected' },
-  { id: 19, rounds: 0, outcome: 'unrecorded', cause: 'manual' },
-  { id: 20, rounds: 0, outcome: 'unrecorded', cause: 'scan' },
+  { id: 19, rounds: 0, outcome: 'rejected', cause: 'manual' },
+  { id: 20, rounds: 0, outcome: 'rejected', cause: 'scan' },
   { id: 21, rounds: 0, outcome: 'waiting' },
   { id: 22, rounds: 0, outcome: 'waiting' },
   { id: 23, rounds: 0, outcome: 'waiting' },
@@ -69,7 +70,7 @@ export function referenceJourney(row: ReferenceRow): JourneyOffer {
     milestones.push({ at: localNoon(addDays(start, round)), kind: 'interview', round })
   }
   if (row.outcome !== 'waiting') {
-    const cause = row.outcome === 'unrecorded' ? (row.cause ?? 'manual') : row.outcome
+    const cause = row.cause ?? row.outcome
     milestones.push({
       at: localNoon(addDays(start, row.rounds + 1)),
       kind: 'negative',

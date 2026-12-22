@@ -88,7 +88,7 @@ describe('JourneyPage playback', () => {
     expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
     expect(segments(container)).toBe(0)
     expect(progress(container)).toBe(
-      `1 of 2 applications drawn by ${fmtLocalDay('2026-11-01')}`,
+      `0 of 2 applications drawn by ${fmtLocalDay('2026-11-01')}`,
     )
 
     const drawn = [1, 2, 3, 3]

@@ -15,25 +15,27 @@ contract. The constraints that shape the implementation:
   `merge`, `migration`). No endpoint change is needed.
 - The local database at the time of writing holds 23 applications:
   19 reached `applied`, 4 entered inbound at round 1, 9 reached round 1,
-  4 reached round 2, none reached `offer`; 17 ended negative (12 rejected,
-  2 ghosted, 3 unrecorded) and 6 are waiting. That is the reference
-  picture the layout is designed against.
+  4 reached round 2, none reached `offer`; 17 ended negative (12 rejections,
+  2 ghostings and 3 rows whose only closure is a migration/manual/scan row,
+  shown as rejections) and 6 are waiting. That is the reference picture the
+  layout is designed against.
 - The frontend keeps no chart library. The existing views draw inline SVG
   with `currentColor` and CSS custom properties; this view does the same.
 - The page state lives in the URL via `replaceRouteQuery`. The clock is
   owned by `JourneyPage` and must keep working; the story view is its only
   consumer now.
-- A fixed layout with a day cursor means band widths and coordinates
-  cannot depend on the cursor. Counts printed on bands are the range's
-  counts; playback only discloses ribbons.
+- A fixed layout with a day cursor means node heights and coordinates
+  cannot depend on the cursor. Counts printed on nodes are the range's
+  counts; playback only discloses links.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- One pure, testable projection from the endpoint payload to columns,
-  bands, ribbons and their coordinates.
-- A picture that reads without interaction: every band carries its count.
+- One pure, testable projection from the endpoint payload to nodes, links,
+  ribbons and their coordinates.
+- A picture that reads without interaction: every node and total carries
+  its count.
 - A clip-based reveal over the fixed layout, so the static picture and the
   end of playback are the same code path.
 - Deletion of the map, the bars and their modules/tests without losing the
@@ -43,7 +45,8 @@ contract. The constraints that shape the implementation:
 
 - Duration statistics, server-side aggregation, a schema change or a new
   dependency.
-- Drawing `None` or `Saved` as stages; only `Inbound` is drawn, as an inlet.
+- Drawing `None`, `Saved` or `Inbound` as stages: every application enters
+  through the cohort node.
 - A condensed mode for very large cohorts (scroll is the answer here).
 - Archiving workflow; that happens after implementation.
 
@@ -90,9 +93,8 @@ Alternatives rejected:
 ### 2. One global order: by outcome, then depth, then date, then id
 
 Each application is assigned a slot from a single ordering: outcome group
-(`accepted`, `turned_down`, `waiting`, `rejected`, `ghosted`, `unrecorded`),
-the deepest stage it reached (deepest first), the first stop's time, then
-the offer id.
+(`accepted`, `turned_down`, `waiting`, `rejected`, `ghosted`), the deepest
+stage it reached (deepest first), the first stop's time, then the offer id.
 
 The order inside a link is this order. Links leaving a node are stacked by
 the target node's position and links entering a node by the source node's
@@ -185,7 +187,7 @@ Reuse the existing `--journey-*` variables, defined for both themes:
 | link into Ghosted | `--journey-negative`, dashed stroke |
 | Waiting node and link | the colour of the stage it waits in |
 | node bar and gutter swatch | the colour of the node's state |
-| Inbound inlet | `--muted`, dashed |
+| cohort entry | `--journey-applied` |
 | labels | `--muted`; counts use the node colour |
 
 The sink textures differ as well as the labels, so colour is never the

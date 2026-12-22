@@ -75,17 +75,14 @@ describe('journey state colours', () => {
     expect(styles).not.toContain('.kind-saved')
   })
 
-  it('gives both negative sinks a texture as well as the colour', () => {
-    for (const [outcome, dash] of [
-      ['ghosted', '4 3'],
-      ['unrecorded', '1 3'],
-    ] as const) {
-      expect(styles).toMatch(
-        new RegExp(
-          `\\.journey-ribbon\\.journey-outcome-${outcome} \\{[^}]*stroke-dasharray:\\s*${dash}`,
-        ),
-      )
-    }
+  it('gives the ghosted sink a texture as well as the colour', () => {
+    expect(styles).toMatch(/\.journey-ribbon\.journey-outcome-ghosted \{[^}]*stroke-dasharray:/)
+  })
+
+  it('lets the panel scroll instead of shrinking a large cohort', () => {
+    const scroll = block('.journey-story-scroll {')
+    expect(scroll).toContain('overflow: auto')
+    expect(scroll).toContain('max-height')
   })
 
   it('leaves Inbound outside the state palette', () => {

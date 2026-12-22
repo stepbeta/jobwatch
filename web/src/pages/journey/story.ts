@@ -88,6 +88,8 @@ export interface StoryApplication {
   // The terminal milestone's date, or null when the application waits.
   outcomeAt: string | null
   outcomeDay: string | null
+  // The instant of the first recorded milestone; the global order's third key.
+  firstStopAt: number
   // The last stage milestone (applied, a round or offer) before the terminal
   // one; null for a journey that never reached a stage.
   lastStageID: string | null
@@ -157,7 +159,6 @@ export interface JourneyStory {
   cohort: number
   endDay: string
   maxRound: number
-  hasInbound: boolean
   nodes: StoryNode[]
   legend: StoryLegendRow[]
   ribbons: StoryRibbon[]
@@ -254,6 +255,7 @@ export function deriveApplication(offer: JourneyOffer, endDay: string): StoryApp
     outcome,
     outcomeAt: closed ? closed.at : null,
     outcomeDay: closed ? milestoneDay(closed.at) : null,
+    firstStopAt: new Date(milestones[0].at).getTime(),
     lastStageID: stages.length > 0 ? stages[stages.length - 1].id : null,
     silentDays: Math.max(0, daysBetween(milestoneDay(terminal.at), endDay)),
   }
@@ -379,8 +381,8 @@ function compareApplications(
   if (rank !== 0) return rank
   const depth = depthOf(right.lastStageID) - depthOf(left.lastStageID)
   if (depth !== 0) return depth
-  if (left.id !== right.id) return left.id - right.id
-  return 0
+  if (left.firstStopAt !== right.firstStopAt) return left.firstStopAt - right.firstStopAt
+  return left.id - right.id
 }
 
 // buildStory lays the cohort out once. endDay is the range end the page
@@ -389,12 +391,10 @@ function compareApplications(
 export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory {
   const entries: AppEntry[] = []
   let maxRound = 0
-  let hasInbound = false
 
   for (const offer of offers) {
     const application = deriveApplication(offer, endDay)
     if (application === null) continue
-    if (application.inbound) hasInbound = true
     for (const round of application.rounds) maxRound = Math.max(maxRound, round.round)
     const stages = stageStops(offer.milestones)
     // The first column is the cohort: the applied stage is its entry state,
@@ -649,7 +649,6 @@ export function buildStory(offers: JourneyOffer[], endDay: string): JourneyStory
     cohort: ribbons.length,
     endDay,
     maxRound,
-    hasInbound,
     nodes,
     legend,
     ribbons,

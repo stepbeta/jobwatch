@@ -54,6 +54,14 @@
 - [x] 10.2 Make the first column the cohort (`Applications N`), drop the separate Applied node, and let every application (inbound included) enter from it, so the column adds up to the cohort
 - [x] 10.3 Keep an interview stage entered before the range end in the range when its interview event is dated after `to` (projection guard, with a Go test)
 
+## 11. Verification follow-up
+
+- [x] 11.1 Close a sink node on a solid 3px cap and leave the waiting node open, with a test for the distinction
+- [x] 11.2 Count only ribbons with a revealed link in the progress line, so "drawn" matches the ink, and update the playback and reveal expectations
+- [x] 11.3 Break a same-group tie by the first stop before the id, with a test whose dates do not follow the ids
+- [x] 11.4 Remove the Unrecorded leftovers (stylesheet texture, palette assertion, fixture rows) and bring the docs, design and proposal to the cohort model
+- [x] 11.5 Test the node heights, the scroll contract and the round cutoff at the layout level
+
 ## Workflow follow-up
 
 - Archive the change after review; archiving creates `openspec/specs/application-journey/` from the delta and applies the carried `web-ui-shell` navigation delta.

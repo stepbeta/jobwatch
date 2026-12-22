@@ -12,21 +12,24 @@ is still waiting.
 
 ## What Changes
 
-- Replace both views with one **story view**: a Sankey-like river with one
-  band per application stage on the horizontal axis. The spine narrows stage
-  by stage (`Applied`, `Interview 1..N`, `Offer`, then `Accepted` /
-  `Turned down`), deaths peel off into three sinks, and the right edge is the
-  range end.
-- Draw one ribbon per application, with equal thickness and band thickness
-  proportional to the number of applications it holds. Ribbons take the
-  colour of the stage they enter, reusing the existing per-state palette.
+- Replace both views with one **story view**: a node-and-link Sankey that
+  starts from the cohort (`Applications`) and narrows stage by stage
+  (`Interview 1..N`, then `Offer`), with the outcomes that stopped at a
+  stage in the column after it (`Rejected`, `Ghosted`, `Waiting`, and the
+  closed `Accepted` / `Turned down`). The applied stage is the cohort's
+  entry state.
+- Draw one ribbon per application, with equal thickness and a node height
+  proportional to the number of applications it holds. A link takes the
+  colour of the node it leaves and a sink link the sink's colour, reusing the
+  existing per-state palette.
 - Peel deaths into **Rejected** (every negative except a ghosting) and
   **Ghosted** (a `ghosted` event), classified from the terminal milestone's
   existing `cause`.
-- Draw applications with no outcome as an **open waiting band** ending at
-  the range end ("silent N days"), not as a closed sink. Zero-count tail
-  bands (`Offer`, `Accepted`, `Turned down`) stay present and greyed.
-- Print a count on every band, so the picture is readable without hover.
+- Draw applications with no outcome as an **open waiting node** ("silent N
+  days"), not as a closed sink. Zero-count nodes (`Offer`, `Accepted`,
+  `Turned down`) stay present and greyed.
+- Print a count on every node and in the totals gutter, so the picture is
+  readable without hover.
   Hover or keyboard focus highlights one ribbon, dims the rest and shows the
   company, title, applied date, each round date and the outcome date or
   silent days; clicking opens the offer.

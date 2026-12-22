@@ -144,9 +144,14 @@ describe('JourneyStory bands', () => {
       container.querySelector('[data-node="outcome:interview:2:waiting"] .journey-outcome-label')
         ?.textContent,
     ).toBe('Waiting 1')
-    expect(container.querySelectorAll('.journey-node-bar').length).toBe(
-      container.querySelectorAll('.journey-node').length,
-    )
+    for (const node of Array.from(container.querySelectorAll('.journey-node'))) {
+      expect(node.querySelector('.journey-node-bar')).toBeTruthy()
+    }
+    // A sink closes on a solid cap; the waiting node stays open.
+    for (const id of ['outcome:applied:rejected', 'outcome:interview:1:ghosted']) {
+      expect(container.querySelector(`[data-node="${id}"] .journey-node-cap`)).toBeTruthy()
+    }
+    expect(container.querySelector('[data-node="outcome:applied:waiting"] .journey-node-cap')).toBeNull()
   })
 })
 
@@ -328,7 +333,7 @@ describe('JourneyStory reveal', () => {
     const progress = container.querySelector('.journey-story-progress')
     expect(progress?.getAttribute('aria-live')).toBe('polite')
     expect(progress?.textContent).toBe(
-      `9 of 23 applications drawn by ${fmtLocalDay('2026-11-09')}`,
+      `8 of 23 applications drawn by ${fmtLocalDay('2026-11-09')}`,
     )
   })
 

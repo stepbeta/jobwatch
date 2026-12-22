@@ -148,12 +148,14 @@ export function JourneyStory({
   )
 
   const cursorDay = through === undefined ? null : localDay(through)
-  // drawn counts the applications that have entered, so the progress line
-  // describes the picture without re-laying it out.
+  // drawn counts the applications with at least one revealed link, so the
+  // progress line describes the ink on the picture without re-laying it out.
   const drawn = useMemo(() => {
     if (through === undefined) return story.cohort
     const cutoff = through.getTime()
-    return story.ribbons.filter((ribbon) => ribbon.startTime <= cutoff).length
+    return story.ribbons.filter((ribbon) =>
+      ribbon.segments.some((segment) => segment.time <= cutoff),
+    ).length
   }, [story, through])
   const partial = cursorDay !== null && cursorDay < story.endDay
 
@@ -247,6 +249,15 @@ export function JourneyStory({
                   width={STORY_NODE_BAR}
                   height={node.height}
                 />
+                {isSink(node.kind) && (
+                  <rect
+                    className="journey-node-bar journey-node-cap"
+                    x={node.x + STORY_NODE_BAR}
+                    y={node.y}
+                    width={3}
+                    height={node.height}
+                  />
+                )}
                 {!node.stage && (
                   <text
                     className={`journey-outcome-label${isSink(node.kind) ? ' sink' : ''}`}

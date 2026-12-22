@@ -87,8 +87,9 @@ The OpenSpec change `application-journey-insights` is implemented through
 task group 8: `GET /api/stats/journey` derives per-offer milestones from
 state history and events at read time. Its Flow map and Counts views were
 never released and have been replaced by the story view of the OpenSpec
-change `application-journey-story`, which is implemented through task group 7:
-the final verification passed and archiving is the remaining workflow step.
+change `application-journey-story`, which is implemented through task groups
+1-10: the final verification passed and archiving is the remaining workflow
+step.
 The insights change is therefore superseded before archive; both milestone
 sections are below.
 Open items and deliberate limitations remain in the known-gaps table
@@ -1792,9 +1793,11 @@ is served from the embedded UI at the same address.
 
 ## Application journey story — DONE
 
-OpenSpec change `application-journey-story`, implemented through task group 7.
-No schema, API or backend change: the page reads the existing
-`GET /api/stats/journey`, and no database backup was needed.
+OpenSpec change `application-journey-story`, implemented through task groups
+1-10. No schema or endpoint change: the page reads the existing
+`GET /api/stats/journey`; the one backend change is that a round scheduled
+after the range end no longer pulls the interview stage entry out of the
+range. No database backup was needed.
 
 Done criteria:
 - [x] `pages/journey/story.ts` derives, per application, the applied date, the
@@ -1809,37 +1812,37 @@ Done criteria:
   (outcome group, depth, first stop, id) fixes every slot. The synthetic
   23-offer reference picture gives a 23-application cohort, 9 at round 1, 4
   at round 2, 0 at offer, 15 rejected, 2 ghosted and 6 waiting.
-- [x] Coordinates and slot assignments are fixed and cursor-free; `revealStops`
-  returns the dated prefix, discloses the waiting tail with the last dated stop
-  and holds a dated sink segment back.
-- [x] `JourneyStory` renders the SVG: a stage node per column with the outcome
-  nodes that stopped at the previous stage below it, each node's label and
-  count, the zero lanes, the today rule with the range end, the totals gutter,
-  one stroked ribbon per application using the colour of the stage it leaves,
-  a 12px transparent hit stroke, the dashed inbound inlet only when the cohort
-  has one, hover and keyboard focus with a polite detail panel, and a visually
-  hidden summary of the cohort and node counts.
+- [x] Coordinates and slot assignments are fixed and cursor-free;
+  `revealSegments` returns the links dated on or before the cursor, and a
+  waiting link is disclosed with the stage it waits in.
+- [x] `JourneyStory` renders the SVG: the cohort node, then a stage node per
+  column with the outcome nodes that stopped at the previous stage below it,
+  each node's label and count, the zero lanes, a 3px cap on a sink node and
+  none on the waiting node, the today rule with the range end, the totals
+  gutter, one stroked ribbon per application using the colour of the stage it
+  leaves, a 12px transparent hit stroke, hover and keyboard focus with a
+  polite detail panel, and a visually hidden summary of the cohort and node
+  counts.
 - [x] `JourneyPage` renders the story as its only view: no tablist, `view`
   state or `enumParam`; the range control with All, the note, the cohort count,
   the empty state and the clock stay, and only `from`/`to` persist in the URL. A
   stale `view` parameter is ignored.
 - [x] The clock discloses the fixed picture: each ribbon is drawn to its last
-  dated stop, band counts stay fixed, a day without milestones changes nothing
+  dated link, node counts stay fixed, a day without milestones changes nothing
   and is not skipped, the final step matches the static SVG, a polite progress
   line appears only before the range end, and a range change resets to the new
   finished picture.
 - [x] The abandoned views are gone: `JourneyFlow`, `JourneyCounts`, their tests
   and projections are deleted, the map/bar CSS is pruned, the story rules are in
   the stylesheet, and the palette test asserts the story classes consume the
-  state variables while Inbound stays outside the palette.
-- [x] Final verification (task group 7): `go build ./...`, `go vet ./...`,
-  `go test ./...`, `npm test` (326 tests), `npm run build` and
+  state variables while there is no inbound colour or band.
+- [x] Final verification (task groups 7 and 11): `go build ./...`,
+  `go vet ./...`, `go test ./...`, `npm test`, `npm run build` and
   `openspec validate application-journey-story --strict` pass. A render
-  against a copy of the local database reproduces the reference picture at
-  the current range (23 applications; gates 19 / 9 / 4 / 0, outcomes 0 / 0 /
-  6 / 12 / 2 / 3 and four inbound inlets) and, cut at `to=2026-12-13`, drops
-  the `Interview 2` column because the Dec 14-16 rounds are after the cutoff:
-  the picture describes realised milestones, as designed.
+  against a copy of the local database reproduces the cohort picture at the
+  current range (23 applications; the cohort column decomposes into
+  `Interview 1 10`, `Waiting 4`, `Rejected 7`, `Ghosted 2`; totals 0 / 0 / 7
+  / 14 / 2 with no separate inbound inlet).
 
 ### Deviations and implementation choices
 

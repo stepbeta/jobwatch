@@ -347,6 +347,42 @@ describe('buildStory links', () => {
     expect(reference.width).toBeGreaterThan(reference.labelX)
   })
 
+  it('breaks a same-group tie by first stop before id', () => {
+    const earlyId = journeyOffer(9, [
+      { at: at('2026-11-04'), kind: 'applied' },
+      { at: at('2026-11-05'), kind: 'negative', cause: 'rejected' },
+    ])
+    const lateId = journeyOffer(2, [
+      { at: at('2026-11-01'), kind: 'applied' },
+      { at: at('2026-11-02'), kind: 'negative', cause: 'rejected' },
+    ])
+    const story = buildStory([earlyId, lateId], END_DAY)
+    // Same outcome and depth: the earlier first stop wins, not the lower id.
+    expect(story.ribbons.map((ribbon) => ribbon.id)).toEqual([2, 9])
+  })
+
+  it('fills every node with exactly the links it holds', () => {
+    const segments = reference.ribbons.flatMap((ribbon) => ribbon.segments)
+    for (const node of reference.nodes) {
+      if (node.id === 'cohort') continue
+      const incoming = segments.filter((segment) => segment.toID === node.id)
+      expect(incoming).toHaveLength(node.count)
+      const ys = incoming.map((segment) => segment.to.y).sort((left, right) => left - right)
+      for (let index = 0; index < ys.length; index++) {
+        expect(ys[index]).toBeCloseTo(node.y + (index + 0.5) * STORY_UNIT, 5)
+      }
+    }
+  })
+
+  it('draws no round beyond the highest the cohort reached', () => {
+    const story = buildStory(
+      [journeyOffer(1, [{ at: at('2026-11-02'), kind: 'applied' }])],
+      END_DAY,
+    )
+    expect(story.maxRound).toBe(0)
+    expect(story.nodes.some((node) => node.id === 'stage:interview:1')).toBe(false)
+  })
+
   it('keeps the same slots whatever order the cohort arrives in', () => {
     const reversed = buildStory([...referenceOffers].reverse(), END_DAY)
     expect(reversed.ribbons.map((ribbon) => ribbon.id)).toEqual(
@@ -384,7 +420,6 @@ describe('revealSegments', () => {
 
 describe('the inbound entrance', () => {
   it('enters from the cohort column, not from an applied node', () => {
-    expect(reference.hasInbound).toBe(true)
     const inbound = ribbonByID(reference, 3)
     expect(inbound.segments[0].fromID).toBe('cohort')
     expect(inbound.segments[0].palette).toBe('applied')
